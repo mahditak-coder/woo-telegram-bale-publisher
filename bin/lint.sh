@@ -20,7 +20,7 @@ if command -v node >/dev/null 2>&1; then
             echo "JavaScript syntax check failed: $file" >&2
             status=1
         fi
-    done < <(find assets tests -type f -name '*.js' -print0 2>/dev/null)
+    done < <(find assets tests -type f \( -name '*.js' -o -name '*.mjs' \) -print0 2>/dev/null)
 else
     echo "node not found; skipped JavaScript syntax check." >&2
 fi

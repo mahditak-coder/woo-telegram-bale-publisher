@@ -15,6 +15,7 @@
         "test:unit": "phpunit --configuration phpunit.xml.dist",
         "test:integration": "phpunit --configuration phpunit-integration.xml.dist",
         "test:stateful": "phpunit --configuration phpunit-stateful.xml.dist",
+        "test:browser": "node tests/browser/admin-e2e.mjs",
         "pot": "php bin/build-pot.php",
         "pot:check": "php bin/build-pot.php --check",
         "build": "bash bin/build-plugin.sh",

@@ -115,32 +115,44 @@ final class LinkMediaTest extends IntegrationTestCase
             $this->assertSame(Str::length($visible), (int) $render['length']);
             $this->assertLessThanOrEqual((int) $render['limit'], (int) $render['length']);
             $this->assertStringContainsString($actualName, $visible);
+            $this->assertStringContainsString('ثبت سفارش', $visible);
             $this->assertStringNotContainsString('http', $visible);
             $this->assertStringNotContainsString($link, $visible);
-            $this->assertStringContainsString('مشاهده محصول', $visible);
+            // Inline button is the single purchase path: no duplicate anchor in the body.
+            $this->assertSame('button', $render['path']);
+            $this->assertTrue($render['has_button']);
+            $this->assertFalse($render['has_text_link']);
+            $this->assertSame($link, (string) $render['button_url']);
+            $this->assertSame('مشاهده محصول و ثبت سفارش', (string) $render['button_text']);
 
             if ($provider === 'telegram') {
-                $this->assertStringContainsString(Message::anchor($link, 'telegram'), (string) $render['text']);
-                $this->assertStringContainsString('<a href="', (string) $render['text']);
+                $this->assertStringNotContainsString(Message::anchor($link, 'telegram'), (string) $render['text']);
+                $this->assertStringNotContainsString('<a href=', (string) $render['text']);
                 $this->assertStringNotContainsString('🔗 ' . $link, (string) $render['text']);
             } else {
-                $this->assertStringContainsString('[مشاهده محصول](' . $link . ')', (string) $render['text']);
+                $this->assertStringNotContainsString('[مشاهده محصول](' . $link . ')', (string) $render['text']);
                 $this->assertStringNotContainsString('<a ', (string) $render['text']);
             }
         }
 
-        // Custom caption without a link gets a short anchor; raw URLs in captions are replaced.
+        // Custom caption without a link keeps the button as the single path.
         $untracked = (string) $product->get_permalink();
         update_post_meta($productId, '_wctbp_caption_telegram', "متن دلخواه بدون لینک");
         $plain = Publisher::render($productId, 0, (int) $telegram['id']);
         $this->assertTrue($plain['ok'] ?? false);
-        $this->assertStringContainsString("متن دلخواه بدون لینک\n\n🔗 ", (string) $plain['text']);
-        $this->assertStringContainsString(Message::anchor((string) $plain['link'], 'telegram'), (string) $plain['text']);
+        $this->assertSame('button', $plain['path']);
+        $this->assertTrue($plain['has_button']);
+        $this->assertStringContainsString('متن دلخواه بدون لینک', (string) $plain['text']);
+        $this->assertStringNotContainsString('<a href=', (string) $plain['text']);
         $this->assertStringNotContainsString('http', (string) $plain['visible_text']);
 
+        // A caption that already contains a product link keeps one short text link and no button.
         update_post_meta($productId, '_wctbp_caption_telegram', 'خرید از ' . $untracked . ' یا {link}');
         $withRaw = Publisher::render($productId, 0, (int) $telegram['id']);
         $this->assertTrue($withRaw['ok'] ?? false, (string) ($withRaw['error'] ?? ''));
+        $this->assertSame('text', $withRaw['path']);
+        $this->assertFalse($withRaw['has_button']);
+        $this->assertSame('', (string) $withRaw['button_url']);
         $this->assertSame(2, substr_count((string) $withRaw['text'], Message::anchor((string) $withRaw['link'], 'telegram')));
         $this->assertStringContainsString(Message::anchor((string) $withRaw['link'], 'telegram'), (string) $withRaw['text']);
         $this->assertStringNotContainsString($untracked, (string) $withRaw['visible_text']);
@@ -166,11 +178,10 @@ final class LinkMediaTest extends IntegrationTestCase
         $this->assertStringStartsWith('https://api.telegram.org/', $tgCall['url']);
         $this->assertStringStartsWith('https://tapi.bale.ai/', $baleCall['url']);
         $this->assertSame('HTML', $tgCall['body']['parse_mode']);
-        $this->assertStringContainsString('<a href="', $tgCall['body']['text']);
-        $this->assertStringContainsString(Message::anchor((string) $tgRender['link'], 'telegram'), $tgCall['body']['text']);
+        $this->assertStringNotContainsString('<a href="', $tgCall['body']['text']);
         $this->assertStringNotContainsString('http', Message::visibleText($tgCall['body']['text'], 'telegram'));
         $this->assertArrayNotHasKey('parse_mode', $baleCall['body']);
-        $this->assertStringContainsString('[مشاهده محصول](' . $baleRender['link'] . ')', $baleCall['body']['text']);
+        $this->assertStringNotContainsString('[مشاهده محصول](', $baleCall['body']['text']);
         $this->assertStringNotContainsString('<a ', $baleCall['body']['text']);
         $this->assertStringNotContainsString('http', Message::visibleText($baleCall['body']['text'], 'bale'));
         $this->assertArrayNotHasKey('disable_web_page_preview', $baleCall['body']);
@@ -194,12 +205,14 @@ final class LinkMediaTest extends IntegrationTestCase
         $baleEdit = $this->http->calls('editMessageText')[1];
         $this->assertSame('HTML', $tgEdit['body']['parse_mode']);
         $this->assertStringContainsString('130,000', $tgEdit['body']['text']);
-        $this->assertStringContainsString('<a href="', $tgEdit['body']['text']);
+        $this->assertStringNotContainsString('<a href="', $tgEdit['body']['text']);
         $this->assertStringNotContainsString('http', Message::visibleText($tgEdit['body']['text'], 'telegram'));
+        $this->assertSame($tgRender['link'], json_decode((string) $tgEdit['body']['reply_markup'], true)['inline_keyboard'][0][0]['url']);
         $this->assertArrayNotHasKey('parse_mode', $baleEdit['body']);
         $this->assertStringContainsString('130,000', $baleEdit['body']['text']);
-        $this->assertStringContainsString('[مشاهده محصول](', $baleEdit['body']['text']);
+        $this->assertStringNotContainsString('[مشاهده محصول](', $baleEdit['body']['text']);
         $this->assertStringNotContainsString('http', Message::visibleText($baleEdit['body']['text'], 'bale'));
+        $this->assertSame($baleRender['link'], json_decode((string) $baleEdit['body']['reply_markup'], true)['inline_keyboard'][0][0]['url']);
 
         // Direct provider calls: Telegram photo/video carry parse_mode; Bale does not.
         $this->http->when('sendPhoto', HttpMock::ok(['message_id' => 311]));
@@ -249,9 +262,10 @@ final class LinkMediaTest extends IntegrationTestCase
         $this->assertSame([], $tgRender['warnings']);
         $this->assertSame($attachmentId, (int) $tgRender['media']['photo']['id']);
         $this->assertNotSame('', (string) $tgRender['media']['photo']['file']);
-        foreach (['محصول تست کامل ووکامرس', '123,000', 'WCTBP-FULL-', 'دسته آزمایشی ووکامرس', 'موجود', 'مشاهده محصول', '#'] as $expected) {
+        foreach (['محصول تست کامل ووکامرس', '123,000', 'WCTBP-FULL-', 'دسته آزمایشی ووکامرس', 'موجود', 'ثبت سفارش', '#'] as $expected) {
             $this->assertStringContainsString($expected, (string) $tgRender['visible_text'], 'visible Telegram text missing: ' . $expected);
         }
+        $this->assertSame('button', $tgRender['path']);
         $this->assertStringNotContainsString('http', (string) $tgRender['visible_text']);
         $this->assertStringContainsString('utm_source=wctbp_telegram', (string) $tgRender['link']);
         $this->assertStringContainsString('utm_source=wctbp_bale', (string) Publisher::render($productId, 0, (int) $bale['id'])['link']);
@@ -288,10 +302,10 @@ final class LinkMediaTest extends IntegrationTestCase
             $this->assertStringContainsString('WCTBP-FULL-', $call['body']['caption']);
             if ($provider === 'telegram') {
                 $this->assertSame('HTML', $call['body']['parse_mode']);
-                $this->assertStringContainsString('<a href="' . str_replace('&', '&amp;', (string) Publisher::render($productId, 0, (int) $destination['id'])['link']) . '">مشاهده محصول</a>', $call['body']['caption']);
+                $this->assertStringNotContainsString('<a href=', $call['body']['caption']);
             } else {
                 $this->assertArrayNotHasKey('parse_mode', $call['body']);
-                $this->assertStringContainsString('[مشاهده محصول](' . Publisher::render($productId, 0, (int) $destination['id'])['link'] . ')', $call['body']['caption']);
+                $this->assertStringNotContainsString('[مشاهده محصول](', $call['body']['caption']);
             }
             $markup = json_decode((string) $call['body']['reply_markup'], true);
             $this->assertSame('مشاهده محصول و ثبت سفارش', $markup['inline_keyboard'][0][0]['text']);
@@ -316,9 +330,11 @@ final class LinkMediaTest extends IntegrationTestCase
         $captionCalls = $this->http->calls('editMessageCaption');
         $this->assertSame('HTML', $captionCalls[0]['body']['parse_mode']);
         $this->assertStringContainsString('119,000', $captionCalls[0]['body']['caption']);
-        $this->assertStringContainsString('<a href="', $captionCalls[0]['body']['caption']);
+        $this->assertStringNotContainsString('<a href=', $captionCalls[0]['body']['caption']);
+        $this->assertSame($tgRender['link'], json_decode((string) $captionCalls[0]['body']['reply_markup'], true)['inline_keyboard'][0][0]['url']);
         $this->assertArrayNotHasKey('parse_mode', $captionCalls[1]['body']);
-        $this->assertStringContainsString('[مشاهده محصول](', $captionCalls[1]['body']['caption']);
+        $this->assertStringNotContainsString('[مشاهده محصول](', $captionCalls[1]['body']['caption']);
+        $this->assertSame(Publisher::render($productId, 0, (int) $bale['id'])['link'], json_decode((string) $captionCalls[1]['body']['reply_markup'], true)['inline_keyboard'][0][0]['url']);
         $this->assertSame('4242', $captionCalls[0]['body']['message_id']);
         $this->assertSame('published', $this->state((int) $telegram['id'], $productId)->state);
         $this->assertSame('photo', $this->state((int) $telegram['id'], $productId)->remote_kind);
@@ -350,7 +366,8 @@ final class LinkMediaTest extends IntegrationTestCase
         $this->assertFalse($render['media']['photo']['ok']);
         $this->assertNotEmpty($render['warnings']);
         $this->assertStringContainsString('عکس محصول قابل ارسال نیست', implode(' ', (array) $render['warnings']));
-        $this->assertStringContainsString('<a href="', (string) $render['text']);
+        $this->assertSame('button', $render['path']);
+        $this->assertStringNotContainsString('<a href="', (string) $render['text']);
         $this->assertStringNotContainsString('http', (string) $render['visible_text']);
 
         // Oversized sparse local file is also rejected before upload.
@@ -401,19 +418,19 @@ final class LinkMediaTest extends IntegrationTestCase
         $attachmentId = $this->makeRealAttachment('image/png', 'png', $png);
         $productId = $this->makeProduct(['name' => 'کالای محدودیت طول', 'price' => '25000', 'regular_price' => '30000', 'image_id' => $attachmentId]);
         $dest = $this->makeDestination('telegram');
-        update_post_meta($productId, '_wctbp_caption_telegram', 'x');
+        update_post_meta($productId, '_wctbp_caption_telegram', 'x {link}');
         $base = Publisher::render($productId, 0, (int) $dest['id']);
         $this->assertTrue($base['ok'] ?? false, (string) ($base['error'] ?? ''));
         $overhead = (int) $base['length'] - 1;
 
-        update_post_meta($productId, '_wctbp_caption_telegram', str_repeat('a', 1024 - $overhead));
+        update_post_meta($productId, '_wctbp_caption_telegram', str_repeat('a', 1024 - $overhead) . ' {link}');
         $fits = Publisher::render($productId, 0, (int) $dest['id']);
         $this->assertTrue($fits['ok'] ?? false, (string) ($fits['error'] ?? ''));
         $this->assertSame(1024, (int) $fits['length']);
         $this->assertSame('photo', $fits['mode']);
         $this->assertGreaterThan(1024, strlen((string) $fits['text']), 'raw HTML with href may exceed 1024 while visible text fits');
 
-        update_post_meta($productId, '_wctbp_caption_telegram', str_repeat('a', 1025 - $overhead));
+        update_post_meta($productId, '_wctbp_caption_telegram', str_repeat('a', 1025 - $overhead) . ' {link}');
         $tooLong = Publisher::render($productId, 0, (int) $dest['id']);
         $this->assertFalse($tooLong['ok']);
         $this->assertStringContainsString('1024', (string) $tooLong['error']);
@@ -498,6 +515,12 @@ final class LinkMediaTest extends IntegrationTestCase
         $parent->set_name('پیراهن تست متغیر');
         $parent->set_status('publish');
         $parent->set_image_id($attachmentId);
+        $sizeAttribute = new \WC_Product_Attribute();
+        $sizeAttribute->set_name('Size');
+        $sizeAttribute->set_options(['small', 'large']);
+        $sizeAttribute->set_visible(true);
+        $sizeAttribute->set_variation(true);
+        $parent->set_attributes([$sizeAttribute]);
         $parentId = (int) $parent->save();
         $this->assertGreaterThan(0, $parentId);
 
@@ -524,11 +547,16 @@ final class LinkMediaTest extends IntegrationTestCase
         $this->assertSame('photo|' . $attachmentId . '|', substr((string) $tgRender['media_identity'], 0, strlen('photo|' . $attachmentId . '|')));
         $this->assertStringContainsString('199,000', (string) $tgRender['visible_text']);
         $this->assertStringContainsString('پیراهن تست متغیر', (string) $tgRender['visible_text']);
+        $this->assertStringContainsString('large', (string) $tgRender['visible_text']);
+        $this->assertStringContainsString('پیراهن تست متغیر', (string) $tgRender['visible_text']);
         $this->assertStringNotContainsString('http', (string) $tgRender['visible_text']);
 
         $baleRender = Publisher::render($parentId, $variationId, (int) $bale['id']);
         $this->assertTrue($baleRender['ok'] ?? false, (string) ($baleRender['error'] ?? ''));
-        $this->assertStringContainsString('[مشاهده محصول](', (string) $baleRender['text']);
+        $this->assertSame('button', $baleRender['path']);
+        $this->assertTrue($baleRender['has_button']);
+        $this->assertStringNotContainsString('[مشاهده محصول](', (string) $baleRender['text']);
+        $this->assertStringContainsString('large', (string) $baleRender['visible_text']);
 
         $this->http->when('sendPhoto', HttpMock::ok(['message_id' => 7101]));
         $this->http->when('sendPhoto', HttpMock::ok(['message_id' => 7102]));

@@ -1,6 +1,6 @@
 # Migrating Legacy `osh_*` Data
 
-The plugin includes a manual, read-only migration wizard at **انتشار تلگرام و بله → تنظیمات**. It is designed to copy useful legacy data safely without coupling the new plugin to the legacy schema at runtime.
+The plugin includes a manual, read-only migration wizard at **تلگرام و بله → مهاجرت و عیب‌یابی** (slug `wctbp-migration`; the legacy `wctbp-settings` page remains for advanced settings). It is designed to copy useful legacy data safely without coupling the new plugin to the legacy schema at runtime.
 
 ## Guarantees
 

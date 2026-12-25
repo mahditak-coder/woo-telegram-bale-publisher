@@ -512,8 +512,8 @@ final class Queue
                 }
                 States::upsert($destinationId, $productId, $variationId, $patch);
             }
-            /* translators: %s: result code returned by the provider. */
-            Events::log('job_success', 'info', sprintf(__('کار صف با نتیجه %s انجام شد.', 'woo-telegram-bale-publisher'), $resultCode !== '' ? $resultCode : 'ok'), $eventContext);
+            /* translators: %s: human-readable result label returned by the provider. */
+            Events::log('job_success', 'info', sprintf(__('کار صف با نتیجه %s انجام شد.', 'woo-telegram-bale-publisher'), Admin::resultCodeLabel($resultCode !== '' ? $resultCode : 'ok')), $eventContext);
 
             // If the product changed while the request was in flight, queue one follow-up sync.
             if (

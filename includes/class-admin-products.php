@@ -16,6 +16,9 @@ if (!defined('ABSPATH')) {
 
 final class Admin_Products
 {
+    public const PRODUCT_STATUSES = ['publish', 'draft', 'pending', 'private'];
+    public const PRODUCT_TYPES = ['simple', 'variable', 'grouped', 'external'];
+
     public static function registerHooks(): void
     {
         add_action('admin_post_wctbp_product_action', [self::class, 'handleProductAction']);
@@ -23,6 +26,201 @@ final class Admin_Products
         add_action('admin_post_wctbp_personalize', [self::class, 'handlePersonalize']);
         add_action('admin_post_wctbp_preview', [self::class, 'handlePreview']);
         add_action('wp_ajax_wctbp_product_search', [self::class, 'ajaxProductSearch']);
+    }
+
+    public static function productEditUrl(int $productId, int $variationId = 0): string
+    {
+        $args = ['page' => 'wctbp-products', 'product_id' => $productId];
+        if ($variationId > 0) {
+            $args['var_id'] = $variationId;
+        }
+        return add_query_arg($args, admin_url('admin.php'));
+    }
+
+    public static function productTypeLabel(string $type): string
+    {
+        $map = [
+            'simple' => __('ساده', 'woo-telegram-bale-publisher'),
+            'variable' => __('متغیر', 'woo-telegram-bale-publisher'),
+            'grouped' => __('گروهی', 'woo-telegram-bale-publisher'),
+            'external' => __('بیرونی', 'woo-telegram-bale-publisher'),
+            'variation' => __('تنوع', 'woo-telegram-bale-publisher'),
+        ];
+        return $map[$type] ?? $type;
+    }
+
+    public static function productStatusLabel(string $status): string
+    {
+        $map = [
+            'publish' => __('منتشرشده', 'woo-telegram-bale-publisher'),
+            'draft' => __('پیش‌نویس', 'woo-telegram-bale-publisher'),
+            'pending' => __('در انتظار بررسی', 'woo-telegram-bale-publisher'),
+            'private' => __('خصوصی', 'woo-telegram-bale-publisher'),
+            'trash' => __('زباله‌دان', 'woo-telegram-bale-publisher'),
+        ];
+        return $map[$status] ?? $status;
+    }
+
+    public static function remoteKindLabel(string $kind): string
+    {
+        $map = [
+            'text' => __('متن', 'woo-telegram-bale-publisher'),
+            'photo' => __('عکس', 'woo-telegram-bale-publisher'),
+            'video' => __('ویدیو', 'woo-telegram-bale-publisher'),
+        ];
+        return $map[$kind] ?? ($kind !== '' ? $kind : '—');
+    }
+
+    /**
+     * Searches products by name, SKU, numeric product/variation ID, variation
+     * name and variation attributes. Returns parent product matches and exact
+     * variation matches (in priority order, deduplicated).
+     *
+     * @return array<int, array{product_id:int, variation_id:int, title:string, variation_title:string, sku:string, type:string, source:string, product:\WC_Product, variation:\WC_Product|null}>
+     */
+    public static function searchProducts(string $term, int $limit = 20): array
+    {
+        global $wpdb;
+        $term = trim(sanitize_text_field($term));
+        if ($term === '' || Str::length($term) > 100) {
+            return [];
+        }
+        $limit = max(1, min(300, $limit));
+        $matches = [];
+        $add = static function (int $productId, int $variationId = 0, string $sku = '', string $source = '') use (&$matches): void {
+            if ($productId < 1) {
+                return;
+            }
+            $key = $productId . ':' . $variationId;
+            if (isset($matches[$key])) {
+                return;
+            }
+            $matches[$key] = [
+                'product_id' => $productId,
+                'variation_id' => $variationId,
+                'sku' => $sku,
+                'source' => $source,
+            ];
+        };
+
+        // 1) Numeric product or variation ID.
+        if (ctype_digit($term)) {
+            $direct = function_exists('wc_get_product') ? wc_get_product((int) $term) : null;
+            if ($direct instanceof \WC_Product) {
+                if ($direct->is_type('variation') && (int) $direct->get_parent_id() > 0) {
+                    $add((int) $direct->get_parent_id(), (int) $direct->get_id(), (string) $direct->get_sku(), 'id');
+                } else {
+                    $add((int) $direct->get_id(), 0, (string) $direct->get_sku(), 'id');
+                }
+            }
+        }
+
+        // 2) SKU (exact match first, then partial) on products and variations.
+        $like = '%' . $wpdb->esc_like($term) . '%';
+        $skuRows = $wpdb->get_results($wpdb->prepare(
+            "SELECT p.ID, p.post_type, p.post_parent, pm.meta_value AS sku
+             FROM {$wpdb->postmeta} pm
+             INNER JOIN {$wpdb->posts} p ON p.ID = pm.post_id
+             WHERE pm.meta_key = '_sku' AND pm.meta_value <> '' AND pm.meta_value LIKE %s
+               AND p.post_type IN ('product', 'product_variation')
+               AND p.post_status NOT IN ('trash', 'auto-draft')
+             ORDER BY (pm.meta_value = %s) DESC, p.ID ASC
+             LIMIT 60",
+            $like,
+            $term
+        )) ?: [];
+        foreach ($skuRows as $row) {
+            $sku = (string) $row->sku;
+            if ((string) $row->post_type === 'product_variation') {
+                $add((int) $row->post_parent, (int) $row->ID, $sku, 'sku');
+            } else {
+                $add((int) $row->ID, 0, $sku, 'sku');
+            }
+        }
+
+        // 3) Product name / description search.
+        $query = new \WP_Query([
+            'post_type' => 'product',
+            'post_status' => self::PRODUCT_STATUSES,
+            's' => $term,
+            'posts_per_page' => 30,
+            'fields' => 'ids',
+            'no_found_rows' => true,
+            'orderby' => 'date',
+            'order' => 'DESC',
+        ]);
+        foreach ((array) $query->posts as $id) {
+            $product = function_exists('wc_get_product') ? wc_get_product((int) $id) : null;
+            $add((int) $id, 0, $product instanceof \WC_Product ? (string) $product->get_sku() : '', 'name');
+        }
+
+        // 4) Variation title / excerpt search.
+        $varRows = $wpdb->get_results($wpdb->prepare(
+            "SELECT ID, post_parent
+             FROM {$wpdb->posts}
+             WHERE post_type = 'product_variation' AND post_parent > 0
+               AND post_status NOT IN ('trash', 'auto-draft')
+               AND (post_title LIKE %s OR post_excerpt LIKE %s)
+             ORDER BY ID ASC
+             LIMIT 40",
+            $like,
+            $like
+        )) ?: [];
+        foreach ($varRows as $row) {
+            $add((int) $row->post_parent, (int) $row->ID, '', 'variation_name');
+        }
+
+        // 5) Variation attribute values (e.g. «قرمز», «large»).
+        $attrRows = $wpdb->get_results($wpdb->prepare(
+            "SELECT p.ID, p.post_parent
+             FROM {$wpdb->postmeta} pm
+             INNER JOIN {$wpdb->posts} p ON p.ID = pm.post_id
+             WHERE pm.meta_key LIKE 'attribute%' AND pm.meta_value <> '' AND pm.meta_value LIKE %s
+               AND p.post_type = 'product_variation' AND p.post_parent > 0
+               AND p.post_status NOT IN ('trash', 'auto-draft')
+             ORDER BY p.ID ASC
+             LIMIT 40",
+            $like
+        )) ?: [];
+        foreach ($attrRows as $row) {
+            $add((int) $row->post_parent, (int) $row->ID, '', 'attribute');
+        }
+
+        $items = [];
+        foreach ($matches as $match) {
+            if (count($items) >= $limit) {
+                break;
+            }
+            $pid = (int) $match['product_id'];
+            $vid = (int) $match['variation_id'];
+            $product = function_exists('wc_get_product') ? wc_get_product($pid) : null;
+            if (!$product instanceof \WC_Product || $product->is_type('variation')) {
+                continue;
+            }
+            $variation = null;
+            if ($vid > 0) {
+                $variation = wc_get_product($vid);
+                if (!$variation instanceof \WC_Product || !$variation->is_type('variation') || (int) $variation->get_parent_id() !== $pid) {
+                    continue;
+                }
+            }
+            $sku = (string) $match['sku'];
+            if ($sku === '') {
+                $sku = $variation ? (string) $variation->get_sku() : (string) $product->get_sku();
+            }
+            $items[] = [
+                'product_id' => $pid,
+                'variation_id' => $vid,
+                'title' => (string) $product->get_name(),
+                'variation_title' => $variation ? (string) $variation->get_name() : '',
+                'sku' => $sku,
+                'type' => (string) $product->get_type(),
+                'source' => (string) $match['source'],
+                'product' => $product,
+                'variation' => $variation,
+            ];
+        }
+        return $items;
     }
 
     public static function handlePreview(): void
@@ -42,9 +240,18 @@ final class Admin_Products
         }
         $productId = max(0, (int) ($_POST['product_id'] ?? 0));
         $variationId = max(0, (int) ($_POST['variation_id'] ?? 0));
+        $previewTarget = (string) ($_POST['preview_target'] ?? '');
+        if ($previewTarget !== '' && preg_match('/^(\d+):(\d+)$/', $previewTarget, $targetMatch)) {
+            $productId = (int) $targetMatch[1];
+            $variationId = (int) $targetMatch[2];
+        }
         $destinationId = max(0, (int) ($_POST['destination_id'] ?? 0));
         $templateId = max(0, (int) ($_POST['template_id'] ?? 0));
-        $rendered = Publisher::render($productId, $variationId, $destinationId, $templateId);
+        $bodyOverride = null;
+        if ($context === 'template' && isset($_POST['template_body'])) {
+            $bodyOverride = (string) wp_unslash((string) $_POST['template_body']);
+        }
+        $rendered = Publisher::render($productId, $variationId, $destinationId, $templateId, $bodyOverride);
         $destination = Destinations::get($destinationId);
         $preview = [
             'ok' => !empty($rendered['ok']),
@@ -60,6 +267,18 @@ final class Admin_Products
             'variation_id' => $variationId,
             'destination_id' => $destinationId,
             'destination_label' => $destination ? (string) $destination->label . ' — ' . Plugin::providerLabel((string) $destination->provider) : '',
+            'destination_active' => $destination ? ((int) $destination->is_active === 1) : false,
+            'destination_status' => $destination ? Destinations::connectionStatus($destination) : 'unverified',
+            'provider' => $destination ? (string) $destination->provider : '',
+            'photo_url' => (string) ($rendered['media']['photo']['url'] ?? ''),
+            'path' => (string) ($rendered['path'] ?? 'none'),
+            'has_button' => !empty($rendered['has_button']),
+            'button_text' => (string) ($rendered['button_text'] ?? ''),
+            'button_url' => (string) ($rendered['button_url'] ?? ''),
+            'button_supported' => !empty($rendered['button_supported']),
+            'template_id' => (int) ($rendered['template_id'] ?? 0),
+            'requested_template_id' => $templateId,
+            'product_label' => Admin::productLabel($productId, $variationId),
             'created_at' => Plugin::nowUtc(),
         ];
         set_transient('wctbp_preview_' . get_current_user_id(), $preview, 300);
@@ -67,7 +286,76 @@ final class Admin_Products
             $edit = max(0, (int) ($_POST['edit_template'] ?? 0));
             Admin::redirect('wctbp-templates', $edit > 0 ? ['edit' => $edit] : []);
         }
-        Admin::redirect('wctbp-products', ['product_id' => $productId]);
+        $back = ['product_id' => $productId];
+        if ($variationId > 0) {
+            $back['var_id'] = $variationId;
+        }
+        if ($destinationId > 0) {
+            $back['destination_id'] = $destinationId;
+        }
+        Admin::redirect('wctbp-products', $back);
+    }
+
+    /**
+     * Builds the Telegram/Bale-like message bubble used by server previews and
+     * live template preview AJAX responses. Every field is escaped here.
+     *
+     * @param array<string, mixed> $preview
+     */
+    public static function previewBubbleHtml(array $preview): string
+    {
+        $ok = !empty($preview['ok']);
+        $provider = (string) ($preview['provider'] ?? 'telegram');
+        if (!in_array($provider, Plugin::providers(), true)) {
+            $provider = 'telegram';
+        }
+        $providerLabel = Plugin::providerLabel($provider);
+        $destinationLabel = (string) ($preview['destination_label'] ?? '');
+        $html = '<div class="wctbp-msg wctbp-provider-' . esc_attr($provider) . '">';
+        $html .= '<div class="wctbp-msg-head">';
+        $html .= '<span class="wctbp-msg-avatar" aria-hidden="true">' . esc_html(Str::truncate($providerLabel, 1)) . '</span>';
+        $html .= '<div class="wctbp-msg-channel"><strong>' . esc_html($destinationLabel !== '' ? $destinationLabel : __('کانال مقصد', 'woo-telegram-bale-publisher')) . '</strong><span>' . esc_html($providerLabel) . '</span></div>';
+        $html .= '</div>';
+        if (!$ok) {
+            $html .= '<div class="wctbp-msg-error" role="alert">' . esc_html((string) ($preview['error'] ?? __('رندر ناموفق بود.', 'woo-telegram-bale-publisher'))) . '</div>';
+        } else {
+            $photo = (string) ($preview['photo_url'] ?? '');
+            if ($photo !== '' && Media::isHttpUrl($photo)) {
+                $html .= '<div class="wctbp-msg-photo"><img src="' . esc_url($photo) . '" alt="' . esc_attr__('تصویر محصول', 'woo-telegram-bale-publisher') . '" loading="lazy"></div>';
+            }
+            $visible = (string) ($preview['visible_text'] ?? '');
+            if ($visible === '') {
+                $visible = (string) ($preview['text'] ?? '');
+            }
+            $html .= '<div class="wctbp-msg-text" dir="auto">' . esc_html($visible) . '</div>';
+            if (!empty($preview['has_button']) && (string) ($preview['button_text'] ?? '') !== '') {
+                $html .= '<div class="wctbp-msg-button">' . esc_html((string) $preview['button_text']) . '</div>';
+            }
+            $html .= '<div class="wctbp-msg-meta">';
+            $html .= '<span>' . esc_html(sprintf(
+                /* translators: 1: current rendered length, 2: character limit. */
+                __('طول پیام: %1$d از %2$d', 'woo-telegram-bale-publisher'),
+                (int) ($preview['length'] ?? 0),
+                (int) ($preview['limit'] ?? 0)
+            )) . '</span>';
+            $path = (string) ($preview['path'] ?? '');
+            if ($path === 'button') {
+                $html .= '<span>' . esc_html__('مسیر خرید: دکمه شیشه‌ای (بدون لینک تکراری)', 'woo-telegram-bale-publisher') . '</span>';
+            } elseif ($path === 'text') {
+                $html .= '<span>' . esc_html__('مسیر خرید: لینک متنی کوتاه', 'woo-telegram-bale-publisher') . '</span>';
+            }
+            $html .= '</div>';
+        }
+        $warnings = array_values(array_filter(array_map('strval', (array) ($preview['warnings'] ?? []))));
+        if ($warnings) {
+            $html .= '<ul class="wctbp-msg-warnings" role="alert">';
+            foreach ($warnings as $warning) {
+                $html .= '<li>' . esc_html($warning) . '</li>';
+            }
+            $html .= '</ul>';
+        }
+        $html .= '</div>';
+        return $html;
     }
 
     /** @param array<string, mixed> $preview */
@@ -75,34 +363,38 @@ final class Admin_Products
     {
         delete_transient('wctbp_preview_' . get_current_user_id());
         $ok = !empty($preview['ok']);
-        echo '<section class="wctbp-panel wctbp-preview ' . ($ok ? 'is-ok' : 'is-error') . '">';
-        echo '<h2>' . esc_html__('پیش‌نمایش پیام (رندر واقعی سمت سرور)', 'woo-telegram-bale-publisher') . '</h2>';
+        echo '<section class="wctbp-panel wctbp-preview ' . ($ok ? 'is-ok' : 'is-error') . '" aria-label="' . esc_attr__('پیش‌نمایش پیام', 'woo-telegram-bale-publisher') . '">';
+        echo '<div class="wctbp-panel-head"><h2>' . esc_html__('پیش‌نمایش پیام', 'woo-telegram-bale-publisher') . '</h2>';
+        echo '<span class="wctbp-meta">' . esc_html((string) ($preview['product_label'] ?? Admin::productLabel((int) ($preview['product_id'] ?? 0), (int) ($preview['variation_id'] ?? 0)))) . '</span></div>';
         echo '<p class="wctbp-meta">'
             . esc_html(sprintf(
-                /* translators: 1: destination label, 2: product id, 3: variation id */
-                __('مقصد: %1$s · محصول #%2$d · تنوع #%3$d', 'woo-telegram-bale-publisher'),
-                (string) ($preview['destination_label'] ?? ''),
-                (int) ($preview['product_id'] ?? 0),
-                (int) ($preview['variation_id'] ?? 0)
+                /* translators: 1: provider label, 2: media mode label */
+                __('پیام‌رسان: %1$s · حالت رسانه: %2$s', 'woo-telegram-bale-publisher'),
+                Plugin::providerLabel((string) ($preview['provider'] ?? 'telegram')),
+                Media::modeLabel((string) ($preview['mode'] ?? 'text'))
             ))
-            /* translators: %s: media mode label. */
-            . ' · ' . esc_html(sprintf(__('حالت: %s', 'woo-telegram-bale-publisher'), Media::modeLabel((string) ($preview['mode'] ?? 'text'))))
-            /* translators: 1: current text length, 2: media character limit. */
-            . ' · ' . esc_html(sprintf(__('طول: %1$d از %2$d', 'woo-telegram-bale-publisher'), (int) ($preview['length'] ?? 0), (int) ($preview['limit'] ?? 0)))
             . '</p>';
-        if (!$ok) {
-            echo '<div class="notice notice-error inline"><p>' . esc_html((string) ($preview['error'] ?? __('رندر ناموفق بود.', 'woo-telegram-bale-publisher'))) . '</p></div>';
-        } else {
-            $visible = (string) ($preview['visible_text'] ?? '');
-            if ($visible === '') {
-                $visible = (string) ($preview['text'] ?? '');
-            }
-            echo '<pre class="wctbp-preview-text" dir="auto">' . esc_html($visible) . '</pre>';
+        echo wp_kses_post(self::previewBubbleHtml($preview));
+        if ($ok) {
             echo '<details class="wctbp-markup"><summary>' . esc_html__('متن فنی ارسال‌شده به API (HTML/Markdown)', 'woo-telegram-bale-publisher') . '</summary>';
             echo '<pre class="wctbp-preview-markup" dir="ltr">' . esc_html((string) ($preview['text'] ?? '')) . '</pre></details>';
         }
-        foreach ((array) ($preview['warnings'] ?? []) as $warning) {
-            echo '<p class="wctbp-warning">⚠ ' . esc_html((string) $warning) . '</p>';
+        if (!empty($preview['destination_id']) && empty($preview['destination_active'])) {
+            echo '<div class="notice notice-warning inline"><p>' . esc_html__('کانال انتخاب‌شده غیرفعال است؛ پیش‌نمایش نمایش داده می‌شود اما انتشار در آن مسدود است.', 'woo-telegram-bale-publisher') . ' <a href="' . esc_url(Admin::pageUrl('wctbp-channels')) . '">' . esc_html__('مدیریت کانال‌ها', 'woo-telegram-bale-publisher') . '</a></p></div>';
+        } elseif (($preview['destination_status'] ?? '') === 'needs_reconnect') {
+            echo '<div class="notice notice-error inline"><p>' . esc_html__('اتصال این کانال نیازمند ورود مجدد توکن و تست دوباره است.', 'woo-telegram-bale-publisher') . ' <a href="' . esc_url(Admin::pageUrl('wctbp-channels', ['edit' => (int) ($preview['destination_id'] ?? 0)])) . '">' . esc_html__('اصلاح اتصال کانال', 'woo-telegram-bale-publisher') . '</a></p></div>';
+        }
+        if ($ok && !empty($preview['destination_active']) && Admin::currentPage() === 'wctbp-products') {
+            echo '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '" class="wctbp-inline-form wctbp-preview-publish">';
+            echo '<input type="hidden" name="action" value="wctbp_product_action">';
+            echo '<input type="hidden" name="do" value="sync">';
+            echo '<input type="hidden" name="product_id" value="' . esc_attr((string) (int) ($preview['product_id'] ?? 0)) . '">';
+            echo '<input type="hidden" name="variation_id" value="' . esc_attr((string) (int) ($preview['variation_id'] ?? 0)) . '">';
+            echo '<input type="hidden" name="destination_id" value="' . esc_attr((string) (int) ($preview['destination_id'] ?? 0)) . '">';
+            echo '<input type="hidden" name="template_id" value="' . esc_attr((string) (int) ($preview['requested_template_id'] ?? 0)) . '">';
+            Admin::nonceField('wctbp_product_action');
+            echo '<button class="button button-primary">' . esc_html__('انتشار / همگام‌سازی در این کانال', 'woo-telegram-bale-publisher') . '</button>';
+            echo '</form>';
         }
         echo '</section>';
     }
@@ -114,23 +406,45 @@ final class Admin_Products
         $destinationId = max(0, (int) ($_POST['destination_id'] ?? 0));
         $productId = max(0, (int) ($_POST['product_id'] ?? 0));
         $variationId = max(0, (int) ($_POST['variation_id'] ?? 0));
+        $templateId = max(0, (int) ($_POST['template_id'] ?? 0));
         $destination = Destinations::get($destinationId);
         if (!$destination || $productId < 1) {
-            Admin::flash('error', __('مقصد یا محصول معتبر نیست.', 'woo-telegram-bale-publisher'));
+            Admin::flash('error', __('کانال یا محصول معتبر نیست.', 'woo-telegram-bale-publisher'));
             Admin::redirect('wctbp-products');
         }
         $back = ['product_id' => $productId];
+        if ($variationId > 0) {
+            $back['var_id'] = $variationId;
+        }
+        if (in_array($do, ['sync', 'resync'], true) && (int) $destination->is_active !== 1) {
+            Admin::flash('error', __('این کانال غیرفعال است؛ برای انتشار ابتدا آن را در صفحه کانال‌ها فعال کنید.', 'woo-telegram-bale-publisher'));
+            Admin::redirect('wctbp-products', $back);
+        }
+        if (in_array($do, ['resync', 'unpublish'], true) && empty($_POST['_wctbp_confirmed']) && empty($_POST['confirm_destructive'])) {
+            Admin::flash('error', __('این عملیات پیام‌های کانال را تغییر می‌دهد؛ ابتدا کادر تأیید عملیات حساس را علامت بزنید.', 'woo-telegram-bale-publisher'));
+            Admin::redirect('wctbp-products', $back);
+        }
         switch ($do) {
+            case 'sync':
+                $result = Publisher::sync($productId, $variationId, $destinationId, 'manual', $templateId, true);
+                if (empty($result['ok'])) {
+                    Admin::flash('error', (string) ($result['error'] ?? __('انتشار ناموفق بود.', 'woo-telegram-bale-publisher')));
+                } elseif (!empty($result['queued'])) {
+                    Admin::flash('success', __('انتشار/همگام‌سازی در صف قرار گرفت.', 'woo-telegram-bale-publisher'));
+                } else {
+                    Admin::flash('info', __('پیام از قبل به‌روز است؛ تغییری لازم نبود.', 'woo-telegram-bale-publisher'));
+                }
+                break;
             case 'pause':
                 States::setPaused($destinationId, $productId, $variationId, true);
-                Events::log('product_paused', 'info', __('همگام‌سازی خودکار این محصول در مقصد متوقف شد.', 'woo-telegram-bale-publisher'), ['destination_id' => $destinationId, 'product_id' => $productId]);
+                Events::log('product_paused', 'info', __('همگام‌سازی خودکار این محصول در کانال متوقف شد.', 'woo-telegram-bale-publisher'), ['destination_id' => $destinationId, 'product_id' => $productId]);
                 Admin::flash('success', __('همگام‌سازی خودکار متوقف شد؛ پیام فعلی کانال بدون تغییر ماند.', 'woo-telegram-bale-publisher'));
                 break;
             case 'resume':
                 States::setPaused($destinationId, $productId, $variationId, false);
                 $state = States::get($destinationId, $productId, $variationId);
                 if ($state && in_array((string) $state->state, ['unknown', 'needs_review'], true)) {
-                    Admin::flash('warning', __('توقف برداشته شد، اما به‌دلیل وضعیت نامشخص/نیازمند بازبینی، همگام‌سازی خودکار انجام نمی‌شود؛ ابتدا تطبیق دستی یا انتشار مجدد را انجام دهید.', 'woo-telegram-bale-publisher'));
+                    Admin::flash('warning', __('توقف برداشته شد، اما به‌دلیل وضعیت نامشخص/نیازمند بررسی، همگام‌سازی خودکار انجام نمی‌شود؛ ابتدا تطبیق دستی یا انتشار مجدد را انجام دهید.', 'woo-telegram-bale-publisher'));
                 } else {
                     $result = Publisher::sync($productId, $variationId, $destinationId, 'manual_resume', 0, true);
                     if (empty($result['ok'])) {
@@ -143,7 +457,7 @@ final class Admin_Products
                 }
                 break;
             case 'resync':
-                $result = Publisher::resync($productId, $variationId, $destinationId, 0);
+                $result = Publisher::resync($productId, $variationId, $destinationId, $templateId);
                 Admin::flash(!empty($result['ok']) ? 'success' : 'error', !empty($result['ok'])
                     ? __('انتشار مجدد (حذف پیام قبلی و ارسال تازه) در صف قرار گرفت.', 'woo-telegram-bale-publisher')
                     : (string) ($result['error'] ?? __('انتشار مجدد ناموفق بود.', 'woo-telegram-bale-publisher')));
@@ -290,18 +604,40 @@ final class Admin_Products
         }
         $productId = max(0, (int) ($_POST['product_id'] ?? 0));
         $templateId = max(0, (int) ($_POST['template_id'] ?? 0));
+        $back = $productId > 0 ? ['product_id' => $productId] : [];
+        $panelVariationId = max(0, (int) ($_POST['var_id'] ?? 0));
+        if ($productId > 0 && $panelVariationId > 0) {
+            $back['var_id'] = $panelVariationId;
+        }
         $pairs = [];
+        $invalid = 0;
+        $addPair = static function (int $pid, int $vid) use (&$pairs, &$invalid): void {
+            $product = function_exists('wc_get_product') ? wc_get_product($pid) : null;
+            if (!$product instanceof \WC_Product || $product->is_type('variation')) {
+                $invalid++;
+                return;
+            }
+            if ($vid > 0) {
+                $variation = wc_get_product($vid);
+                if (!$variation instanceof \WC_Product || !$variation->is_type('variation') || (int) $variation->get_parent_id() !== $pid) {
+                    $invalid++;
+                    return;
+                }
+            } elseif ($product->is_type('variable')) {
+                // A variable parent is never publishable without an explicit variation.
+                $invalid++;
+                return;
+            }
+            $key = $pid . ':' . $vid;
+            $pairs[$key] = ['product_id' => $pid, 'variation_id' => $vid];
+        };
         $rawPairs = isset($_POST['bulk_pairs']) && is_array($_POST['bulk_pairs']) ? (array) wp_unslash($_POST['bulk_pairs']) : [];
         if ($rawPairs) {
             foreach (array_slice($rawPairs, 0, 500) as $pair) {
                 if (!is_string($pair) || !preg_match('/^(\d+):(\d+)$/', $pair, $m)) {
                     continue;
                 }
-                $pid = (int) $m[1];
-                $vid = (int) $m[2];
-                if ($pid > 0) {
-                    $pairs[] = ['product_id' => $pid, 'variation_id' => $vid];
-                }
+                $addPair((int) $m[1], (int) $m[2]);
             }
         } elseif ($productId > 0) {
             $parent = function_exists('wc_get_product') ? wc_get_product($productId) : null;
@@ -317,30 +653,50 @@ final class Admin_Products
                 }
                 foreach (array_slice($variationIds, 0, 200) as $vid) {
                     if ($vid > 0) {
-                        $pairs[] = ['product_id' => $productId, 'variation_id' => $vid];
+                        $addPair($productId, $vid);
                     }
                 }
             } else {
-                $pairs[] = ['product_id' => $productId, 'variation_id' => 0];
+                $addPair($productId, 0);
             }
         }
+        $pairs = array_values($pairs);
+
+        if (in_array($operation, ['resync', 'unpublish'], true) && empty($_POST['confirm_destructive'])) {
+            Admin::flash('error', __('برای «انتشار مجدد» یا «توقف/حذف» ابتدا کادر تأیید عملیات حساس را علامت بزنید.', 'woo-telegram-bale-publisher'));
+            Admin::redirect('wctbp-products', $back);
+        }
+
         $destinationIds = [];
+        $inactiveLabels = [];
         $rawDest = isset($_POST['destination_ids']) && is_array($_POST['destination_ids']) ? (array) $_POST['destination_ids'] : [];
         foreach ($rawDest as $did) {
             $destination = Destinations::get((int) $did);
-            if ($destination && (int) $destination->is_active === 1) {
+            if (!$destination) {
+                continue;
+            }
+            if ((int) $destination->is_active === 1) {
                 $destinationIds[] = (int) $destination->id;
+            } elseif ($operation === 'unpublish') {
+                // Cleaning up an existing message is allowed even when the channel is inactive.
+                $destinationIds[] = (int) $destination->id;
+            } else {
+                $inactiveLabels[] = (string) $destination->label;
             }
         }
         $destinationIds = array_values(array_unique($destinationIds));
         if (!$pairs || !$destinationIds) {
-            Admin::flash('error', __('حداقل یک محصول/تنوع و یک مقصد فعال انتخاب کنید.', 'woo-telegram-bale-publisher'));
-            Admin::redirect('wctbp-products', $productId > 0 ? ['product_id' => $productId] : []);
+            if ($inactiveLabels) {
+                Admin::flash('error', __('کانال انتخاب‌شده غیرفعال است؛ برای انتشار ابتدا آن را در صفحه کانال‌ها فعال کنید.', 'woo-telegram-bale-publisher'));
+            } else {
+                Admin::flash('error', __('حداقل یک محصول/تنوع و یک کانال فعال انتخاب کنید.', 'woo-telegram-bale-publisher'));
+            }
+            Admin::redirect('wctbp-products', $back);
         }
         $total = count($pairs) * count($destinationIds);
         if ($total > 5000) {
             Admin::flash('error', __('حجم عملیات بیش از سقف ۵۰۰۰ کار است؛ انتخاب را کوچک‌تر کنید.', 'woo-telegram-bale-publisher'));
-            Admin::redirect('wctbp-products', $productId > 0 ? ['product_id' => $productId] : []);
+            Admin::redirect('wctbp-products', $back);
         }
         if ($total > 20) {
             $task = Queue::createTask('bulk', [
@@ -355,7 +711,7 @@ final class Admin_Products
                 /* translators: 1: task ID, 2: number of queued items. */
                 Admin::flash('success', sprintf(__('وظیفه گروهی #%1$d با %2$d کار در صف دسته‌ای ساخته شد و در پس‌زمینه ادامه می‌یابد.', 'woo-telegram-bale-publisher'), (int) $task['id'], (int) $task['total']));
             }
-            Admin::redirect('wctbp-products', $productId > 0 ? ['product_id' => $productId] : []);
+            Admin::redirect('wctbp-products', $back);
         }
         $queued = 0;
         $skipped = 0;
@@ -382,13 +738,32 @@ final class Admin_Products
                 }
             }
         }
-        /* translators: 1: queued items, 2: unchanged items, 3: failed items. */
-        $message = sprintf(__('نتیجه عملیات: %1$d در صف، %2$d بدون تغییر، %3$d ناموفق.', 'woo-telegram-bale-publisher'), $queued, $skipped, $failed);
+        $message = sprintf(
+            /* translators: 1: queued items, 2: unchanged items, 3: failed items. */
+            __('نتیجه عملیات: %1$d در صف، %2$d بدون تغییر، %3$d ناموفق.', 'woo-telegram-bale-publisher'),
+            $queued,
+            $skipped,
+            $failed
+        );
+        if ($invalid > 0) {
+            $message .= ' ' . sprintf(
+                /* translators: %d: number of invalid product/variation selections. */
+                __('%d مورد نامعتبر نادیده گرفته شد.', 'woo-telegram-bale-publisher'),
+                $invalid
+            );
+        }
+        if ($inactiveLabels) {
+            $message .= ' ' . sprintf(
+                /* translators: %s: comma-separated inactive destination labels. */
+                __('کانال‌های غیرفعال نادیده گرفته شدند: %s', 'woo-telegram-bale-publisher'),
+                implode('، ', $inactiveLabels)
+            );
+        }
         if ($errors) {
             $message .= ' ' . __('نمونه خطاها: ', 'woo-telegram-bale-publisher') . implode(' | ', $errors);
         }
         Admin::flash($failed > 0 ? ($queued > 0 ? 'warning' : 'error') : 'success', $message);
-        Admin::redirect('wctbp-products', $productId > 0 ? ['product_id' => $productId] : []);
+        Admin::redirect('wctbp-products', $back);
     }
 
     public static function ajaxProductSearch(): void
@@ -401,58 +776,33 @@ final class Admin_Products
         if ($term === '' || Str::length($term) > 100) {
             wp_send_json_success(['items' => []]);
         }
-        $ids = [];
-        $query = new \WP_Query([
-            'post_type' => 'product',
-            'post_status' => ['publish', 'draft', 'pending', 'private'],
-            's' => $term,
-            'posts_per_page' => 10,
-            'fields' => 'ids',
-            'no_found_rows' => true,
-            'orderby' => 'date',
-            'order' => 'DESC',
-        ]);
-        foreach ((array) $query->posts as $id) {
-            $ids[] = (int) $id;
-        }
-        if (ctype_digit($term)) {
-            $direct = function_exists('wc_get_product') ? wc_get_product((int) $term) : null;
-            if ($direct instanceof \WC_Product) {
-                $pid = $direct->is_type('variation') ? (int) $direct->get_parent_id() : (int) $direct->get_id();
-                if ($pid > 0) {
-                    array_unshift($ids, $pid);
-                }
-            }
-        }
-        if (function_exists('wc_get_product_id_by_sku')) {
-            $skuId = (int) wc_get_product_id_by_sku($term);
-            if ($skuId > 0) {
-                $skuProduct = wc_get_product($skuId);
-                if ($skuProduct instanceof \WC_Product) {
-                    $pid = $skuProduct->is_type('variation') ? (int) $skuProduct->get_parent_id() : (int) $skuProduct->get_id();
-                    if ($pid > 0) {
-                        $ids[] = $pid;
-                    }
-                }
-            }
-        }
-        $ids = array_slice(array_values(array_unique(array_filter($ids))), 0, 10);
         $items = [];
-        foreach ($ids as $id) {
-            $product = wc_get_product($id);
-            if (!$product instanceof \WC_Product) {
-                continue;
-            }
-            $price = $product->get_price();
-            $items[] = [
-                'id' => $id,
-                'title' => $product->get_name(),
-                'sku' => (string) $product->get_sku(),
-                'type' => $product->get_type(),
+        foreach (self::searchProducts($term, 10) as $match) {
+            $product = $match['product'];
+            $variation = $match['variation'];
+            $price = $variation ? $variation->get_price() : $product->get_price();
+            $item = [
+                'id' => (int) $match['product_id'],
+                'variation_id' => (int) $match['variation_id'],
+                'title' => (string) $match['title'],
+                'variation_title' => (string) $match['variation_title'],
+                'sku' => (string) $match['sku'],
+                'type' => (string) $match['type'],
+                'type_label' => self::productTypeLabel((string) $match['type']),
                 'status' => (string) $product->get_status(),
+                'status_label' => self::productStatusLabel((string) $product->get_status()),
                 'price' => is_numeric($price) ? wp_strip_all_tags(wc_price((float) $price)) : '',
-                'url' => admin_url('admin.php?page=wctbp-products&product_id=' . $id),
+                'stock' => $variation ? (bool) $variation->is_in_stock() : (bool) $product->is_in_stock(),
+                'stock_label' => ($variation ? $variation->is_in_stock() : $product->is_in_stock())
+                    ? __('موجود', 'woo-telegram-bale-publisher')
+                    : __('ناموجود', 'woo-telegram-bale-publisher'),
+                'url' => self::productEditUrl((int) $match['product_id'], (int) $match['variation_id']),
             ];
+            $image = get_the_post_thumbnail_url((int) $match['product_id'], 'thumbnail');
+            if (is_string($image) && $image !== '') {
+                $item['image'] = $image;
+            }
+            $items[] = $item;
         }
         wp_send_json_success(['items' => $items]);
     }
@@ -460,14 +810,14 @@ final class Admin_Products
     public static function render(): void
     {
         Admin::requireCap(Admin::CAP_PUBLISH);
-        $selectedId = max(0, (int) ($_GET['product_id'] ?? 0));
-        $varId = max(0, (int) ($_GET['var_id'] ?? 0));
+        $selectedId = isset($_GET['product_id']) ? max(0, (int) $_GET['product_id']) : 0;
+        $varId = isset($_GET['var_id']) ? max(0, (int) $_GET['var_id']) : 0;
         $preview = get_transient('wctbp_preview_' . get_current_user_id());
         echo '<div class="wrap wctbp-wrap">';
         Admin::renderNotices();
         Admin::pageHeader(
             __('محصولات و انتشار', 'woo-telegram-bale-publisher'),
-            __('جست‌وجو، پیش‌نمایش واقعی، انتشار/ویرایش/توقف در مقصدهای دلخواه و شخصی‌سازی قالب و رسانه. تغییرات بعدی محصول خودکار در صف قرار می‌گیرند.', 'woo-telegram-bale-publisher')
+            __('محصول را جست‌وجو کنید (نام، SKU، شناسه عددی یا تنوع)، کانال را انتخاب کنید، پیش‌نمایش بگیرید و منتشر کنید. تغییرات بعدی محصول خودکار در صف قرار می‌گیرند.', 'woo-telegram-bale-publisher')
         );
         if (is_array($preview)) {
             self::renderPreviewBox($preview);
@@ -484,9 +834,10 @@ final class Admin_Products
     {
         $product = function_exists('wc_get_product') ? wc_get_product($productId) : null;
         if (!$product instanceof \WC_Product || $product->is_type('variation')) {
-            echo '<div class="notice notice-error"><p>' . esc_html__('محصول انتخاب‌شده پیدا نشد.', 'woo-telegram-bale-publisher') . '</p></div>';
+            echo '<div class="notice notice-error wctbp-notice"><p>' . esc_html__('محصول انتخاب‌شده پیدا نشد.', 'woo-telegram-bale-publisher') . ' <a href="' . esc_url(Admin::pageUrl('wctbp-products')) . '">' . esc_html__('بازگشت به فهرست محصولات', 'woo-telegram-bale-publisher') . '</a></p></div>';
             return;
         }
+        $destinationId = isset($_GET['destination_id']) ? max(0, (int) $_GET['destination_id']) : 0;
         $destinations = Destinations::all(false);
         $templates = Templates::all(true);
         $targets = [];
@@ -494,25 +845,29 @@ final class Admin_Products
             foreach ((array) $product->get_children() as $childId) {
                 $child = wc_get_product((int) $childId);
                 if ($child instanceof \WC_Product) {
-                    $targets[(int) $childId] = (string) $child->get_name() . ' (#' . (int) $childId . ')';
+                    $label = (string) $child->get_name();
+                    $sku = trim((string) $child->get_sku());
+                    $targets[(int) $childId] = $label . ' (#' . (int) $childId . ')' . ($sku !== '' ? ' · ' . $sku : '');
                 }
             }
         } else {
             $targets[0] = (string) $product->get_name();
         }
-        $metaTargetId = $productId;
-        if ($requestedVarId > 0 && isset($targets[$requestedVarId])) {
-            $metaTargetId = $requestedVarId;
-        }
+        $selectedVarId = ($requestedVarId > 0 && isset($targets[$requestedVarId])) ? $requestedVarId : 0;
+        $metaTargetId = ($selectedVarId > 0) ? $selectedVarId : $productId;
         $activeDestinations = array_values(array_filter($destinations, static fn ($d) => (int) $d->is_active === 1));
+        $inactiveDestinations = array_values(array_filter($destinations, static fn ($d) => (int) $d->is_active !== 1));
         $editLink = get_edit_post_link($productId, 'raw');
-        echo '<section class="wctbp-panel wctbp-product-panel">';
-        echo '<h2>' . esc_html__('مدیریت محصول: ', 'woo-telegram-bale-publisher') . esc_html((string) $product->get_name()) . ' <span class="wctbp-count">#' . esc_html((string) $productId) . '</span></h2>';
+
+        echo '<section class="wctbp-panel wctbp-product-panel" id="wctbp-product-panel">';
+        echo '<div class="wctbp-product-head">';
+        echo '<div class="wctbp-product-thumb">' . wp_kses_post((string) $product->get_image('thumbnail', ['alt' => ''])) . '</div>';
+        echo '<div><h2>' . esc_html($product->get_name()) . ' <span class="wctbp-count">#' . esc_html((string) $productId) . '</span></h2>';
         echo '<p class="wctbp-meta">' . esc_html(sprintf(
-            /* translators: 1: product type, 2: status, 3: price, 4: stock label */
+            /* translators: 1: product type, 2: status, 3: price, 4: stock label, 5: sku */
             __('نوع: %1$s · وضعیت: %2$s · قیمت: %3$s · موجودی: %4$s · SKU: %5$s', 'woo-telegram-bale-publisher'),
-            $product->get_type(),
-            $product->get_status(),
+            self::productTypeLabel((string) $product->get_type()),
+            self::productStatusLabel((string) $product->get_status()),
             is_numeric($product->get_price()) ? wp_strip_all_tags(wc_price((float) $product->get_price())) : '—',
             $product->is_in_stock() ? __('موجود', 'woo-telegram-bale-publisher') : __('ناموجود', 'woo-telegram-bale-publisher'),
             (string) $product->get_sku() !== '' ? (string) $product->get_sku() : '—'
@@ -520,57 +875,73 @@ final class Admin_Products
         if ($editLink) {
             echo ' · <a href="' . esc_url($editLink) . '">' . esc_html__('ویرایش در ووکامرس', 'woo-telegram-bale-publisher') . '</a>';
         }
-        echo ' · <a href="' . esc_url((string) $product->get_permalink()) . '">' . esc_html__('مشاهده صفحه محصول', 'woo-telegram-bale-publisher') . '</a></p>';
+        echo ' · <a href="' . esc_url((string) $product->get_permalink()) . '">' . esc_html__('مشاهده صفحه محصول', 'woo-telegram-bale-publisher') . '</a>';
+        echo ' · <a href="' . esc_url(Admin::pageUrl('wctbp-products')) . '">' . esc_html__('بستن مدیریت محصول', 'woo-telegram-bale-publisher') . '</a></p></div></div>';
+
         if ($product->is_type('variable') && !$targets) {
-            echo '<div class="notice notice-warning inline"><p>' . esc_html__('این محصول متغیر تنوع فعالی ندارد.', 'woo-telegram-bale-publisher') . '</p></div>';
+            echo '<div class="notice notice-warning inline"><p>' . esc_html__('این محصول متغیر هیچ تنوعی ندارد؛ هیچ انتشار مستقلی برای آن ممکن نیست.', 'woo-telegram-bale-publisher') . '</p></div>';
         }
         if (!$destinations) {
-            echo '<p>' . esc_html__('ابتدا یک مقصد بسازید.', 'woo-telegram-bale-publisher') . ' <a class="button" href="' . esc_url(admin_url('admin.php?page=wctbp-channels')) . '">' . esc_html__('مقصدها', 'woo-telegram-bale-publisher') . '</a></p></section>';
+            echo '<div class="wctbp-empty"><p>' . esc_html__('برای پیش‌نمایش و انتشار، ابتدا یک کانال تلگرام یا بله بسازید.', 'woo-telegram-bale-publisher') . '</p><a class="button button-primary" href="' . esc_url(Admin::pageUrl('wctbp-channels')) . '">' . esc_html__('افزودن کانال', 'woo-telegram-bale-publisher') . '</a></div></section>';
             return;
         }
 
         echo '<div class="wctbp-grid-2">';
-        echo '<div class="wctbp-subpanel"><h3>' . esc_html__('پیش‌نمایش', 'woo-telegram-bale-publisher') . '</h3>';
-        echo '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '">';
+        // Step 1: preview.
+        echo '<div class="wctbp-subpanel"><h3><span class="wctbp-step-num">۱</span> ' . esc_html__('پیش‌نمایش پیام', 'woo-telegram-bale-publisher') . '</h3>';
+        echo '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '" class="wctbp-form">';
         echo '<input type="hidden" name="action" value="wctbp_preview"><input type="hidden" name="context" value="product"><input type="hidden" name="product_id" value="' . esc_attr((string) $productId) . '">';
         Admin::nonceField('wctbp_preview');
-        echo '<p><label>' . esc_html__('هدف:', 'woo-telegram-bale-publisher') . ' <select name="variation_id">';
-        foreach ($targets as $vid => $label) {
-            echo '<option value="' . esc_attr((string) $vid) . '">' . esc_html($label) . '</option>';
+        echo '<p><label for="wctbp-preview-target">' . esc_html__('محصول/تنوع هدف:', 'woo-telegram-bale-publisher') . '</label> ';
+        if ($product->is_type('variable')) {
+            echo '<select id="wctbp-preview-target" name="variation_id" required>';
+            foreach ($targets as $vid => $label) {
+                echo '<option value="' . esc_attr((string) $vid) . '" ' . selected($selectedVarId, (int) $vid, false) . '>' . esc_html($label) . '</option>';
+            }
+            echo '</select>';
+        } else {
+            echo '<input type="hidden" name="variation_id" value="0"><strong>' . esc_html((string) $product->get_name()) . '</strong>';
         }
-        echo '</select></label></p><p><label>' . esc_html__('مقصد:', 'woo-telegram-bale-publisher') . ' <select name="destination_id" required>';
+        echo '</p><p><label for="wctbp-preview-dest">' . esc_html__('کانال:', 'woo-telegram-bale-publisher') . '</label> <select id="wctbp-preview-dest" name="destination_id" required>';
         foreach ($destinations as $destination) {
-            echo '<option value="' . esc_attr((string) $destination->id) . '">' . esc_html((string) $destination->label . ' — ' . Plugin::providerLabel((string) $destination->provider) . ((int) $destination->is_active === 1 ? '' : ' (' . __('غیرفعال', 'woo-telegram-bale-publisher') . ')')) . '</option>';
+            $isActive = (int) $destination->is_active === 1;
+            $label = (string) $destination->label . ' — ' . Plugin::providerLabel((string) $destination->provider) . ($isActive ? '' : ' (' . __('غیرفعال — فقط پیش‌نمایش', 'woo-telegram-bale-publisher') . ')');
+            if (!$isActive && Destinations::connectionStatus($destination) === 'needs_reconnect') {
+                $label .= ' (' . __('نیازمند اتصال مجدد', 'woo-telegram-bale-publisher') . ')';
+            }
+            echo '<option value="' . esc_attr((string) $destination->id) . '" ' . selected($destinationId, (int) $destination->id, false) . '>' . esc_html($label) . '</option>';
         }
-        echo '</select></label></p><p><label>' . esc_html__('قالب (اختیاری):', 'woo-telegram-bale-publisher') . ' <select name="template_id"><option value="0">' . esc_html__('انتخاب خودکار', 'woo-telegram-bale-publisher') . '</option>';
+        echo '</select></p><p><label for="wctbp-preview-template">' . esc_html__('قالب (اختیاری):', 'woo-telegram-bale-publisher') . '</label> <select id="wctbp-preview-template" name="template_id"><option value="0">' . esc_html__('انتخاب خودکار', 'woo-telegram-bale-publisher') . '</option>';
         foreach ($templates as $template) {
             echo '<option value="' . esc_attr((string) $template->id) . '">' . esc_html((string) $template->name) . '</option>';
         }
-        echo '</select></label></p>';
+        echo '</select></p>';
         submit_button(__('نمایش پیش‌نمایش', 'woo-telegram-bale-publisher'), 'secondary', 'submit', false);
         echo '</form></div>';
 
-        echo '<div class="wctbp-subpanel"><h3>' . esc_html__('انتشار / همگام‌سازی / توقف', 'woo-telegram-bale-publisher') . '</h3>';
+        // Step 2: direct publish.
+        echo '<div class="wctbp-subpanel"><h3><span class="wctbp-step-num">۲</span> ' . esc_html__('انتشار / همگام‌سازی / توقف', 'woo-telegram-bale-publisher') . '</h3>';
         if (!$activeDestinations) {
-            echo '<p class="wctbp-muted">' . esc_html__('هیچ مقصد فعالی وجود ندارد.', 'woo-telegram-bale-publisher') . '</p>';
+            echo '<div class="wctbp-empty"><p>' . esc_html__('هیچ کانال فعالی وجود ندارد.', 'woo-telegram-bale-publisher') . '</p><a class="button" href="' . esc_url(Admin::pageUrl('wctbp-channels')) . '">' . esc_html__('فعال‌سازی کانال‌ها', 'woo-telegram-bale-publisher') . '</a></div>';
         } else {
-            echo '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '">';
-            echo '<input type="hidden" name="action" value="wctbp_bulk_action"><input type="hidden" name="product_id" value="' . esc_attr((string) $productId) . '">';
+            echo '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '" class="wctbp-form">';
+            echo '<input type="hidden" name="action" value="wctbp_bulk_action"><input type="hidden" name="product_id" value="' . esc_attr((string) $productId) . '"><input type="hidden" name="var_id" value="' . esc_attr((string) $selectedVarId) . '">';
             Admin::nonceField('wctbp_bulk_action');
-            echo '<p><label>' . esc_html__('قالب (اختیاری):', 'woo-telegram-bale-publisher') . ' <select name="template_id"><option value="0">' . esc_html__('انتخاب خودکار', 'woo-telegram-bale-publisher') . '</option>';
+            echo '<p><label>' . esc_html__('قالب (اختیاری):', 'woo-telegram-bale-publisher') . '</label> <select name="template_id"><option value="0">' . esc_html__('انتخاب خودکار', 'woo-telegram-bale-publisher') . '</option>';
             foreach ($templates as $template) {
                 echo '<option value="' . esc_attr((string) $template->id) . '">' . esc_html((string) $template->name) . '</option>';
             }
-            echo '</select></label></p>';
+            echo '</select></p>';
             echo '<fieldset class="wctbp-checkboxes"><legend>' . esc_html__('هدف‌ها', 'woo-telegram-bale-publisher') . '</legend>';
             if ($product->is_type('variable')) {
                 foreach ($targets as $vid => $label) {
-                    echo '<label><input type="checkbox" name="variation_ids[]" value="' . esc_attr((string) $vid) . '" checked> ' . esc_html($label) . '</label>';
+                    $isChecked = $selectedVarId === 0 || $selectedVarId === (int) $vid;
+                    echo '<label><input type="checkbox" name="variation_ids[]" value="' . esc_attr((string) $vid) . '" ' . checked($isChecked, true, false) . '> ' . esc_html($label) . '</label>';
                 }
             } else {
                 echo '<input type="hidden" name="variation_ids[]" value="0"><span>' . esc_html((string) $product->get_name()) . '</span>';
             }
-            echo '</fieldset><fieldset class="wctbp-checkboxes"><legend>' . esc_html__('مقصدهای فعال', 'woo-telegram-bale-publisher') . '</legend>';
+            echo '</fieldset><fieldset class="wctbp-checkboxes"><legend>' . esc_html__('کانال‌های فعال', 'woo-telegram-bale-publisher') . '</legend>';
             foreach ($activeDestinations as $destination) {
                 echo '<label><input type="checkbox" name="destination_ids[]" value="' . esc_attr((string) $destination->id) . '"> ' . esc_html((string) $destination->label . ' — ' . Plugin::providerLabel((string) $destination->provider)) . '</label>';
             }
@@ -579,9 +950,21 @@ final class Admin_Products
             echo '<button class="button button-primary" name="operation" value="sync">' . esc_html__('انتشار / همگام‌سازی', 'woo-telegram-bale-publisher') . '</button> ';
             echo '<button class="button" name="operation" value="resync" data-confirm="' . esc_attr__('پیام قبلی حذف و پیام تازه ارسال می‌شود. مطمئن هستید؟', 'woo-telegram-bale-publisher') . '">' . esc_html__('انتشار مجدد', 'woo-telegram-bale-publisher') . '</button> ';
             echo '<button class="button wctbp-danger" name="operation" value="unpublish" data-confirm="' . esc_attr__('انتشار متوقف و پیام‌های شناخته‌شده حذف می‌شوند. مطمئن هستید؟', 'woo-telegram-bale-publisher') . '">' . esc_html__('توقف/حذف پیام‌ها', 'woo-telegram-bale-publisher') . '</button>';
-            echo '</p><p class="description">' . esc_html__('عملیات بیش از ۲۰ کار به‌صورت خودکار به وظیفه گروهی دسته‌ای تبدیل می‌شود.', 'woo-telegram-bale-publisher') . '</p></form>';
+            echo '</p><p><label class="wctbp-confirm-line"><input type="checkbox" name="confirm_destructive" value="1"> ' . esc_html__('برای انتشار مجدد یا توقف/حذف، تأیید می‌کنم پیام‌های کانال تغییر می‌کنند.', 'woo-telegram-bale-publisher') . '</label></p>';
+            echo '<p class="description">' . esc_html__('عملیات بیش از ۲۰ کار به‌صورت خودکار به وظیفه گروهی دسته‌ای تبدیل می‌شود. سقف ۵۰۰۰ کار است.', 'woo-telegram-bale-publisher') . '</p></form>';
+        }
+        if ($inactiveDestinations) {
+            echo '<p class="wctbp-muted">' . esc_html(sprintf(
+                /* translators: %s: comma-separated inactive destination labels. */
+                __('کانال‌های غیرفعال (انتشار مسدود): %s', 'woo-telegram-bale-publisher'),
+                implode('، ', array_map(static fn ($d): string => (string) $d->label, $inactiveDestinations))
+            )) . ' <a href="' . esc_url(Admin::pageUrl('wctbp-channels')) . '">' . esc_html__('مدیریت کانال‌ها', 'woo-telegram-bale-publisher') . '</a></p>';
         }
         echo '</div></div>';
+
+        echo '<details class="wctbp-panel wctbp-more-actions" id="wctbp-more-actions" open>';
+        echo '<summary>' . esc_html__('عملیات بیشتر', 'woo-telegram-bale-publisher') . ' <span class="wctbp-muted">' . esc_html__('(شخصی‌سازی، انتشار مجدد، توقف/حذف و وضعیت هر کانال)', 'woo-telegram-bale-publisher') . '</span></summary>';
+        echo '<div class="notice notice-warning inline"><p>' . esc_html__('عملیات «انتشار مجدد» و «توقف/حذف» پیام‌های کانال را تغییر می‌دهند. پیش از اجرا هدف و کانال را دقیق بررسی کنید.', 'woo-telegram-bale-publisher') . '</p></div>';
 
         // Personalization.
         $meta = [
@@ -590,22 +973,22 @@ final class Admin_Products
             'video_url' => (string) get_post_meta($metaTargetId, Media::META_VIDEO_URL, true),
         ];
         echo '<div class="wctbp-subpanel"><h3>' . esc_html__('شخصی‌سازی قالب، کپشن و ویدیو', 'woo-telegram-bale-publisher') . '</h3>';
-        if ($product->is_type('variable') && count($targets) > 0) {
-            echo '<p>' . esc_html__('هدف شخصی‌سازی:', 'woo-telegram-bale-publisher') . ' ';
-            echo '<a class="button button-small ' . ($metaTargetId === $productId ? 'button-primary' : '') . '" href="' . esc_url(admin_url('admin.php?page=wctbp-products&product_id=' . $productId)) . '">' . esc_html__('کل محصول', 'woo-telegram-bale-publisher') . '</a> ';
+        if ($product->is_type('variable') && $targets) {
+            echo '<p class="wctbp-target-tabs">' . esc_html__('هدف شخصی‌سازی:', 'woo-telegram-bale-publisher') . ' ';
+            echo '<a class="button button-small ' . ($metaTargetId === $productId ? 'button-primary' : '') . '" href="' . esc_url(Admin::pageUrl('wctbp-products', ['product_id' => $productId])) . '">' . esc_html__('کل محصول', 'woo-telegram-bale-publisher') . '</a> ';
             foreach ($targets as $vid => $label) {
-                echo '<a class="button button-small ' . ($metaTargetId === $vid ? 'button-primary' : '') . '" href="' . esc_url(admin_url('admin.php?page=wctbp-products&product_id=' . $productId . '&var_id=' . $vid)) . '">' . esc_html($label) . '</a> ';
+                echo '<a class="button button-small ' . ($metaTargetId === $vid ? 'button-primary' : '') . '" href="' . esc_url(self::productEditUrl($productId, (int) $vid)) . '">' . esc_html($label) . '</a> ';
             }
             echo '</p>';
         }
-        echo '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '">';
+        echo '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '" class="wctbp-form">';
         echo '<input type="hidden" name="action" value="wctbp_personalize"><input type="hidden" name="product_id" value="' . esc_attr((string) $productId) . '"><input type="hidden" name="variation_id" value="' . esc_attr((string) ($metaTargetId === $productId ? 0 : $metaTargetId)) . '">';
         Admin::nonceField('wctbp_personalize');
-        echo '<p><label>' . esc_html__('قالب اختصاصی:', 'woo-telegram-bale-publisher') . ' <select name="template_id"><option value="0">' . esc_html__('استفاده از قالب پیش‌فرض/مقصد', 'woo-telegram-bale-publisher') . '</option>';
+        echo '<p><label>' . esc_html__('قالب اختصاصی:', 'woo-telegram-bale-publisher') . '</label> <select name="template_id"><option value="0">' . esc_html__('استفاده از قالب پیش‌فرض/کانال', 'woo-telegram-bale-publisher') . '</option>';
         foreach ($templates as $template) {
             echo '<option value="' . esc_attr((string) $template->id) . '" ' . selected($meta['template_id'], (int) $template->id, false) . '>' . esc_html((string) $template->name) . '</option>';
         }
-        echo '</select></label></p>';
+        echo '</select></p>';
         echo '<div class="wctbp-grid-2">';
         foreach (Plugin::providers() as $provider) {
             $caption = (string) get_post_meta($metaTargetId, Media::META_CAPTION . '_' . $provider, true);
@@ -614,13 +997,14 @@ final class Admin_Products
             echo '<textarea name="caption_' . esc_attr($provider) . '" rows="4" maxlength="' . esc_attr((string) Templates::CAPTION_LIMIT) . '" class="large-text">' . esc_textarea($caption) . '</textarea></p>';
         }
         echo '</div>';
-        echo '<p><label>' . esc_html__('شناسه پیوست ویدیو:', 'woo-telegram-bale-publisher') . ' <input type="number" min="0" name="video_id" class="small-text" value="' . esc_attr((string) $meta['video_id']) . '"></label> ';
-        echo '<label>' . esc_html__('یا نشانی مستقیم ویدیو (mp4/m4v/mov/webm):', 'woo-telegram-bale-publisher') . ' <input type="url" dir="ltr" name="video_url" class="regular-text" value="' . esc_attr($meta['video_url']) . '"></label></p>';
+        echo '<p><label>' . esc_html__('شناسه پیوست ویدیو:', 'woo-telegram-bale-publisher') . '</label> <input type="number" min="0" name="video_id" class="small-text" value="' . esc_attr((string) $meta['video_id']) . '"> ';
+        echo '<label>' . esc_html__('یا نشانی مستقیم ویدیو (mp4/m4v/mov/webm):', 'woo-telegram-bale-publisher') . '</label> <input type="url" dir="ltr" name="video_url" class="regular-text" value="' . esc_attr($meta['video_url']) . '"></p>';
         echo '<p class="description">' . esc_html__('اگر کپشن اختصاصی را خالی ذخیره کنید، قالب عادی استفاده می‌شود. ویدیو بر عکس اولویت دارد و فقط برای پیام‌رسان‌هایی که حالت ویدیو را پشتیبانی کنند ارسال می‌شود.', 'woo-telegram-bale-publisher') . '</p>';
         submit_button(__('ذخیره شخصی‌سازی', 'woo-telegram-bale-publisher'), 'secondary', 'submit', false);
         echo '</form></div>';
 
-        self::renderStateMatrix($productId, array_keys($targets), $destinations);
+        self::renderStateMatrix($productId, array_keys($targets), $destinations, (bool) $product->is_type('variable'));
+        echo '</details>';
         echo '</section>';
     }
 
@@ -628,62 +1012,84 @@ final class Admin_Products
      * @param int[] $variationIds
      * @param object[] $destinations
      */
-    private static function renderStateMatrix(int $productId, array $variationIds, array $destinations): void
+    private static function renderStateMatrix(int $productId, array $variationIds, array $destinations, bool $isVariable = false): void
     {
-        $targets = array_merge([0], array_map('intval', $variationIds));
-        echo '<div class="wctbp-subpanel"><h3>' . esc_html__('وضعیت این محصول در هر مقصد', 'woo-telegram-bale-publisher') . '</h3>';
-        echo '<div class="wctbp-table-wrap"><table class="widefat striped wctbp-table"><thead><tr>';
-        echo '<th>' . esc_html__('تنوع', 'woo-telegram-bale-publisher') . '</th><th>' . esc_html__('مقصد', 'woo-telegram-bale-publisher') . '</th><th>' . esc_html__('وضعیت', 'woo-telegram-bale-publisher') . '</th><th>' . esc_html__('پیام راه دور', 'woo-telegram-bale-publisher') . '</th><th>' . esc_html__('خطای آخر / همگام‌سازی', 'woo-telegram-bale-publisher') . '</th><th>' . esc_html__('عملیات', 'woo-telegram-bale-publisher') . '</th>';
+        $targets = $isVariable ? array_map('intval', $variationIds) : [0];
+        echo '<div class="wctbp-subpanel"><h3>' . esc_html__('وضعیت این محصول در هر کانال', 'woo-telegram-bale-publisher') . '</h3>';
+        if (!$targets) {
+            echo '<div class="wctbp-empty"><p>' . esc_html__('تنوعی برای نمایش وضعیت وجود ندارد.', 'woo-telegram-bale-publisher') . '</p></div></div>';
+            return;
+        }
+        echo '<div class="wctbp-table-wrap"><table class="widefat striped wctbp-table wctbp-table--responsive"><thead><tr>';
+        echo '<th>' . esc_html__('هدف', 'woo-telegram-bale-publisher') . '</th><th>' . esc_html__('کانال', 'woo-telegram-bale-publisher') . '</th><th>' . esc_html__('وضعیت', 'woo-telegram-bale-publisher') . '</th><th>' . esc_html__('پیام راه دور', 'woo-telegram-bale-publisher') . '</th><th>' . esc_html__('خطای آخر / زمان', 'woo-telegram-bale-publisher') . '</th><th>' . esc_html__('عملیات', 'woo-telegram-bale-publisher') . '</th>';
         echo '</tr></thead><tbody>';
         $any = false;
         foreach ($targets as $vid) {
             foreach ($destinations as $destination) {
                 $did = (int) $destination->id;
+                $isActive = (int) $destination->is_active === 1;
                 $state = States::get($did, $productId, $vid);
-                if (!$state && $vid !== 0 && $destinations) {
+                if (!$state && $vid !== 0 && !$isActive) {
                     continue;
                 }
-                if (!$state && (int) $destination->is_active !== 1) {
+                if (!$state && !$isActive) {
                     continue;
                 }
                 $any = true;
                 $stateName = $state ? (string) $state->state : 'not_synced';
+                $needsReview = $state && in_array($stateName, ['unknown', 'needs_review'], true);
+                $connection = Destinations::connectionStatus($destination);
+                [$destStatusLabel, $destTone] = Admin::destinationStatus($destination);
                 echo '<tr>';
-                echo '<td>' . esc_html($vid > 0 ? Admin::productLabel($productId, $vid) : __('کل محصول/ساده', 'woo-telegram-bale-publisher')) . '</td>';
-                echo '<td>' . esc_html((string) $destination->label . ' — ' . Plugin::providerLabel((string) $destination->provider)) . wp_kses_post((int) $destination->is_active === 1 ? '' : ' ' . Admin::badge(__('غیرفعال', 'woo-telegram-bale-publisher'), 'muted')) . '</td>';
-                echo '<td>' . wp_kses_post($state ? Admin::stateLabel($stateName) : Admin::badge(__('بدون سابقه', 'woo-telegram-bale-publisher'), 'muted'));
+                echo '<td data-label="' . esc_attr__('هدف', 'woo-telegram-bale-publisher') . '">' . esc_html($vid > 0 ? Admin::productLabel($productId, $vid) : __('محصول ساده', 'woo-telegram-bale-publisher')) . '</td>';
+                echo '<td data-label="' . esc_attr__('کانال', 'woo-telegram-bale-publisher') . '"><strong>' . esc_html((string) $destination->label) . '</strong> <span class="wctbp-muted">' . esc_html(Plugin::providerLabel((string) $destination->provider)) . '</span><br>' . wp_kses_post(Admin::badge($destStatusLabel, $destTone)) . '</td>';
+                echo '<td data-label="' . esc_attr__('وضعیت', 'woo-telegram-bale-publisher') . '">' . wp_kses_post(Admin::stateLabel($stateName));
                 if ($state && (int) $state->paused === 1) {
                     echo ' ' . wp_kses_post(Admin::badge(__('توقف خودکار', 'woo-telegram-bale-publisher'), 'muted'));
                 }
                 echo '</td>';
-                echo '<td>' . ($state && (string) $state->remote_message_id !== '' ? '<code dir="ltr">' . esc_html((string) $state->remote_message_id) . '</code><br><small>' . esc_html((string) $state->remote_kind) . '</small>' : '—') . '</td>';
-                echo '<td>' . ($state && !empty($state->last_error) ? '<small class="wctbp-error-text">' . esc_html((string) $state->last_error) . '</small><br>' : '') . ($state ? '<small dir="ltr">' . esc_html((string) $state->last_synced_at . ' / ' . (string) $state->updated_at) . '</small>' : '') . '</td>';
-                echo '<td class="wctbp-actions">';
+                echo '<td data-label="' . esc_attr__('پیام راه دور', 'woo-telegram-bale-publisher') . '">' . ($state && (string) $state->remote_message_id !== '' ? '<code dir="ltr">' . esc_html((string) $state->remote_message_id) . '</code><br><small>' . esc_html(self::remoteKindLabel((string) $state->remote_kind)) . '</small>' : '—') . '</td>';
+                echo '<td data-label="' . esc_attr__('خطای آخر / زمان', 'woo-telegram-bale-publisher') . '">' . ($state && !empty($state->last_error) ? '<small class="wctbp-error-text">' . esc_html((string) $state->last_error) . '</small><br>' : '') . ($state ? '<small dir="ltr">' . esc_html((string) $state->last_synced_at . ' / ' . (string) $state->updated_at) . '</small>' : '') . '</td>';
+                echo '<td class="wctbp-actions" data-label="' . esc_attr__('عملیات', 'woo-telegram-bale-publisher') . '">';
+                if (!$isActive) {
+                    echo '<span class="wctbp-muted">' . esc_html__('کانال غیرفعال؛ انتشار مسدود است.', 'woo-telegram-bale-publisher') . '</span> <a href="' . esc_url(Admin::pageUrl('wctbp-channels', ['edit' => $did])) . '">' . esc_html__('فعال‌سازی', 'woo-telegram-bale-publisher') . '</a> ';
+                }
                 echo '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '" class="wctbp-inline-form">';
                 echo '<input type="hidden" name="action" value="wctbp_product_action">';
                 echo '<input type="hidden" name="product_id" value="' . esc_attr((string) $productId) . '">';
                 echo '<input type="hidden" name="variation_id" value="' . esc_attr((string) $vid) . '">';
                 echo '<input type="hidden" name="destination_id" value="' . esc_attr((string) $did) . '">';
                 Admin::nonceField('wctbp_product_action');
-                if ($state && (int) $state->paused === 1) {
-                    echo '<button class="button button-small" name="do" value="resume" title="' . esc_attr__('ادامه همگام‌سازی خودکار', 'woo-telegram-bale-publisher') . '">' . esc_html__('ادامه', 'woo-telegram-bale-publisher') . '</button> ';
-                } else {
-                    echo '<button class="button button-small" name="do" value="pause" title="' . esc_attr__('توقف همگام‌سازی خودکار', 'woo-telegram-bale-publisher') . '">' . esc_html__('توقف', 'woo-telegram-bale-publisher') . '</button> ';
+                if ($state && ((!$needsReview) || (string) $state->remote_message_id !== '' || (string) $state->state === 'published')) {
+                    echo '<label class="wctbp-confirm-inline"><input type="checkbox" name="_wctbp_confirmed" value="1" data-wctbp-confirm-field> ' . esc_html__('تأیید عملیات حساس', 'woo-telegram-bale-publisher') . '</label> ';
                 }
-                echo '<button class="button button-small" name="do" value="resync" data-confirm="' . esc_attr__('حذف پیام شناخته‌شده و ارسال پیام تازه؟', 'woo-telegram-bale-publisher') . '">' . esc_html__('انتشار مجدد', 'woo-telegram-bale-publisher') . '</button> ';
-                if ($state && (string) $state->remote_message_id !== '' || ($state && (string) $state->state === 'published')) {
+                if ($isActive) {
+                    if ((! $state || !$needsReview) && $stateName !== 'published' && $stateName !== 'pending') {
+                        echo '<button class="button button-small button-primary" name="do" value="sync">' . esc_html__('انتشار', 'woo-telegram-bale-publisher') . '</button> ';
+                    }
+                    if ($state && (int) $state->paused === 1) {
+                        echo '<button class="button button-small" name="do" value="resume" title="' . esc_attr__('ادامه همگام‌سازی خودکار', 'woo-telegram-bale-publisher') . '">' . esc_html__('ادامه همگام‌سازی', 'woo-telegram-bale-publisher') . '</button> ';
+                    } elseif ($state) {
+                        echo '<button class="button button-small" name="do" value="pause" title="' . esc_attr__('توقف همگام‌سازی خودکار', 'woo-telegram-bale-publisher') . '">' . esc_html__('توقف همگام‌سازی', 'woo-telegram-bale-publisher') . '</button> ';
+                    }
+                    if ($state && !$needsReview) {
+                        echo '<button class="button button-small" name="do" value="resync" data-confirm="' . esc_attr__('حذف پیام شناخته‌شده و ارسال پیام تازه؟', 'woo-telegram-bale-publisher') . '">' . esc_html__('انتشار مجدد', 'woo-telegram-bale-publisher') . '</button> ';
+                    }
+                }
+                if ($state && ((string) $state->remote_message_id !== '' || (string) $state->state === 'published')) {
                     echo '<button class="button button-small wctbp-danger" name="do" value="unpublish" data-confirm="' . esc_attr__('توقف انتشار و حذف پیام از کانال؟', 'woo-telegram-bale-publisher') . '">' . esc_html__('توقف/حذف', 'woo-telegram-bale-publisher') . '</button> ';
                 }
                 echo '</form>';
-                if ($state && in_array($stateName, ['unknown', 'needs_review'], true)) {
+                if ($needsReview) {
+                    echo '<div class="wctbp-guidance">' . esc_html__('وضعیت این ارسال نامشخص است. ابتدا پیام کانال را بررسی کنید؛ سپس اگر پیام وجود دارد شناسه آن را ثبت کنید یا اگر مطمئنید پیامی نیست، «تأیید حذف/عدم انتشار» را بزنید. هرگز کورکورانه دوباره ارسال نکنید.', 'woo-telegram-bale-publisher') . '</div>';
                     echo '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '" class="wctbp-reconcile-form">';
                     echo '<input type="hidden" name="action" value="wctbp_product_action">';
                     echo '<input type="hidden" name="product_id" value="' . esc_attr((string) $productId) . '">';
                     echo '<input type="hidden" name="variation_id" value="' . esc_attr((string) $vid) . '">';
                     echo '<input type="hidden" name="destination_id" value="' . esc_attr((string) $did) . '">';
                     Admin::nonceField('wctbp_product_action');
-                    echo '<input type="text" name="remote_message_id" maxlength="190" dir="ltr" placeholder="' . esc_attr__('شناسه پیام در کانال', 'woo-telegram-bale-publisher') . '" required class="small-text"> ';
-                    echo '<select name="remote_kind"><option value="text">text</option><option value="photo">photo</option><option value="video">video</option></select> ';
+                    echo '<label>' . esc_html__('شناسه پیام در کانال:', 'woo-telegram-bale-publisher') . ' <input type="text" name="remote_message_id" maxlength="190" dir="ltr" placeholder="12345" required class="small-text"></label> ';
+                    echo '<label>' . esc_html__('نوع:', 'woo-telegram-bale-publisher') . ' <select name="remote_kind"><option value="text">' . esc_html__('متن', 'woo-telegram-bale-publisher') . '</option><option value="photo">' . esc_html__('عکس', 'woo-telegram-bale-publisher') . '</option><option value="video">' . esc_html__('ویدیو', 'woo-telegram-bale-publisher') . '</option></select></label> ';
                     echo '<button class="button button-small" name="do" value="reconcile_published">' . esc_html__('تأیید منتشرشده', 'woo-telegram-bale-publisher') . '</button> ';
                     echo '<button class="button button-small wctbp-danger" name="do" value="reconcile_removed" data-confirm="' . esc_attr__('تأیید می‌کنید که پیامی در کانال وجود ندارد/حذف شده است؟', 'woo-telegram-bale-publisher') . '">' . esc_html__('تأیید حذف/عدم انتشار', 'woo-telegram-bale-publisher') . '</button>';
                     echo '</form>';
@@ -696,6 +1102,9 @@ final class Admin_Products
                     Admin::nonceField('wctbp_product_action');
                     echo '<button class="button button-small" name="do" value="clear_error">' . esc_html__('پاک‌کردن نمایش خطا', 'woo-telegram-bale-publisher') . '</button></form>';
                 }
+                if ($connection === 'needs_reconnect') {
+                    echo '<div class="wctbp-guidance wctbp-guidance-error">' . esc_html__('اتصال این کانال نیازمند ورود مجدد توکن و تست دوباره است.', 'woo-telegram-bale-publisher') . ' <a href="' . esc_url(Admin::pageUrl('wctbp-channels', ['edit' => $did])) . '">' . esc_html__('رفع مشکل اتصال', 'woo-telegram-bale-publisher') . '</a></div>';
+                }
                 echo '</td></tr>';
             }
         }
@@ -707,70 +1116,294 @@ final class Admin_Products
 
     private static function renderProductBrowser(): void
     {
+        global $wpdb;
         $search = isset($_GET['s']) ? trim(sanitize_text_field(wp_unslash((string) $_GET['s']))) : '';
-        $paged = max(1, (int) ($_GET['paged'] ?? 1));
-        $query = new \WP_Query([
+        if (Str::length($search) > 100) {
+            $search = Str::truncate($search, 100);
+        }
+        $categoryId = isset($_GET['cat']) ? max(0, (int) $_GET['cat']) : 0;
+        $status = sanitize_key((string) ($_GET['status'] ?? ''));
+        $status = in_array($status, self::PRODUCT_STATUSES, true) ? $status : '';
+        $type = sanitize_key((string) ($_GET['type'] ?? ''));
+        $type = in_array($type, self::PRODUCT_TYPES, true) ? $type : '';
+        $paged = isset($_GET['paged']) ? max(1, (int) $_GET['paged']) : 1;
+
+        $matches = $search !== '' ? self::searchProducts($search, 300) : [];
+        $matchedIds = [];
+        $matchedVariationLinks = [];
+        foreach ($matches as $match) {
+            $pid = (int) $match['product_id'];
+            if (!in_array($pid, $matchedIds, true)) {
+                $matchedIds[] = $pid;
+            }
+            if ((int) $match['variation_id'] > 0) {
+                $matchedVariationLinks[$pid][(int) $match['variation_id']] = (string) $match['variation_title'];
+            }
+        }
+
+        $queryArgs = [
             'post_type' => 'product',
-            'post_status' => ['publish', 'draft', 'pending', 'private'],
-            's' => $search,
+            'post_status' => $status !== '' ? [$status] : self::PRODUCT_STATUSES,
             'posts_per_page' => 20,
             'paged' => $paged,
-            'orderby' => 'date',
-            'order' => 'DESC',
-        ]);
-        $destinations = Destinations::all(true);
+        ];
+        if ($search !== '') {
+            $queryArgs['post__in'] = $matchedIds ?: [0];
+            $queryArgs['orderby'] = 'post__in';
+        } else {
+            $queryArgs['orderby'] = 'date';
+            $queryArgs['order'] = 'DESC';
+        }
+        $taxQuery = [];
+        if ($categoryId > 0) {
+            $taxQuery[] = ['taxonomy' => 'product_cat', 'field' => 'term_id', 'terms' => [$categoryId]];
+        }
+        if ($type !== '') {
+            $taxQuery[] = ['taxonomy' => 'product_type', 'field' => 'slug', 'terms' => [$type]];
+        }
+        if ($taxQuery) {
+            $queryArgs['tax_query'] = $taxQuery;
+        }
+        $query = new \WP_Query($queryArgs);
+
+        $pageIds = [];
+        foreach ((array) $query->posts as $post) {
+            $pageIds[] = (int) $post->ID;
+        }
+        $stateMap = [];
+        if ($pageIds) {
+            $placeholders = implode(', ', array_fill(0, count($pageIds), '%d'));
+            $table = Plugin::table('product_state');
+            $stateRows = $wpdb->get_results($wpdb->prepare(
+                "SELECT product_id, variation_id, destination_id, state, paused FROM {$table} WHERE product_id IN ({$placeholders})",
+                ...$pageIds
+            )) ?: [];
+            foreach ($stateRows as $row) {
+                $stateMap[(int) $row->product_id][(int) $row->destination_id][] = $row;
+            }
+        }
+        $allDestinations = Destinations::all();
+        $activeDestinations = array_values(array_filter($allDestinations, static fn ($d) => (int) $d->is_active === 1));
+        $inactiveDestinations = array_values(array_filter($allDestinations, static fn ($d) => (int) $d->is_active !== 1));
         $templates = Templates::all(true);
-        echo '<section class="wctbp-panel" id="wctbp-products-browser"><h2>' . esc_html__('جست‌وجو و انتخاب محصول', 'woo-telegram-bale-publisher') . '</h2>';
-        echo '<form method="get" class="wctbp-search-form"><input type="hidden" name="page" value="wctbp-products">';
-        echo '<p><label for="wctbp-product-search">' . esc_html__('نام یا شناسه محصول:', 'woo-telegram-bale-publisher') . '</label> ';
-        echo '<input id="wctbp-product-search" type="search" name="s" value="' . esc_attr($search) . '" placeholder="' . esc_attr__('نام، SKU یا شناسه عددی…', 'woo-telegram-bale-publisher') . '" data-wctbp-search>';
-        submit_button(__('جست‌وجو', 'woo-telegram-bale-publisher'), 'secondary', 'submit', false);
-        echo '</p><div class="wctbp-search-results" data-wctbp-search-results hidden></div></form>';
-        echo '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '">';
+        $categories = function_exists('get_terms') ? get_terms(['taxonomy' => 'product_cat', 'hide_empty' => false, 'number' => 200]) : [];
+        $categories = is_array($categories) ? $categories : [];
+        $hasFilters = $search !== '' || $categoryId > 0 || $status !== '' || $type !== '';
+
+        echo '<section class="wctbp-panel" id="wctbp-products-browser">';
+        echo '<div class="wctbp-panel-head"><h2>' . esc_html__('جست‌وجو و انتخاب محصول', 'woo-telegram-bale-publisher') . '</h2>';
+        echo '<span class="wctbp-meta">' . esc_html(sprintf(
+            /* translators: %d: total matching products. */
+            __('مجموع محصولات مطابق: %d', 'woo-telegram-bale-publisher'),
+            (int) $query->found_posts
+        )) . '</span></div>';
+
+        // Search & filters.
+        echo '<form method="get" class="wctbp-search-form" role="search"><input type="hidden" name="page" value="wctbp-products">';
+        echo '<div class="wctbp-search-row">';
+        echo '<label class="screen-reader-text" for="wctbp-product-search">' . esc_html__('جست‌وجوی محصول', 'woo-telegram-bale-publisher') . '</label>';
+        echo '<input id="wctbp-product-search" type="search" name="s" value="' . esc_attr($search) . '" placeholder="' . esc_attr__('نام، SKU، شناسه عددی، نام یا SKU تنوع…', 'woo-telegram-bale-publisher') . '" data-wctbp-search autocomplete="off">';
+        echo '<button class="button button-primary" type="submit">' . esc_html__('جست‌وجو', 'woo-telegram-bale-publisher') . '</button>';
+        echo '</div>';
+        echo '<div class="wctbp-filter-row">';
+        echo '<label>' . esc_html__('دسته:', 'woo-telegram-bale-publisher') . ' <select name="cat"><option value="0">' . esc_html__('همه دسته‌ها', 'woo-telegram-bale-publisher') . '</option>';
+        foreach ($categories as $category) {
+            echo '<option value="' . esc_attr((string) $category->term_id) . '" ' . selected($categoryId, (int) $category->term_id, false) . '>' . esc_html((string) $category->name) . '</option>';
+        }
+        echo '</select></label> ';
+        echo '<label>' . esc_html__('وضعیت:', 'woo-telegram-bale-publisher') . ' <select name="status"><option value="">' . esc_html__('همه وضعیت‌ها', 'woo-telegram-bale-publisher') . '</option>';
+        foreach (self::PRODUCT_STATUSES as $option) {
+            echo '<option value="' . esc_attr($option) . '" ' . selected($status, $option, false) . '>' . esc_html(self::productStatusLabel($option)) . '</option>';
+        }
+        echo '</select></label> ';
+        echo '<label>' . esc_html__('نوع:', 'woo-telegram-bale-publisher') . ' <select name="type"><option value="">' . esc_html__('همه نوع‌ها', 'woo-telegram-bale-publisher') . '</option>';
+        foreach (self::PRODUCT_TYPES as $option) {
+            echo '<option value="' . esc_attr($option) . '" ' . selected($type, $option, false) . '>' . esc_html(self::productTypeLabel($option)) . '</option>';
+        }
+        echo '</select></label> ';
+        if ($hasFilters) {
+            echo '<a class="button" href="' . esc_url(Admin::pageUrl('wctbp-products')) . '">' . esc_html__('حذف فیلترها', 'woo-telegram-bale-publisher') . '</a>';
+        }
+        echo '</div>';
+        echo '<p class="description">' . esc_html__('جست‌وجو هم در نام و SKU محصول و هم در نام/SKU/ویژگی تنوع‌ها انجام می‌شود. بدون جاوااسکریپت هم با دکمه جست‌وجو کار می‌کند.', 'woo-telegram-bale-publisher') . '</p>';
+        echo '<div class="wctbp-search-results" data-wctbp-search-results role="listbox" aria-label="' . esc_attr__('نتیجه جست‌وجوی سریع', 'woo-telegram-bale-publisher') . '" hidden></div>';
+        echo '</form>';
+
+        echo '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '" id="wctbp-bulk-form" data-wctbp-bulk>';
         echo '<input type="hidden" name="action" value="wctbp_bulk_action">';
         Admin::nonceField('wctbp_bulk_action');
-        if ($destinations) {
-            echo '<fieldset class="wctbp-bulk-bar"><legend>' . esc_html__('عملیات گروهی روی محصولات انتخاب‌شده (فقط محصولات ساده)', 'woo-telegram-bale-publisher') . '</legend>';
-            echo '<span>' . esc_html__('مقصدها:', 'woo-telegram-bale-publisher') . ' ';
-            foreach ($destinations as $destination) {
-                echo '<label><input type="checkbox" name="destination_ids[]" value="' . esc_attr((string) $destination->id) . '"> ' . esc_html((string) $destination->label . ' (' . Plugin::providerLabel((string) $destination->provider) . ')') . '</label> ';
+
+        if ($activeDestinations) {
+            echo '<fieldset class="wctbp-bulk-bar">';
+            echo '<legend>' . esc_html__('عملیات گروهی روی محصولات/تنوع‌های انتخاب‌شده', 'woo-telegram-bale-publisher') . '</legend>';
+            echo '<div class="wctbp-bulk-row"><strong>' . esc_html__('۱) کانال‌ها:', 'woo-telegram-bale-publisher') . '</strong> ';
+            foreach ($activeDestinations as $destination) {
+                echo '<label class="wctbp-bulk-dest"><input type="checkbox" name="destination_ids[]" value="' . esc_attr((string) $destination->id) . '" data-wctbp-bulk-destination> ' . esc_html((string) $destination->label . ' (' . Plugin::providerLabel((string) $destination->provider) . ')') . '</label> ';
             }
-            echo '</span><br><label>' . esc_html__('قالب:', 'woo-telegram-bale-publisher') . ' <select name="template_id"><option value="0">' . esc_html__('انتخاب خودکار', 'woo-telegram-bale-publisher') . '</option>';
+            echo '</div>';
+            if ($inactiveDestinations) {
+                echo '<p class="wctbp-muted">' . esc_html(sprintf(
+                    /* translators: %s: comma-separated inactive destination labels. */
+                    __('کانال‌های غیرفعال (انتخاب‌نشدنی): %s', 'woo-telegram-bale-publisher'),
+                    implode('، ', array_map(static fn ($d): string => (string) $d->label, $inactiveDestinations))
+                )) . '</p>';
+            }
+            echo '<div class="wctbp-bulk-row">';
+            echo '<label>' . esc_html__('۲) قالب:', 'woo-telegram-bale-publisher') . ' <select name="template_id"><option value="0">' . esc_html__('انتخاب خودکار', 'woo-telegram-bale-publisher') . '</option>';
             foreach ($templates as $template) {
                 echo '<option value="' . esc_attr((string) $template->id) . '">' . esc_html((string) $template->name) . '</option>';
             }
-            echo '</select></label> <label>' . esc_html__('عملیات:', 'woo-telegram-bale-publisher') . ' <select name="operation"><option value="sync">' . esc_html__('انتشار/همگام‌سازی', 'woo-telegram-bale-publisher') . '</option><option value="resync">' . esc_html__('انتشار مجدد', 'woo-telegram-bale-publisher') . '</option><option value="unpublish">' . esc_html__('توقف/حذف', 'woo-telegram-bale-publisher') . '</option></select></label> ';
-            echo '<button class="button" data-confirm="' . esc_attr__('عملیات گروهی روی موارد انتخاب‌شده اجرا شود؟', 'woo-telegram-bale-publisher') . '">' . esc_html__('اجرای گروهی', 'woo-telegram-bale-publisher') . '</button>';
+            echo '</select></label> ';
+            echo '<label>' . esc_html__('۳) عملیات:', 'woo-telegram-bale-publisher') . ' <select name="operation" data-wctbp-bulk-operation>';
+            echo '<option value="sync">' . esc_html__('انتشار/همگام‌سازی', 'woo-telegram-bale-publisher') . '</option>';
+            echo '<option value="resync">' . esc_html__('انتشار مجدد (حذف و ارسال تازه)', 'woo-telegram-bale-publisher') . '</option>';
+            echo '<option value="unpublish">' . esc_html__('توقف/حذف پیام‌ها', 'woo-telegram-bale-publisher') . '</option>';
+            echo '</select></label>';
+            echo '</div>';
+            echo '<div class="wctbp-bulk-row">';
+            echo '<label class="wctbp-confirm-line"><input type="checkbox" name="confirm_destructive" value="1" data-wctbp-confirm-destructive> ' . esc_html__('برای انتشار مجدد یا توقف/حذف، تأیید می‌کنم پیام‌های کانال تغییر می‌کنند.', 'woo-telegram-bale-publisher') . '</label>';
+            echo '<span class="wctbp-bulk-count" data-wctbp-bulk-count aria-live="polite">' . esc_html__('تعداد کل عملیات: ۰', 'woo-telegram-bale-publisher') . '</span>';
+            echo '<button class="button button-primary" type="submit" data-wctbp-bulk-submit data-confirm="' . esc_attr__('عملیات گروهی روی موارد انتخاب‌شده اجرا شود؟', 'woo-telegram-bale-publisher') . '">' . esc_html__('اجرای عملیات گروهی', 'woo-telegram-bale-publisher') . '</button>';
+            echo '</div>';
+            echo '<p class="wctbp-bulk-hint" data-wctbp-bulk-hint aria-live="polite"></p>';
+            echo '<p class="description">' . esc_html__('پیش از اجرا تعداد کل کارها نمایش داده می‌شود. عملیات بیش از ۲۰ کار به‌صورت خودکار به وظیفه گروهی پس‌زمینه تبدیل می‌شود و سقف آن ۵۰۰۰ کار است.', 'woo-telegram-bale-publisher') . '</p>';
             echo '</fieldset>';
+        } else {
+            echo '<div class="notice notice-warning inline"><p>' . esc_html__('برای عملیات گروهی، ابتدا یک کانال فعال بسازید.', 'woo-telegram-bale-publisher') . ' <a class="button" href="' . esc_url(Admin::pageUrl('wctbp-channels')) . '">' . esc_html__('مدیریت کانال‌ها', 'woo-telegram-bale-publisher') . '</a></p></div>';
         }
-        echo '<div class="wctbp-table-wrap"><table class="widefat striped wctbp-table"><thead><tr>';
-        echo '<th><input type="checkbox" data-wctbp-check-all aria-label="' . esc_attr__('انتخاب همه', 'woo-telegram-bale-publisher') . '"></th><th>' . esc_html__('شناسه', 'woo-telegram-bale-publisher') . '</th><th>' . esc_html__('محصول', 'woo-telegram-bale-publisher') . '</th><th>' . esc_html__('نوع/وضعیت', 'woo-telegram-bale-publisher') . '</th><th>' . esc_html__('قیمت', 'woo-telegram-bale-publisher') . '</th><th>' . esc_html__('موجودی', 'woo-telegram-bale-publisher') . '</th><th>' . esc_html__('SKU', 'woo-telegram-bale-publisher') . '</th></tr></thead><tbody>';
+
+        echo '<div class="wctbp-table-wrap"><table class="widefat striped wctbp-table wctbp-products-table wctbp-table--responsive"><thead><tr>';
+        echo '<th class="wctbp-col-select"><input type="checkbox" data-wctbp-check-all aria-label="' . esc_attr__('انتخاب همه', 'woo-telegram-bale-publisher') . '"></th>';
+        echo '<th>' . esc_html__('تصویر', 'woo-telegram-bale-publisher') . '</th><th>' . esc_html__('محصول', 'woo-telegram-bale-publisher') . '</th><th>' . esc_html__('قیمت / موجودی', 'woo-telegram-bale-publisher') . '</th><th>' . esc_html__('وضعیت در کانال‌ها', 'woo-telegram-bale-publisher') . '</th><th>' . esc_html__('عملیات', 'woo-telegram-bale-publisher') . '</th>';
+        echo '</tr></thead><tbody>';
         if (!$query->posts) {
-            echo '<tr><td colspan="7" class="wctbp-muted">' . esc_html__('محصولی پیدا نشد.', 'woo-telegram-bale-publisher') . '</td></tr>';
+            echo '<tr><td colspan="6"><div class="wctbp-empty"><p>' . esc_html__('محصولی با این فیلترها پیدا نشد.', 'woo-telegram-bale-publisher') . '</p>';
+            if ($hasFilters) {
+                echo '<a class="button" href="' . esc_url(Admin::pageUrl('wctbp-products')) . '">' . esc_html__('حذف فیلترها', 'woo-telegram-bale-publisher') . '</a>';
+            }
+            echo '</div></td></tr>';
         }
         foreach ($query->posts as $post) {
             $product = wc_get_product((int) $post->ID);
             if (!$product instanceof \WC_Product) {
                 continue;
             }
-            $type = $product->get_type();
-            $bulk = $type !== 'variable' && !$product->is_type('variation');
+            $pid = (int) $product->get_id();
+            $isVariable = $product->is_type('variable');
             echo '<tr>';
-            echo '<td>' . ($bulk ? '<input type="checkbox" name="bulk_pairs[]" value="' . esc_attr($product->get_id() . ':0') . '" data-wctbp-row-check aria-label="' . esc_attr__('انتخاب محصول', 'woo-telegram-bale-publisher') . '">' : '<span title="' . esc_attr__('برای محصول متغیر وارد صفحه مدیریت شوید و تنوع‌ها را انتخاب کنید.', 'woo-telegram-bale-publisher') . '">—</span>') . '</td>';
-            echo '<td>' . esc_html((string) $product->get_id()) . '</td>';
-            echo '<td><a href="' . esc_url(admin_url('admin.php?page=wctbp-products&product_id=' . $product->get_id())) . '"><strong>' . esc_html((string) $product->get_name()) . '</strong></a></td>';
-            echo '<td>' . esc_html($type . ' / ' . $product->get_status()) . '</td>';
-            echo '<td>' . (is_numeric($product->get_price()) ? wp_kses_post(wc_price((float) $product->get_price())) : '—') . '</td>';
-            echo '<td>' . wp_kses_post($product->is_in_stock() ? esc_html__('موجود', 'woo-telegram-bale-publisher') : Admin::badge(__('ناموجود', 'woo-telegram-bale-publisher'), 'warning')) . '</td>';
-            echo '<td dir="ltr">' . esc_html((string) $product->get_sku() !== '' ? (string) $product->get_sku() : '—') . '</td>';
+            // Selection cell.
+            echo '<td class="wctbp-col-select" data-label="' . esc_attr__('انتخاب', 'woo-telegram-bale-publisher') . '">';
+            if ($isVariable) {
+                $children = array_values(array_filter(array_map(static function ($id) {
+                    $child = wc_get_product((int) $id);
+                    return $child instanceof \WC_Product ? $child : null;
+                }, (array) $product->get_children())));
+                if (!$children) {
+                    echo '<span class="wctbp-muted">' . esc_html__('بدون تنوع', 'woo-telegram-bale-publisher') . '</span>';
+                } else {
+                    echo '<details class="wctbp-var-select"><summary>' . esc_html(sprintf(
+                        /* translators: %d: number of variations. */
+                        __('انتخاب تنوع‌ها (%d)', 'woo-telegram-bale-publisher'),
+                        count($children)
+                    )) . '</summary>';
+                    echo '<div class="wctbp-var-list">';
+                    foreach (array_slice($children, 0, 30) as $child) {
+                        $vid = (int) $child->get_id();
+                        $childPrice = is_numeric($child->get_price()) ? wp_strip_all_tags(wc_price((float) $child->get_price())) : '—';
+                        echo '<label class="wctbp-var-item"><input type="checkbox" name="bulk_pairs[]" value="' . esc_attr($pid . ':' . $vid) . '" data-wctbp-row-check> ';
+                        echo '<span>' . esc_html((string) $child->get_name()) . ' <code>#' . esc_html((string) $vid) . '</code>';
+                        if ((string) $child->get_sku() !== '') {
+                            echo ' <small>' . esc_html((string) $child->get_sku()) . '</small>';
+                        }
+                        echo ' <small>' . wp_kses_post($childPrice) . '</small>';
+                        echo ' <small>' . wp_kses_post($child->is_in_stock() ? Admin::badge(__('موجود', 'woo-telegram-bale-publisher'), 'success') : Admin::badge(__('ناموجود', 'woo-telegram-bale-publisher'), 'warning')) . '</small></span></label>';
+                    }
+                    if (count($children) > 30) {
+                        echo '<p class="wctbp-muted">' . esc_html__('برای انتخاب تنوع‌های بیشتر، صفحه مدیریت محصول را باز کنید.', 'woo-telegram-bale-publisher') . '</p>';
+                    }
+                    echo '</div></details>';
+                }
+            } else {
+                echo '<label><input type="checkbox" name="bulk_pairs[]" value="' . esc_attr($pid . ':0') . '" data-wctbp-row-check aria-label="' . esc_attr__('انتخاب محصول', 'woo-telegram-bale-publisher') . '"></label>';
+            }
+            echo '</td>';
+            // Image.
+            $image = get_the_post_thumbnail($pid, 'thumbnail', ['class' => 'wctbp-thumb', 'alt' => '', 'loading' => 'lazy']);
+            echo '<td data-label="' . esc_attr__('تصویر', 'woo-telegram-bale-publisher') . '"><div class="wctbp-product-cell-thumb">' . ($image !== '' ? wp_kses_post((string) $image) : '<span class="wctbp-thumb-placeholder" aria-hidden="true">🛍</span>') . '</div></td>';
+            // Product info.
+            echo '<td data-label="' . esc_attr__('محصول', 'woo-telegram-bale-publisher') . '"><a href="' . esc_url(self::productEditUrl($pid)) . '"><strong>' . esc_html((string) $product->get_name()) . '</strong></a><br>';
+            echo '<small class="wctbp-muted">#' . esc_html((string) $pid) . ' · ' . esc_html(self::productTypeLabel((string) $product->get_type())) . ' · ' . esc_html(self::productStatusLabel((string) $product->get_status())) . (((string) $product->get_sku() !== '') ? ' · SKU: ' . esc_html((string) $product->get_sku()) : '') . '</small>';
+            if (!empty($matchedVariationLinks[$pid])) {
+                echo '<div class="wctbp-match">' . esc_html__('تنوع مطابق:', 'woo-telegram-bale-publisher') . ' ';
+                foreach (array_slice($matchedVariationLinks[$pid], 0, 5, true) as $vid => $vlabel) {
+                    echo '<a href="' . esc_url(self::productEditUrl($pid, (int) $vid)) . '">' . esc_html(($vlabel !== '' ? $vlabel : __('تنوع', 'woo-telegram-bale-publisher')) . ' (#' . (int) $vid . ')') . '</a> ';
+                }
+                echo '</div>';
+            }
+            echo '</td>';
+            // Price/stock.
+            echo '<td data-label="' . esc_attr__('قیمت / موجودی', 'woo-telegram-bale-publisher') . '">' . (is_numeric($product->get_price()) ? wp_kses_post(wc_price((float) $product->get_price())) : '—') . '<br>';
+            echo wp_kses_post($product->is_in_stock() ? Admin::badge(__('موجود', 'woo-telegram-bale-publisher'), 'success') : Admin::badge(__('ناموجود', 'woo-telegram-bale-publisher'), 'warning')) . '</td>';
+            // Per-destination status.
+            echo '<td data-label="' . esc_attr__('وضعیت در کانال‌ها', 'woo-telegram-bale-publisher') . '"><div class="wctbp-dest-status-list">';
+            if (!$allDestinations) {
+                echo '<span class="wctbp-muted">' . esc_html__('کانالی ثبت نشده است.', 'woo-telegram-bale-publisher') . '</span>';
+            }
+            foreach ($allDestinations as $destination) {
+                $did = (int) $destination->id;
+                $rows = $stateMap[$pid][$did] ?? [];
+                if ($rows) {
+                    $rows = array_values(array_filter($rows, static function ($row) use ($isVariable): bool {
+                        return $isVariable ? (int) $row->variation_id > 0 : (int) $row->variation_id === 0;
+                    }));
+                }
+                echo '<div class="wctbp-dest-status">';
+                echo '<span class="wctbp-dest-name">' . esc_html((string) $destination->label) . ((int) $destination->is_active === 1 ? '' : ' (' . esc_html__('غیرفعال', 'woo-telegram-bale-publisher') . ')') . ':</span> ';
+                if (!$rows) {
+                    echo wp_kses_post(Admin::badge(__('بدون سابقه', 'woo-telegram-bale-publisher'), 'muted'));
+                } else {
+                    $counts = [];
+                    foreach ($rows as $row) {
+                        $st = (string) $row->state;
+                        $counts[$st] = ($counts[$st] ?? 0) + 1;
+                    }
+                    $shown = 0;
+                    foreach ($counts as $st => $count) {
+                        if ($shown >= 3) {
+                            echo wp_kses_post(Admin::badge(__('موارد دیگر', 'woo-telegram-bale-publisher'), 'neutral'));
+                            break;
+                        }
+                        $label = Admin::stateStatusLabel((string) $st);
+                        if ($count > 1) {
+                            /* translators: 1: state label, 2: number of products/variations. */
+                            $label = sprintf(__('%1$s (%2$d)', 'woo-telegram-bale-publisher'), $label, $count);
+                        }
+                        $tone = in_array((string) $st, ['published'], true) ? 'success' : (in_array((string) $st, ['unknown', 'needs_review'], true) ? 'warning' : (($st === 'failed') ? 'error' : (($st === 'pending') ? 'info' : 'muted')));
+                        echo wp_kses_post(Admin::badge($label, $tone)) . ' ';
+                        $shown++;
+                    }
+                }
+                echo '</div>';
+            }
+            echo '</div></td>';
+            // Actions.
+            echo '<td data-label="' . esc_attr__('عملیات', 'woo-telegram-bale-publisher') . '"><a class="button button-small" href="' . esc_url(self::productEditUrl($pid)) . '">' . esc_html__('مدیریت و پیش‌نمایش', 'woo-telegram-bale-publisher') . '</a></td>';
             echo '</tr>';
         }
         echo '</tbody></table></div></form>';
+
         $totalPages = (int) $query->max_num_pages;
         if ($totalPages > 1) {
             echo '<div class="tablenav"><div class="tablenav-pages">';
             echo wp_kses_post((string) paginate_links([
-                'base' => add_query_arg('paged', '%#%'),
+                'base' => add_query_arg([
+                    'page' => 'wctbp-products',
+                    's' => $search,
+                    'cat' => $categoryId > 0 ? $categoryId : '',
+                    'status' => $status,
+                    'type' => $type,
+                    'paged' => '%#%',
+                ], admin_url('admin.php')),
                 'format' => '',
                 'current' => $paged,
                 'total' => $totalPages,
@@ -785,17 +1418,17 @@ final class Admin_Products
     private static function renderRecentStates(): void
     {
         global $wpdb;
-        $rows = $wpdb->get_results('SELECT * FROM ' . Plugin::table('product_state') . ' ORDER BY updated_at DESC, id DESC LIMIT 30') ?: [];
+        $rows = $wpdb->get_results('SELECT * FROM ' . Plugin::table('product_state') . ' ORDER BY updated_at DESC, id DESC LIMIT 15') ?: [];
         if (!$rows) {
             return;
         }
-        echo '<section class="wctbp-panel"><h2>' . esc_html__('آخرین وضعیت‌های ثبت‌شده محصول×مقصد', 'woo-telegram-bale-publisher') . '</h2>';
-        echo '<div class="wctbp-table-wrap"><table class="widefat striped wctbp-table"><thead><tr><th>' . esc_html__('محصول', 'woo-telegram-bale-publisher') . '</th><th>' . esc_html__('مقصد', 'woo-telegram-bale-publisher') . '</th><th>' . esc_html__('وضعیت', 'woo-telegram-bale-publisher') . '</th><th>' . esc_html__('خطای آخر', 'woo-telegram-bale-publisher') . '</th><th>' . esc_html__('به‌روزرسانی (UTC)', 'woo-telegram-bale-publisher') . '</th></tr></thead><tbody>';
+        echo '<section class="wctbp-panel"><h2>' . esc_html__('آخرین وضعیت‌های ثبت‌شده محصول در کانال‌ها', 'woo-telegram-bale-publisher') . '</h2>';
+        echo '<div class="wctbp-table-wrap"><table class="widefat striped wctbp-table"><thead><tr><th>' . esc_html__('محصول / تنوع', 'woo-telegram-bale-publisher') . '</th><th>' . esc_html__('کانال', 'woo-telegram-bale-publisher') . '</th><th>' . esc_html__('وضعیت', 'woo-telegram-bale-publisher') . '</th><th>' . esc_html__('خطای آخر', 'woo-telegram-bale-publisher') . '</th><th>' . esc_html__('به‌روزرسانی (UTC)', 'woo-telegram-bale-publisher') . '</th></tr></thead><tbody>';
         foreach ($rows as $row) {
             $destination = Destinations::get((int) $row->destination_id);
             echo '<tr>';
-            echo '<td><a href="' . esc_url(admin_url('admin.php?page=wctbp-products&product_id=' . (int) $row->product_id . ((int) $row->variation_id > 0 ? '&var_id=' . (int) $row->variation_id : ''))) . '">' . esc_html(Admin::productLabel((int) $row->product_id, (int) $row->variation_id)) . '</a></td>';
-            echo '<td>' . esc_html($destination ? (string) $destination->label . ' — ' . Plugin::providerLabel((string) $destination->provider) : __('مقصد حذف‌شده', 'woo-telegram-bale-publisher')) . '</td>';
+            echo '<td><a href="' . esc_url(self::productEditUrl((int) $row->product_id, (int) $row->variation_id)) . '">' . esc_html(Admin::productLabel((int) $row->product_id, (int) $row->variation_id)) . '</a></td>';
+            echo '<td>' . esc_html($destination ? (string) $destination->label . ' — ' . Plugin::providerLabel((string) $destination->provider) : __('کانال حذف‌شده', 'woo-telegram-bale-publisher')) . '</td>';
             echo '<td>' . wp_kses_post(Admin::stateLabel((string) $row->state) . ((int) $row->paused === 1 ? ' ' . Admin::badge(__('توقف', 'woo-telegram-bale-publisher'), 'muted') : '')) . '</td>';
             echo '<td><small>' . esc_html((string) ($row->last_error ?? '')) . '</small></td>';
             echo '<td dir="ltr">' . esc_html((string) $row->updated_at) . '</td>';

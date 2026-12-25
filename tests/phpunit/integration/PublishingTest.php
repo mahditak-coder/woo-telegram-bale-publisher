@@ -68,11 +68,11 @@ final class PublishingTest extends IntegrationTestCase
         $this->assertSame('HTML', $tgRequest['body']['parse_mode']);
         $this->assertStringContainsString('کالای آزمایشی انتشار', $tgRequest['body']['text']);
         $this->assertStringContainsString('220,000', $tgRequest['body']['text']);
-        $this->assertStringContainsString(Message::anchor((string) $render['link'], 'telegram'), $tgRequest['body']['text']);
+        $this->assertStringNotContainsString(Message::anchor((string) $render['link'], 'telegram'), $tgRequest['body']['text']);
         $tgVisible = Message::visibleText((string) $tgRequest['body']['text'], 'telegram');
         $this->assertStringNotContainsString('http', $tgVisible);
         $this->assertStringNotContainsString('utm_source', $tgVisible);
-        $this->assertStringContainsString('مشاهده محصول', $tgVisible);
+        $this->assertStringContainsString('ثبت سفارش', $tgVisible);
         $markup = json_decode((string) $tgRequest['body']['reply_markup'], true);
         $this->assertSame(
             $render['link'],
@@ -85,10 +85,11 @@ final class PublishingTest extends IntegrationTestCase
         $this->assertTrue($baleRender['ok'] ?? false);
         $this->assertStringContainsString('utm_source=wctbp_bale', (string) $baleRender['link']);
         $this->assertArrayNotHasKey('parse_mode', $baleRequest['body']);
-        $this->assertStringContainsString('[مشاهده محصول](' . $baleRender['link'] . ')', $baleRequest['body']['text']);
+        $this->assertStringNotContainsString('[مشاهده محصول](', $baleRequest['body']['text']);
         $baleVisible = Message::visibleText((string) $baleRequest['body']['text'], 'bale');
         $this->assertStringNotContainsString('http', $baleVisible);
         $this->assertStringNotContainsString('utm_source', $baleVisible);
+        $this->assertStringContainsString('ثبت سفارش', $baleVisible);
         $this->assertStringContainsString('220,000', $baleRequest['body']['text']);
         $baleMarkup = json_decode((string) $baleRequest['body']['reply_markup'], true);
         $this->assertSame($baleRender['link'], $baleMarkup['inline_keyboard'][0][0]['url']);
@@ -143,7 +144,8 @@ final class PublishingTest extends IntegrationTestCase
         $this->assertSame($dest['chat_id'], $edit['body']['chat_id']);
         $this->assertSame('HTML', $edit['body']['parse_mode']);
         $this->assertStringContainsString('119,000', $edit['body']['text']);
-        $this->assertStringContainsString('<a href="', $edit['body']['text']);
+        $this->assertStringNotContainsString('<a href="', $edit['body']['text']);
+        $this->assertSame(Publisher::render($productId, 0, $dest['id'])['link'], json_decode((string) $edit['body']['reply_markup'], true)['inline_keyboard'][0][0]['url']);
         $this->assertStringNotContainsString('http', Message::visibleText((string) $edit['body']['text'], 'telegram'));
 
         $newState = $this->state($dest['id'], $productId);
@@ -183,7 +185,9 @@ final class PublishingTest extends IntegrationTestCase
         $this->assertStringContainsString('/wp-content/uploads/2026/12/product.jpg', $photoBody['photo']);
         $this->assertStringContainsString('کالای دارای عکس', $photoBody['caption']);
         $this->assertSame('HTML', $photoBody['parse_mode']);
-        $this->assertStringContainsString('<a href="', $photoBody['caption']);
+        $this->assertStringNotContainsString('<a href="', $photoBody['caption']);
+        $this->assertStringContainsString('ثبت سفارش', Message::visibleText((string) $photoBody['caption'], 'telegram'));
+        $this->assertSame(Publisher::render($productId, 0, $dest['id'])['link'], json_decode((string) $photoBody['reply_markup'], true)['inline_keyboard'][0][0]['url']);
         $this->assertStringNotContainsString('http', Message::visibleText((string) $photoBody['caption'], 'telegram'));
 
         $state = $this->state($dest['id'], $productId);
@@ -204,7 +208,8 @@ final class PublishingTest extends IntegrationTestCase
         $caption = $editCaption['caption'];
         $this->assertStringContainsString('ناموجود', $caption);
         $this->assertSame('HTML', $editCaption['parse_mode']);
-        $this->assertStringContainsString('<a href="', $caption);
+        $this->assertStringNotContainsString('<a href="', $caption);
+        $this->assertSame(Publisher::render($productId, 0, $dest['id'])['link'], json_decode((string) $editCaption['reply_markup'], true)['inline_keyboard'][0][0]['url']);
         $this->assertStringNotContainsString('http', Message::visibleText((string) $caption, 'telegram'));
         $this->assertSame('success', $this->job($labelJob)->status);
     }
@@ -285,8 +290,11 @@ final class PublishingTest extends IntegrationTestCase
         update_post_meta($productId, '_wctbp_caption', "🎁 پیشنهاد ویژه این هفته\nبا ارسال پیام سفارش دهید.");
         $render = Publisher::render($productId, 0, $dest['id']);
         $this->assertTrue($render['ok'] ?? false);
+        $this->assertSame('button', $render['path']);
+        $this->assertTrue($render['has_button']);
         $this->assertStringContainsString('پیشنهاد ویژه این هفته', (string) $render['text']);
-        $this->assertStringContainsString(Message::anchor((string) $render['link'], 'telegram'), (string) $render['text']);
+        $this->assertStringNotContainsString(Message::anchor((string) $render['link'], 'telegram'), (string) $render['text']);
+        $this->assertStringNotContainsString('<a href=', (string) $render['text']);
         $this->assertStringNotContainsString('{title}', (string) $render['text']);
         $this->assertStringNotContainsString('http', (string) $render['visible_text']);
         $this->assertStringNotContainsString('utm_source', (string) $render['visible_text']);
@@ -297,7 +305,8 @@ final class PublishingTest extends IntegrationTestCase
         $sent = $sentBody['text'];
         $this->assertStringContainsString('پیشنهاد ویژه این هفته', $sent);
         $this->assertSame('HTML', $sentBody['parse_mode']);
-        $this->assertStringContainsString(Message::anchor((string) $render['link'], 'telegram'), $sent);
+        $this->assertStringNotContainsString('<a href=', $sent);
+        $this->assertSame(Publisher::render($productId, 0, $dest['id'])['link'], json_decode((string) $sentBody['reply_markup'], true)['inline_keyboard'][0][0]['url']);
         $this->assertStringNotContainsString('http', Message::visibleText((string) $sent, 'telegram'));
     }
 
