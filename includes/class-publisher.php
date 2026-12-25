@@ -52,6 +52,8 @@ final class Publisher
             'provider' => (string) $destination->provider,
             'label' => (string) $destination->label,
             'chat_id' => (string) $destination->chat_id,
+            'is_active' => (int) $destination->is_active,
+            'connection_status' => Destinations::connectionStatus($destination),
             'settings' => Destinations::settings($destination),
         ];
     }
@@ -61,7 +63,7 @@ final class Publisher
      *
      * @return array<string, mixed>
      */
-    public static function render(int $productId, int $variationId, int $destinationId, int $templateId = 0): array
+    public static function render(int $productId, int $variationId, int $destinationId, int $templateId = 0, ?string $templateBodyOverride = null): array
     {
         $destination = Destinations::get($destinationId);
         if (!$destination) {
@@ -71,7 +73,7 @@ final class Publisher
         if (!$product) {
             return ['ok' => false, 'error' => __('محصول یا تنوع انتخاب‌شده پیدا نشد یا برای انتشار تکی معتبر نیست.', 'woo-telegram-bale-publisher'), 'text' => '', 'link' => '', 'fingerprint' => ''];
         }
-        $rendered = Templates::renderForProduct($product, self::destinationContext($destination), max(0, $templateId));
+        $rendered = Templates::renderForProduct($product, self::destinationContext($destination), max(0, $templateId), '', false, $templateBodyOverride);
         if (empty($rendered['ok'])) {
             $rendered['fingerprint'] = '';
             if (!isset($rendered['link'])) {
@@ -83,19 +85,21 @@ final class Publisher
             (string) $destination->provider,
             (string) $rendered['mode'],
             (string) $rendered['media_identity'],
-            (string) $rendered['text']
+            (string) $rendered['text'],
+            !empty($rendered['has_button'])
         );
         return $rendered;
     }
 
-    public static function fingerprint(string $provider, string $mode, string $mediaIdentity, string $text): string
+    public static function fingerprint(string $provider, string $mode, string $mediaIdentity, string $text, bool $hasButton = false): string
     {
         return hash('sha256', (string) wp_json_encode([
-            'v' => 1,
+            'v' => 2,
             'provider' => $provider,
             'mode' => $mode,
             'media' => $mediaIdentity,
             'text' => $text,
+            'button' => $hasButton,
         ], JSON_UNESCAPED_UNICODE));
     }
 
@@ -245,7 +249,14 @@ final class Publisher
         if ($jobId < 1) {
             return ['ok' => false, 'error' => __('ساخت کار صف ناموفق بود.', 'woo-telegram-bale-publisher')];
         }
-        Events::log('sync_queued', 'info', sprintf('کار %s برای محصول در صف قرار گرفت.', $operation), [
+        $operationLabel = match ($operation) {
+            'publish' => __('انتشار', 'woo-telegram-bale-publisher'),
+            'edit' => __('ویرایش پیام', 'woo-telegram-bale-publisher'),
+            'resync' => __('انتشار مجدد', 'woo-telegram-bale-publisher'),
+            default => $operation,
+        };
+        /* translators: %s: operation label (publish/edit/resync). */
+        Events::log('sync_queued', 'info', sprintf(__('کار «%s» برای محصول در صف قرار گرفت.', 'woo-telegram-bale-publisher'), $operationLabel), [
             'destination_id' => $destinationId,
             'job_id' => $jobId,
             'product_id' => $productId,
@@ -521,7 +532,14 @@ final class Publisher
                 'variation_id' => $variationId,
             ]);
         }
-        $link = self::productLink($product, $providerKey);
+        $buttonUrl = (string) ($rendered['button_url'] ?? '');
+        $fallbackText = '';
+        if ($buttonUrl !== '') {
+            $fallbackRender = Templates::renderForProduct($product, self::destinationContext($destination), $templateId, '', true);
+            if (!empty($fallbackRender['ok'])) {
+                $fallbackText = (string) $fallbackRender['text'];
+            }
+        }
         $remoteId = $state ? (string) $state->remote_message_id : '';
         $remoteKind = $state ? (string) $state->remote_kind : '';
         $remoteMedia = $state ? (string) $state->remote_media_identity : '';
@@ -574,7 +592,8 @@ final class Publisher
                 $send = $provider->send($token, (string) $destination->chat_id, $mode, [
                     'chat_id' => (string) $destination->chat_id,
                     'text' => $text,
-                    'button_url' => $link,
+                    'button_url' => $buttonUrl,
+                    'fallback_text' => $fallbackText,
                     'photo_url' => self::providerMedia(Provider::MEDIA_PHOTO, $mode, $rendered),
                     'photo_file' => self::providerPhotoFile(Provider::MEDIA_PHOTO, $mode, $rendered),
                     'video_url' => self::providerMedia(Provider::MEDIA_VIDEO, $mode, $rendered),
@@ -594,7 +613,8 @@ final class Publisher
                 $remoteKind,
                 $mode,
                 $text,
-                $link
+                $buttonUrl,
+                $fallbackText
             );
             if (empty($edit['ok'])) {
                 if (!empty($edit['ambiguous'])) {
@@ -651,7 +671,8 @@ final class Publisher
         $send = $provider->send($token, (string) $destination->chat_id, $mode, [
             'chat_id' => (string) $destination->chat_id,
             'text' => $text,
-            'button_url' => $link,
+            'button_url' => $buttonUrl,
+            'fallback_text' => $fallbackText,
             'photo_url' => self::providerMedia(Provider::MEDIA_PHOTO, $mode, $rendered),
             'photo_file' => self::providerPhotoFile(Provider::MEDIA_PHOTO, $mode, $rendered),
             'video_url' => self::providerMedia(Provider::MEDIA_VIDEO, $mode, $rendered),

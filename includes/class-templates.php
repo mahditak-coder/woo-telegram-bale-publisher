@@ -26,17 +26,68 @@ final class Templates
         return [
             'standard' => [
                 'name' => __('معرفی استاندارد محصول', 'woo-telegram-bale-publisher'),
-                'body' => __("✨ {title}\n\n{short_description}\n\n💳 قیمت: {price}\n📦 وضعیت: {stock_status}\n🏷 دسته: {categories}\n🔖 کد: {sku}\n\n{cta}\n🔗 {link}\n\n{hashtags}", 'woo-telegram-bale-publisher'),
+                'body' => __("✨ {title}\n\n{short_description}\n\n{price_block}\n📦 وضعیت: {stock_status}\n🏷 دسته: {categories}\n🔖 کد: {sku}\n\n{cta}\n\n{hashtags}", 'woo-telegram-bale-publisher'),
             ],
             'sale' => [
                 'name' => __('پیشنهاد تخفیف‌دار', 'woo-telegram-bale-publisher'),
-                'body' => __("🔥 پیشنهاد ویژه: {title}\n\n{short_description}\n\n💳 قیمت با تخفیف: {price}\n🏷 قیمت قبلی: {regular_price}\n📉 تخفیف: {discount_percent}٪\n📦 وضعیت: {stock_status}\n\n{cta}\n🔗 {link}\n\n{hashtags}", 'woo-telegram-bale-publisher'),
+                'body' => __("🔥 پیشنهاد ویژه: {title}\n\n{short_description}\n\n{price_block}\n📦 وضعیت: {stock_status}\n\n{cta}\n\n{hashtags}", 'woo-telegram-bale-publisher'),
             ],
             'short' => [
                 'name' => __('پیام کوتاه', 'woo-telegram-bale-publisher'),
-                'body' => __("⚡ {title}\n💳 {price} · {stock_status}\n\n{cta}\n🔗 {link}", 'woo-telegram-bale-publisher'),
+                'body' => __("⚡ {title}\n{price_block}\n📦 {stock_status}\n\n{cta}", 'woo-telegram-bale-publisher'),
             ],
         ];
+    }
+
+    /**
+     * Previous v1.1.0 built-in bodies, kept only to recognize untouched
+     * system templates during upgrade. User-edited templates are preserved.
+     *
+     * @return array<string, string>
+     */
+    private static function legacyDefaults(): array
+    {
+        return [
+            'standard' => "✨ {title}\n\n{short_description}\n\n💳 قیمت: {price}\n📦 وضعیت: {stock_status}\n🏷 دسته: {categories}\n🔖 کد: {sku}\n\n{cta}\n🔗 {link}\n\n{hashtags}",
+            'sale' => "🔥 پیشنهاد ویژه: {title}\n\n{short_description}\n\n💳 قیمت با تخفیف: {price}\n🏷 قیمت قبلی: {regular_price}\n📉 تخفیف: {discount_percent}٪\n📦 وضعیت: {stock_status}\n\n{cta}\n🔗 {link}\n\n{hashtags}",
+            'short' => "⚡ {title}\n💳 {price} · {stock_status}\n\n{cta}\n🔗 {link}",
+        ];
+    }
+
+    /**
+     * Upgrades only untouched built-in templates to the v1.2.0 single-path
+     * defaults. Custom templates and edited system templates are untouched.
+     */
+    public static function upgradeDefaults(): int
+    {
+        global $wpdb;
+        $table = Plugin::table('templates');
+        $legacy = self::legacyDefaults();
+        $now = Plugin::nowUtc();
+        $updated = 0;
+        foreach (self::defaults() as $slug => $default) {
+            $row = $wpdb->get_row($wpdb->prepare(
+                "SELECT * FROM {$table} WHERE provider = '' AND slug = %s AND is_system = 1",
+                $slug
+            ));
+            if (!$row) {
+                continue;
+            }
+            $current = trim((string) $row->body);
+            if ($current === trim((string) $default['body'])) {
+                continue;
+            }
+            if (!isset($legacy[$slug]) || $current !== trim($legacy[$slug])) {
+                continue;
+            }
+            $wpdb->update($table, [
+                'name' => $default['name'],
+                'body' => $default['body'],
+                'updated_at' => $now,
+            ], ['id' => (int) $row->id], ['%s', '%s', '%s'], ['%d']);
+            $updated++;
+        }
+        return $updated;
     }
 
     public static function ensureDefaults(): void
@@ -253,7 +304,7 @@ final class Templates
     public static function variables(): array
     {
         return [
-            'title', 'price', 'regular_price', 'discount_percent', 'stock_status', 'sku',
+            'title', 'price', 'regular_price', 'discount_percent', 'price_block', 'stock_status', 'sku',
             'categories', 'short_description', 'description', 'attributes', 'link', 'cta',
             'shop_name', 'hashtags',
         ];
@@ -332,16 +383,44 @@ final class Templates
         return ['template' => null, 'warnings' => $warnings];
     }
 
+    public static function providerSupportsButton(string $provider): bool
+    {
+        if (!class_exists(Providers::class)) {
+            return false;
+        }
+        $instance = Providers::get($provider);
+        return $instance instanceof Provider && $instance->supports('inline_url');
+    }
+
+    private static function emptyMedia(): array
+    {
+        return [
+            'mode' => 'text',
+            'has_media' => false,
+            'caption_limit' => self::TEXT_LIMIT,
+            'photo' => ['ok' => false, 'id' => 0, 'url' => '', 'file' => '', 'present' => false, 'error' => ''],
+            'video' => ['ok' => false, 'id' => 0, 'url' => '', 'present' => false, 'error' => ''],
+            'warnings' => [],
+            'identity' => 'text',
+        ];
+    }
+
     /**
-     * Renders the exact provider-ready text for one product/destination.
-     * User-visible links use a short label (Telegram HTML / Bale Markdown)
-     * while canonical URLs with UTM tracking stay in link targets.
+     * Renders the exact provider-ready payload for one product/destination.
+     *
+     * Single primary purchase path:
+     * - Provider supports inline buttons: the primary CTA button is the only
+     *   purchase path (no duplicate text link) unless a custom template/caption
+     *   explicitly contains a product link; then the short text link is kept
+     *   and no redundant button is added.
+     * - Provider lacks inline buttons: one short clickable text link is used.
      *
      * @param mixed $product
      * @param array<string, mixed> $destination
-     * @return array{ok:bool, text:string, visible_text:string, error:string, warnings:string[], mode:string, media:array, media_identity:string, template_id:int, limit:int, length:int, price:float, link:string}
+     * @param string|null $templateBodyOverride Optional unsaved template body used only for live previews.
+     * @return array{ok:bool, text:string, visible_text:string, error:string, warnings:string[], mode:string, media:array, media_identity:string, template_id:int, limit:int, length:int, price:float, link:string, button_url:string, button_text:string, button_supported:bool, path:string, has_button:bool}
      */
-    public static function renderForProduct($product, array $destination, int $templateId = 0, string $override = ''): array
+    public static function renderForProduct($product, array $destination, int $templateId = 0, string $override = '', bool $forceTextLink = false, ?string $templateBodyOverride = null): array
     {
         $provider = (string) ($destination['provider'] ?? '');
         if (!in_array($provider, Plugin::providers(), true)) {
@@ -371,6 +450,14 @@ final class Templates
         $outOfStock = !$product->is_in_stock();
         $action = (string) ($destination['settings']['out_of_stock_action'] ?? 'label');
         $outNote = ($outOfStock && $action === 'label') ? __('⛔ ناموجود', 'woo-telegram-bale-publisher') : '';
+        $supportsButton = self::providerSupportsButton($provider);
+        $allowButton = $supportsButton && !$forceTextLink;
+        if (array_key_exists('is_active', $destination) && (int) $destination['is_active'] !== 1) {
+            $warnings[] = __('مقصد غیرفعال است؛ پیش‌نمایش نمایش داده می‌شود اما انتشار انجام نمی‌شود.', 'woo-telegram-bale-publisher');
+        }
+        if (($destination['connection_status'] ?? '') === 'needs_reconnect') {
+            $warnings[] = __('اتصال این مقصد نیازمند اتصال مجدد و تست دوباره است؛ تا آن زمان انتشار قابل اعتماد نیست.', 'woo-telegram-bale-publisher');
+        }
 
         $caption = trim($override);
         $captionScopes = array_filter([(int) $product->get_id(), self::parentProductId((int) $product->get_id())]);
@@ -395,19 +482,11 @@ final class Templates
             if ($rawCaption === '' || $link === '') {
                 return self::fail(__('متن شخصی‌سازی‌شده یا لینک محصول معتبر نیست.', 'woo-telegram-bale-publisher'), $media, $limit, $warnings, (float) $price['price']);
             }
+            $hasExplicitLink = self::sourceHasProductLink($rawCaption, $rawUrls);
+            $useButton = $allowButton && !$hasExplicitLink;
             $text = self::renderSource($rawCaption, [], $provider, $link, $rawUrls);
-            $hasLink = str_contains($rawCaption, '{link}');
-            if (!$hasLink) {
-                foreach (array_merge([$link], $rawUrls) as $candidate) {
-                    if ($candidate !== '' && str_contains($rawCaption, $candidate)) {
-                        $hasLink = true;
-                        break;
-                    }
-                }
-            }
-            $anchor = Message::anchor($link, $provider);
-            if (!$hasLink && $anchor !== '') {
-                $text .= "\n\n🔗 " . $anchor;
+            if (!$hasExplicitLink && !$useButton) {
+                $text = rtrim($text) . "\n\n🔗 " . Message::anchor($link, $provider);
             }
             if ($outNote !== '' && !str_contains(Message::visibleText($text, $provider), $outNote)) {
                 $text = Message::escapeText($outNote, $provider) . "\n" . $text;
@@ -419,26 +498,19 @@ final class Templates
             $length = Message::visibleLength($text, $provider);
             if ($length > $limit) {
                 /* translators: %d: media caption character limit. */
-                return self::fail(sprintf(__('متن پیام از محدودیت %d کاراکتری این حالت رسانه بیشتر است.', 'woo-telegram-bale-publisher'), $limit), $media, $limit, $warnings, $price['price']);
+                return self::fail(sprintf(__('متن پیام از محدودیت %d کاراکتری این حالت رسانه بیشتر است.', 'woo-telegram-bale-publisher'), $limit), $media, $limit, $warnings, (float) $price['price']);
             }
-            return [
-                'ok' => true,
-                'text' => $text,
-                'visible_text' => $visible,
-                'error' => '',
-                'warnings' => $warnings,
-                'mode' => $mode,
-                'media' => $media,
-                'media_identity' => (string) $media['identity'],
-                'template_id' => 0,
-                'limit' => $limit,
-                'length' => $length,
-                'price' => (float) $price['price'],
-                'link' => $link,
-            ];
+            return self::success($text, $visible, $warnings, $mode, $media, 0, $limit, $length, (float) $price['price'], $link, $useButton, $supportsButton, $provider);
         }
 
-        $resolved = self::resolveTemplate((int) $product->get_id(), $destination, $templateId);
+        if ($templateBodyOverride !== null) {
+            $resolved = [
+                'template' => (object) ['id' => 0, 'body' => self::sanitizeBody($templateBodyOverride)],
+                'warnings' => [],
+            ];
+        } else {
+            $resolved = self::resolveTemplate((int) $product->get_id(), $destination, $templateId);
+        }
         $warnings = array_merge($warnings, (array) $resolved['warnings']);
         $template = $resolved['template'];
         if (!$template) {
@@ -448,6 +520,13 @@ final class Templates
         $unknown = self::unknownTokens($body);
         if ($unknown) {
             return self::fail(__('متغیرهای ناشناخته در قالب: ', 'woo-telegram-bale-publisher') . implode('، ', $unknown), $media, $limit, $warnings, $price['price']);
+        }
+        $hasLinkToken = (bool) preg_match('/\{link\}/', $body);
+        $hasRawUrl = self::containsAnyUrl($body, $rawUrls);
+        $hasExplicitLink = $hasLinkToken || $hasRawUrl;
+        $useButton = $allowButton && !$hasExplicitLink;
+        if ($body === '') {
+            return self::fail(__('قالب پس از حذف داده‌های خالی متنی برای انتشار ندارد.', 'woo-telegram-bale-publisher'), $media, $limit, $warnings, $price['price']);
         }
         $attempts = [
             [],
@@ -460,6 +539,9 @@ final class Templates
         foreach ($attempts as $omit) {
             $attemptValues = self::values($product, $provider, $price, $media, $omit);
             $text = self::renderSource($body, $attemptValues, $provider, $link, $rawUrls);
+            if (!$hasExplicitLink && !$useButton) {
+                $text = rtrim($text) . "\n\n🔗 " . Message::anchor($link, $provider);
+            }
             if ($outNote !== '' && !str_contains(Message::visibleText($text, $provider), $outNote)) {
                 $text = Message::escapeText($outNote, $provider) . "\n" . $text;
             }
@@ -470,25 +552,72 @@ final class Templates
             $length = Message::visibleLength($text, $provider);
             $lastLength = $length;
             if ($length <= $limit) {
-                return [
-                    'ok' => true,
-                    'text' => $text,
-                    'visible_text' => $visible,
-                    'error' => '',
-                    'warnings' => $warnings,
-                    'mode' => $mode,
-                    'media' => $media,
-                    'media_identity' => (string) $media['identity'],
-                    'template_id' => (int) $template->id,
-                    'limit' => $limit,
-                    'length' => $length,
-                    'price' => (float) $price['price'],
-                    'link' => $link,
-                ];
+                return self::success($text, $visible, $warnings, $mode, $media, (int) $template->id, $limit, $length, (float) $price['price'], $link, $useButton, $supportsButton, $provider);
             }
         }
         /* translators: %d: media caption character limit. */
         return self::fail(sprintf(__('متن پیام از محدودیت %d کاراکتری این حالت رسانه بیشتر است؛ قالب را کوتاه‌تر کنید.', 'woo-telegram-bale-publisher'), $limit) . ' (' . $lastLength . ')', $media, $limit, $warnings, $price['price']);
+    }
+
+    /**
+     * @param array<string, mixed> $media
+     * @param string[] $warnings
+     * @return array<string, mixed>
+     */
+    private static function success(
+        string $text,
+        string $visible,
+        array $warnings,
+        string $mode,
+        array $media,
+        int $templateId,
+        int $limit,
+        int $length,
+        float $price,
+        string $link,
+        bool $useButton,
+        bool $supportsButton,
+        string $provider
+    ): array {
+        $hasTextLink = $link !== '' && str_contains($text, Message::anchor($link, $provider));
+        return [
+            'ok' => true,
+            'text' => $text,
+            'visible_text' => $visible,
+            'error' => '',
+            'warnings' => $warnings,
+            'mode' => $mode,
+            'media' => $media,
+            'media_identity' => (string) ($media['identity'] ?? 'text'),
+            'template_id' => $templateId,
+            'limit' => $limit,
+            'length' => $length,
+            'price' => $price,
+            'link' => $link,
+            'button_url' => $useButton ? $link : '',
+            'button_text' => $useButton ? Provider::buttonText() : '',
+            'button_supported' => $supportsButton,
+            'path' => $useButton ? 'button' : 'text',
+            'has_button' => $useButton,
+            'has_text_link' => $hasTextLink,
+        ];
+    }
+
+    /** @param array<int, string> $rawUrls */
+    private static function containsAnyUrl(string $source, array $rawUrls): bool
+    {
+        foreach ($rawUrls as $candidate) {
+            if ($candidate !== '' && str_contains($source, $candidate)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** @param array<int, string> $rawUrls */
+    private static function sourceHasProductLink(string $source, array $rawUrls): bool
+    {
+        return (bool) preg_match('/\{link\}/', $source) || self::containsAnyUrl($source, $rawUrls);
     }
 
     private static function parentProductId(int $productId): int
@@ -496,7 +625,10 @@ final class Templates
         if ($productId < 1) {
             return 0;
         }
-        if (get_post_type($productId) !== 'product_variation') {
+        if (function_exists('get_post_type') && get_post_type($productId) !== 'product_variation') {
+            return 0;
+        }
+        if (!function_exists('wp_get_post_parent_id')) {
             return 0;
         }
         return max(0, (int) wp_get_post_parent_id($productId));
@@ -504,7 +636,8 @@ final class Templates
 
     private static function fail(string $error, ?array $media = null, int $limit = self::CAPTION_LIMIT, array $warnings = [], float $price = 0.0): array
     {
-        $media = $media ?? ['mode' => 'text', 'identity' => 'text', 'warnings' => []];
+        $media = $media ?? self::emptyMedia();
+        $limit = $limit > 0 ? $limit : self::CAPTION_LIMIT;
         return [
             'ok' => false,
             'text' => '',
@@ -519,6 +652,11 @@ final class Templates
             'length' => 0,
             'price' => $price,
             'link' => '',
+            'button_url' => '',
+            'button_text' => '',
+            'button_supported' => false,
+            'path' => 'none',
+            'has_button' => false,
         ];
     }
 
@@ -528,10 +666,7 @@ final class Templates
         $parentId = (int) $product->get_parent_id();
         $parent = $parentId > 0 ? wc_get_product($parentId) : null;
         $parent = $parent instanceof \WC_Product ? $parent : $product;
-        $title = $product->get_name();
-        if ($parentId > 0 && $product->get_name() === $parent->get_name()) {
-            $title = trim($parent->get_name() . ' - ' . $product->get_name());
-        }
+        $isVariation = $product->is_type('variation') && $parentId > 0;
         $plain = static function (string $html): string {
             $text = wp_strip_all_tags($html);
             $text = html_entity_decode($text, ENT_QUOTES, 'UTF-8');
@@ -554,32 +689,94 @@ final class Templates
         }
         $attributes = [];
         $attributeTokens = [];
-        $attrs = $product->get_attributes();
-        if (!$attrs && $parentId > 0) {
-            $attrs = $parent->get_attributes();
-        }
-        foreach ((array) $attrs as $attribute) {
-            if (!is_object($attribute) || !method_exists($attribute, 'get_name')) {
-                continue;
-            }
-            $name = (string) $attribute->get_name();
-            $values = [];
-            if (method_exists($attribute, 'is_taxonomy') && $attribute->is_taxonomy()) {
-                $terms = wc_get_product_terms($product->get_id(), $name, ['fields' => 'names']);
-                if (!$terms && $parentId > 0) {
-                    $terms = wc_get_product_terms($parentId, $name, ['fields' => 'names']);
+        $variationParts = [];
+        $resolvedAttributes = [];
+        if ($isVariation) {
+            $rawAttrs = $product->get_attributes();
+            if (!$rawAttrs) {
+                // Raw variation meta fallback for variations saved outside the
+                // standard parent attribute matrix.
+                $meta = get_post_meta((int) $product->get_id());
+                $rawAttrs = [];
+                foreach ((array) $meta as $metaKey => $metaValues) {
+                    if (!str_starts_with((string) $metaKey, 'attribute_')) {
+                        continue;
+                    }
+                    $first = is_array($metaValues) ? ($metaValues[0] ?? '') : $metaValues;
+                    if (is_scalar($first) && trim((string) $first) !== '') {
+                        $rawAttrs[(string) $metaKey] = (string) $first;
+                    }
                 }
-                $values = array_map('strval', (array) $terms);
-            } elseif (method_exists($attribute, 'get_options')) {
-                $values = array_map('strval', (array) $attribute->get_options());
             }
-            if (!$values) {
-                continue;
+            if (is_array($rawAttrs)) {
+                foreach ($rawAttrs as $rawName => $value) {
+                    $rawName = (string) $rawName;
+                    if ($rawName === '' || !is_scalar($value)) {
+                        continue;
+                    }
+                    $rawValue = trim((string) $value);
+                    if ($rawValue === '') {
+                        continue;
+                    }
+                    $name = str_starts_with($rawName, 'attribute_') ? substr($rawName, 10) : $rawName;
+                    if ($name === '') {
+                        continue;
+                    }
+                    $taxonomy = taxonomy_exists($name) ? $name : '';
+                    $label = function_exists('wc_attribute_label') ? wc_attribute_label($name, $parent) : $name;
+                    $display = $rawValue;
+                    if ($taxonomy !== '' && function_exists('get_term_by')) {
+                        $term = get_term_by('slug', $rawValue, $taxonomy);
+                        if (!$term && ctype_digit($rawValue)) {
+                            $term = get_term_by('id', (int) $rawValue, $taxonomy);
+                        }
+                        if ($term && isset($term->name)) {
+                            $display = (string) $term->name;
+                        }
+                    }
+                    $resolvedAttributes[$name] = $display;
+                    $attributeTokens[$name] = $display;
+                    $attributeTokens[$rawName] = $display;
+                    $attributes[] = '• ' . $label . ': ' . $display;
+                    $variationParts[] = $label . ': ' . $display;
+                }
             }
-            $label = function_exists('wc_attribute_label') ? wc_attribute_label($name, $product) : $name;
-            $joined = implode(', ', array_slice($values, 0, 5));
-            $attributeTokens[$name] = $joined;
-            $attributes[] = '• ' . $label . ': ' . $joined;
+        } else {
+            $attrs = $product->get_attributes();
+            foreach ((array) $attrs as $attribute) {
+                if (!is_object($attribute) || !method_exists($attribute, 'get_name')) {
+                    continue;
+                }
+                $name = (string) $attribute->get_name();
+                $values = [];
+                if (method_exists($attribute, 'is_taxonomy') && $attribute->is_taxonomy()) {
+                    $terms = wc_get_product_terms($product->get_id(), $name, ['fields' => 'names']);
+                    $values = array_map('strval', (array) $terms);
+                } elseif (method_exists($attribute, 'get_options')) {
+                    $values = array_map('strval', (array) $attribute->get_options());
+                }
+                if (!$values) {
+                    continue;
+                }
+                $label = function_exists('wc_attribute_label') ? wc_attribute_label($name, $product) : $name;
+                $joined = implode(', ', array_slice($values, 0, 5));
+                $attributeTokens[$name] = $joined;
+                $resolvedAttributes[$name] = $joined;
+                $attributes[] = '• ' . $label . ': ' . $joined;
+            }
+        }
+        $title = (string) $product->get_name();
+        if ($isVariation) {
+            $parentName = (string) $parent->get_name();
+            $ownName = trim($title);
+            $variationLabel = implode('، ', $variationParts);
+            if ($ownName === '' || $ownName === $parentName) {
+                $title = $variationLabel !== '' ? $parentName . ' – ' . $variationLabel : $parentName;
+            } elseif (!str_contains($ownName, $parentName)) {
+                $title = $parentName . ' – ' . ($variationLabel !== '' ? $variationLabel : $ownName);
+            } else {
+                $title = $ownName;
+            }
         }
         $urls = self::rawProductUrls($product, $provider);
         $link = $urls[0] ?? '';
@@ -591,11 +788,20 @@ final class Templates
                 $hashtags[] = '#' . $clean;
             }
         }
+        $formattedPrice = (string) $price['formatted'];
+        $regularFormatted = (string) ($price['regular_formatted'] ?? '');
+        $discount = (int) ($price['discount_percent'] ?? 0);
+        if ($regularFormatted !== '' && $discount > 0) {
+            $priceBlock = '💳 قیمت با تخفیف: ' . $formattedPrice . "\n🏷 قیمت قبلی: " . $regularFormatted . "\n📉 تخفیف: " . $discount . '٪';
+        } else {
+            $priceBlock = '💳 قیمت: ' . $formattedPrice;
+        }
         $values = [
             'title' => $title,
-            'price' => (string) $price['formatted'],
-            'regular_price' => (string) $price['regular_formatted'],
-            'discount_percent' => (int) $price['discount_percent'] > 0 ? (string) (int) $price['discount_percent'] : '',
+            'price' => $formattedPrice,
+            'regular_price' => $regularFormatted,
+            'discount_percent' => $discount > 0 ? (string) $discount : '',
+            'price_block' => $priceBlock,
             'stock_status' => $product->is_in_stock() ? __('موجود', 'woo-telegram-bale-publisher') : __('ناموجود', 'woo-telegram-bale-publisher'),
             'sku' => trim((string) $product->get_sku()),
             'categories' => implode('، ', $categoryNames),
@@ -609,6 +815,14 @@ final class Templates
         ];
         foreach ($attributeTokens as $name => $val) {
             $values['attribute:' . $name] = $val;
+            if (str_starts_with($name, 'attribute_')) {
+                $values['attribute:' . substr($name, 10)] = $val;
+            }
+        }
+        foreach ($resolvedAttributes as $name => $val) {
+            if (str_starts_with($name, 'pa_')) {
+                $values['attribute:' . $name] = $val;
+            }
         }
         foreach ($omit as $key) {
             if (array_key_exists($key, $values)) {

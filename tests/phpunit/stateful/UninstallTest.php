@@ -99,7 +99,7 @@ final class UninstallTest extends StatefulTestCase
             $this->assertSame($table, (string) $found, 'keep mode must keep own table ' . $name);
         }
         $this->assertNotNull(Destinations::get($seeded['dest']));
-        $this->assertSame('1.0.0', (string) get_option(Install::DB_OPTION));
+        $this->assertSame(WCTBP_DB_VERSION, (string) get_option(Install::DB_OPTION));
         $this->assertSame('no', (string) get_option(Install::DELETE_OPTION));
         $this->assertNotFalse(wp_next_scheduled('wctbp_process_job', [$seeded['job']]));
         $this->assertSame('کپشن', (string) get_post_meta($seeded['post'], '_wctbp_caption_telegram', true));

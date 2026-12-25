@@ -140,6 +140,7 @@ abstract class Provider
             return $this->fail('invalid_text', __('متن پیام خالی یا بیش از محدودیت مجاز است.', 'woo-telegram-bale-publisher'));
         }
         $markup = $this->replyMarkup((string) ($payload['button_url'] ?? ''));
+        $fallbackText = trim((string) ($payload['fallback_text'] ?? ''));
         $body = ['chat_id' => $chatId];
         $timeout = 20;
         $multipartFile = [];
@@ -216,6 +217,16 @@ abstract class Provider
         $result = $this->classify($transmit($body), false, $token);
         if (empty($result['ok']) && $markup !== '' && $this->definitiveButtonFailure($result)) {
             unset($body['reply_markup']);
+            if ($fallbackText !== '') {
+                $fallbackVisible = Message::visibleText($fallbackText, $this->key());
+                if (trim($fallbackVisible) !== '' && Str::length($fallbackVisible) <= $limit) {
+                    if ($mode === 'text') {
+                        $body['text'] = $fallbackText;
+                    } else {
+                        $body['caption'] = $fallbackText;
+                    }
+                }
+            }
             $retry = $this->classify($transmit($body), false, $token);
             if (!empty($retry['ok'])) {
                 $retry['button_fallback'] = true;
@@ -231,7 +242,7 @@ abstract class Provider
     /**
      * @return array<string, mixed>
      */
-    public function edit(string $token, string $chatId, string $remoteId, string $remoteKind, string $currentMode, string $text, string $buttonUrl = ''): array
+    public function edit(string $token, string $chatId, string $remoteId, string $remoteKind, string $currentMode, string $text, string $buttonUrl = '', string $fallbackText = ''): array
     {
         if ($remoteKind !== $currentMode) {
             return $this->fail('media_changed', __('رسانه پیام منتشرشده با رسانه فعلی محصول یکی نیست. ویرایش، عکس یا ویدیو را تغییر نمی‌دهد؛ ابتدا پیام قبلی را از کانال بردارید و سپس دوباره منتشر کنید.', 'woo-telegram-bale-publisher'));
@@ -264,6 +275,17 @@ abstract class Provider
         $result = $this->classify(Transport::request('POST', $this->endpoint($token, $method), $body, 20, $token), true, $token, $remoteId);
         if (empty($result['ok']) && $markup !== '' && $this->definitiveButtonFailure($result)) {
             unset($body['reply_markup']);
+            $fallbackText = trim($fallbackText);
+            if ($fallbackText !== '') {
+                $fallbackVisible = Message::visibleText($fallbackText, $this->key());
+                if (trim($fallbackVisible) !== '' && Str::length($fallbackVisible) <= $limit) {
+                    if ($remoteKind === 'text') {
+                        $body['text'] = $fallbackText;
+                    } else {
+                        $body['caption'] = $fallbackText;
+                    }
+                }
+            }
             $retry = $this->classify(Transport::request('POST', $this->endpoint($token, $method), $body, 20, $token), true, $token, $remoteId);
             if (!empty($retry['ok'])) {
                 $retry['button_fallback'] = true;
@@ -301,6 +323,11 @@ abstract class Provider
         return $result;
     }
 
+    public static function buttonText(): string
+    {
+        return Str::truncate(__('مشاهده محصول و ثبت سفارش', 'woo-telegram-bale-publisher'), 64);
+    }
+
     public function replyMarkup(string $url): string
     {
         if (!$this->supports('inline_url') || !Media::isHttpUrl($url)) {
@@ -309,7 +336,7 @@ abstract class Provider
         return (string) wp_json_encode([
             'inline_keyboard' => [[
                 [
-                    'text' => Str::truncate(__('مشاهده محصول و ثبت سفارش', 'woo-telegram-bale-publisher'), 64),
+                    'text' => self::buttonText(),
                     'url' => $url,
                 ],
             ]],

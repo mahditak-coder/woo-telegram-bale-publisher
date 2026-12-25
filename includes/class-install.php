@@ -85,6 +85,7 @@ final class Install
         }
         self::createTables();
         self::seedDefaults();
+        Templates::upgradeDefaults();
         Plugin::addCaps();
         update_option(self::DB_OPTION, WCTBP_DB_VERSION, false);
     }

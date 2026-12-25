@@ -15,7 +15,7 @@ final class SmokeTest extends TestCase
         global $wpdb;
         $this->assertTrue(class_exists('WooCommerce'));
         $this->assertTrue(class_exists(Plugin::class));
-        $this->assertSame('1.0.0', (string) get_option(Install::DB_OPTION));
+        $this->assertSame(WCTBP_DB_VERSION, (string) get_option(Install::DB_OPTION));
         foreach (['destinations', 'templates', 'product_state', 'jobs', 'tasks', 'events'] as $name) {
             $table = Plugin::table($name);
             $this->assertSame($table, (string) $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $wpdb->esc_like($table))));

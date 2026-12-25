@@ -61,4 +61,15 @@ final class TemplatesTest extends TestCase
     {
         $this->assertSame("line1\nline2\nline3", Templates::sanitizeBody("line1\r\nline2\rline3"));
     }
+
+    public function testDefaultTemplatesUseSinglePurchasePathPlaceholders(): void
+    {
+        $defaults = Templates::defaults();
+        foreach ($defaults as $slug => $template) {
+            $this->assertStringNotContainsString('{link}', $template['body'], 'default template must not force a duplicate text link: ' . $slug);
+            $this->assertStringContainsString('{cta}', $template['body'], 'default template must include CTA: ' . $slug);
+            $this->assertStringContainsString('{price_block}', $template['body'], 'default template must use price_block: ' . $slug);
+        }
+        $this->assertSame("✨ {title}\n\n{short_description}\n\n{price_block}\n📦 وضعیت: {stock_status}\n🏷 دسته: {categories}\n🔖 کد: {sku}\n\n{cta}\n\n{hashtags}", $defaults['standard']['body']);
+    }
 }
