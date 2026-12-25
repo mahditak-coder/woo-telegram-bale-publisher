@@ -1,0 +1,2272 @@
+# Copyright (C) 2026 AI Product Company
+# This file is distributed under the same license as the WooCommerce Telegram & Bale Publisher plugin (GPL-2.0-or-later).
+msgid ""
+msgstr ""
+"Project-Id-Version: WooCommerce Telegram & Bale Publisher 1.0.0\n"
+"Report-Msgid-Bugs-To: https://github.com/mahditak-coder/woo-telegram-bale-publisher/issues\n"
+"POT-Creation-Date: 2026-12-25 00:00+0000\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"Language: fa_IR\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n > 1);\n"
+"X-Domain: woo-telegram-bale-publisher\n"
+
+#: includes/class-admin-destinations.php:46
+#: includes/class-destinations.php:199
+msgid "ذخیره مقصد ناموفق بود."
+msgstr ""
+
+#: includes/class-admin-destinations.php:49
+msgid "مقصد ذخیره شد. برای اطمینان از دسترسی، تست اتصال را اجرا کنید."
+msgstr ""
+
+#: includes/class-admin-destinations.php:60
+#: includes/class-destinations.php:278
+#: includes/class-publisher.php:133
+#: includes/class-publisher.php:310
+msgid "مقصد پیدا نشد."
+msgstr ""
+
+#: includes/class-admin-destinations.php:66
+#: includes/class-publisher.php:461
+msgid "پیام‌رسان مقصد پشتیبانی نمی‌شود."
+msgstr ""
+
+#: includes/class-admin-destinations.php:80
+msgid "مقصد فعال شد."
+msgstr ""
+
+#: includes/class-admin-destinations.php:80
+msgid "مقصد غیرفعال شد؛ صف‌های در انتظار آن لغو شدند."
+msgstr ""
+
+#: includes/class-admin-destinations.php:84
+msgid "برای حذف، نام مقصد را دقیقاً وارد کنید."
+msgstr ""
+
+#: includes/class-admin-destinations.php:89
+msgid "حذف مقصد ناموفق بود."
+msgstr ""
+
+#: includes/class-admin-destinations.php:92
+msgid "مقصد و وضعیت‌های محلی آن حذف شد؛ تاریخچه رخدادها حفظ شد."
+msgstr ""
+
+#: includes/class-admin-destinations.php:95
+#: includes/class-admin-products.php:194
+msgid "عملیات درخواستی معتبر نیست."
+msgstr ""
+
+#: includes/class-admin-destinations.php:106
+msgid "مقصد موردنظر برای ویرایش پیدا نشد."
+msgstr ""
+
+#: includes/class-admin-destinations.php:115
+msgid "مقصدهای تلگرام و بله"
+msgstr ""
+
+#: includes/class-admin-destinations.php:116
+msgid "چند مقصد مستقل برای هر پیام‌رسان بسازید. توکن رمزنگاری‌شده ذخیره می‌شود و هرگز در صفحه یا گزارش نمایش داده نمی‌شود."
+msgstr ""
+
+#: includes/class-admin-destinations.php:120
+msgid "ویرایش مقصد"
+msgstr ""
+
+#: includes/class-admin-destinations.php:120
+msgid "افزودن مقصد جدید"
+msgstr ""
+
+#: includes/class-admin-destinations.php:134
+#: includes/class-admin-destinations.php:210
+#: includes/class-admin-destinations.php:249
+msgid "پیام‌رسان"
+msgstr ""
+
+#: includes/class-admin-destinations.php:136
+msgid "پیام‌رسان مقصد موجود قابل تغییر نیست."
+msgstr ""
+
+#: includes/class-admin-destinations.php:145
+msgid "نام مقصد"
+msgstr ""
+
+#: includes/class-admin-destinations.php:147
+msgid "مثلاً کانال اصلی تلگرام یا گروه اطلاع‌رسانی بله."
+msgstr ""
+
+#: includes/class-admin-destinations.php:148
+msgid "شناسه کانال (chat_id)"
+msgstr ""
+
+#: includes/class-admin-destinations.php:150
+msgid "شناسه عددی یا نام کاربری با @. می‌توانید چند مقصد با شناسه‌های متفاوت بسازید."
+msgstr ""
+
+#: includes/class-admin-destinations.php:151
+msgid "توکن ربات"
+msgstr ""
+
+#: includes/class-admin-destinations.php:152
+msgid "برای حفظ توکن فعلی خالی بگذارید"
+msgstr ""
+
+#: includes/class-admin-destinations.php:156
+msgid "توکن ذخیره و رمزنگاری شده است؛ مقدار آن نمایش داده نمی‌شود. برای جایگزینی، توکن جدید وارد کنید (تأییدیه اتصال پس از تعویض ریست می‌شود)."
+msgstr ""
+
+#: includes/class-admin-destinations.php:157
+msgid "توکن ذخیره‌شده قابل رمزگشایی نیست یا وجود ندارد؛ توکن جدید وارد و سپس اتصال را تست کنید."
+msgstr ""
+
+#: includes/class-admin-destinations.php:160
+msgid "رفتار محصول ناموجود"
+msgstr ""
+
+#: includes/class-admin-destinations.php:163
+msgid "ویرایش پیام با برچسب «ناموجود»"
+msgstr ""
+
+#: includes/class-admin-destinations.php:164
+msgid "حذف پیام از کانال (و بازگردانی پس از موجود شدن)"
+msgstr ""
+
+#: includes/class-admin-destinations.php:165
+msgid "نگه‌داشتن پیام بدون تغییر"
+msgstr ""
+
+#: includes/class-admin-destinations.php:171
+msgid "قالب پیش‌فرض"
+msgstr ""
+
+#: includes/class-admin-destinations.php:172
+msgid "— انتخاب خودکار بر اساس قالب‌های فعال —"
+msgstr ""
+
+#: includes/class-admin-destinations.php:174
+#: includes/class-admin-templates.php:183
+msgid "عمومی"
+msgstr ""
+
+#: includes/class-admin-destinations.php:178
+msgid "گزینه‌ها"
+msgstr ""
+
+#: includes/class-admin-destinations.php:179
+msgid "مقصد فعال است"
+msgstr ""
+
+#: includes/class-admin-destinations.php:180
+msgid "محصولات جدید منتشرشده به‌صورت خودکار در این مقصد منتشر شوند"
+msgstr ""
+
+#: includes/class-admin-destinations.php:181
+msgid "اگر خاموش باشد، انتشار و تغییرات فقط برای محصولاتی انجام می‌شود که قبلاً در این مقصد منتشر شده‌اند."
+msgstr ""
+
+#: includes/class-admin-destinations.php:184
+msgid "ذخیره تغییرات مقصد"
+msgstr ""
+
+#: includes/class-admin-destinations.php:184
+#: includes/class-admin.php:249
+msgid "افزودن مقصد"
+msgstr ""
+
+#: includes/class-admin-destinations.php:187
+msgid "انصراف از ویرایش و ساخت مقصد جدید"
+msgstr ""
+
+#: includes/class-admin-destinations.php:188
+msgid "تست اتصال و حذف مقصد"
+msgstr ""
+
+#: includes/class-admin-destinations.php:192
+msgid "تست واقعی اتصال"
+msgstr ""
+
+#: includes/class-admin-destinations.php:193
+msgid "غیرفعال‌سازی مقصد"
+msgstr ""
+
+#: includes/class-admin-destinations.php:193
+msgid "فعال‌سازی مقصد"
+msgstr ""
+
+#: includes/class-admin-destinations.php:195
+msgid "حذف مقصد، وضعیت‌های محلی آن را پاک می‌کند. مطمئن هستید؟"
+msgstr ""
+
+#: includes/class-admin-destinations.php:198
+msgid "برای حذف مقصد، نام آن را دقیقاً وارد کنید:"
+msgstr ""
+
+#: includes/class-admin-destinations.php:200
+msgid "حذف مقصد"
+msgstr ""
+
+#: includes/class-admin-destinations.php:205
+msgid "مقصدهای ثبت‌شده"
+msgstr ""
+
+#: includes/class-admin-destinations.php:207
+msgid "هنوز مقصدی ثبت نشده است."
+msgstr ""
+
+#: includes/class-admin-destinations.php:210
+#: includes/class-admin-products.php:629
+#: includes/class-admin-products.php:786
+#: includes/class-admin-queue.php:209
+#: includes/class-admin-queue.php:333
+#: includes/class-admin.php:309
+msgid "مقصد"
+msgstr ""
+
+#: includes/class-admin-destinations.php:210
+#: includes/class-admin-products.php:629
+#: includes/class-admin-products.php:786
+#: includes/class-admin-queue.php:209
+#: includes/class-admin-queue.php:257
+#: includes/class-admin-templates.php:179
+msgid "وضعیت"
+msgstr ""
+
+#: includes/class-admin-destinations.php:210
+msgid "تأییدیه اتصال"
+msgstr ""
+
+#: includes/class-admin-destinations.php:210
+msgid "رفتار ناموجود"
+msgstr ""
+
+#: includes/class-admin-destinations.php:210
+msgid "انتشار خودکار جدید"
+msgstr ""
+
+#: includes/class-admin-destinations.php:210
+#: includes/class-admin-products.php:629
+#: includes/class-admin-queue.php:209
+#: includes/class-admin-templates.php:179
+msgid "عملیات"
+msgstr ""
+
+#: includes/class-admin-destinations.php:213
+msgid "تأییدشده"
+msgstr ""
+
+#: includes/class-admin-destinations.php:214
+#: includes/class-admin-queue.php:257
+#: includes/class-admin-settings.php:169
+#: includes/class-admin.php:166
+#: includes/class-admin.php:180
+msgid "ناموفق"
+msgstr ""
+
+#: includes/class-admin-destinations.php:215
+msgid "تست‌نشده"
+msgstr ""
+
+#: includes/class-admin-destinations.php:216
+msgid "نیازمند ورود مجدد توکن"
+msgstr ""
+
+#: includes/class-admin-destinations.php:218
+msgid "برچسب ناموجود"
+msgstr ""
+
+#: includes/class-admin-destinations.php:218
+msgid "حذف پیام"
+msgstr ""
+
+#: includes/class-admin-destinations.php:218
+msgid "بدون تغییر"
+msgstr ""
+
+#: includes/class-admin-destinations.php:223
+msgid "انتشار خودکار محصول جدید"
+msgstr ""
+
+#: includes/class-admin-destinations.php:225
+#: includes/class-admin-queue.php:343
+#: includes/class-admin-templates.php:123
+#: includes/class-admin-templates.php:185
+msgid "فعال"
+msgstr ""
+
+#: includes/class-admin-destinations.php:225
+#: includes/class-admin-products.php:536
+#: includes/class-admin-products.php:646
+#: includes/class-admin-queue.php:343
+#: includes/class-admin-templates.php:185
+msgid "غیرفعال"
+msgstr ""
+
+#: includes/class-admin-destinations.php:235
+#: includes/class-admin-settings.php:155
+#: includes/class-admin-settings.php:172
+#: includes/class-bale-provider.php:25
+#: includes/class-plugin.php:70
+msgid "بله"
+msgstr ""
+
+#: includes/class-admin-destinations.php:235
+#: includes/class-admin-settings.php:155
+msgid "خیر"
+msgstr ""
+
+#: includes/class-admin-destinations.php:237
+#: includes/class-admin-templates.php:187
+msgid "ویرایش"
+msgstr ""
+
+#: includes/class-admin-destinations.php:241
+msgid "تست"
+msgstr ""
+
+#: includes/class-admin-destinations.php:249
+msgid "محدودیت‌ها و پشتیبانی API"
+msgstr ""
+
+#: includes/class-admin-destinations.php:249
+msgid "حالت‌های رسانه"
+msgstr ""
+
+#: includes/class-admin-destinations.php:249
+msgid "بررسی مجوز عضویت"
+msgstr ""
+
+#: includes/class-admin-destinations.php:249
+msgid "محدودیت ارسال (پیش‌فرض)"
+msgstr ""
+
+#: includes/class-admin-destinations.php:252
+msgid "پشتیبانی می‌شود"
+msgstr ""
+
+#: includes/class-admin-destinations.php:252
+msgid "در API این پیام‌رسان ارائه نمی‌شود؛ با نخستین ارسال واقعی مشخص می‌شود"
+msgstr ""
+
+#: includes/class-admin-products.php:38
+#: includes/class-admin.php:96
+msgid "شما اجازه دسترسی به این بخش را ندارید."
+msgstr ""
+
+#: includes/class-admin-products.php:39
+#: includes/class-admin.php:97
+msgid "دسترسی غیرمجاز"
+msgstr ""
+
+#: includes/class-admin-products.php:78
+msgid "پیش‌نمایش پیام (رندر واقعی سمت سرور)"
+msgstr ""
+
+#: includes/class-admin-products.php:82
+msgid "مقصد: %1$s · محصول #%2$d · تنوع #%3$d"
+msgstr ""
+
+#: includes/class-admin-products.php:88
+msgid "حالت: %s"
+msgstr ""
+
+#: includes/class-admin-products.php:90
+msgid "طول: %1$d از %2$d"
+msgstr ""
+
+#: includes/class-admin-products.php:93
+msgid "رندر ناموفق بود."
+msgstr ""
+
+#: includes/class-admin-products.php:112
+msgid "مقصد یا محصول معتبر نیست."
+msgstr ""
+
+#: includes/class-admin-products.php:119
+msgid "همگام‌سازی خودکار این محصول در مقصد متوقف شد."
+msgstr ""
+
+#: includes/class-admin-products.php:120
+msgid "همگام‌سازی خودکار متوقف شد؛ پیام فعلی کانال بدون تغییر ماند."
+msgstr ""
+
+#: includes/class-admin-products.php:126
+msgid "توقف برداشته شد، اما به‌دلیل وضعیت نامشخص/نیازمند بازبینی، همگام‌سازی خودکار انجام نمی‌شود؛ ابتدا تطبیق دستی یا انتشار مجدد را انجام دهید."
+msgstr ""
+
+#: includes/class-admin-products.php:130
+msgid "همگام‌سازی ناموفق بود."
+msgstr ""
+
+#: includes/class-admin-products.php:132
+msgid "توقف برداشته شد و همگام‌سازی در صف قرار گرفت."
+msgstr ""
+
+#: includes/class-admin-products.php:134
+msgid "توقف برداشته شد؛ پیام از قبل به‌روز است."
+msgstr ""
+
+#: includes/class-admin-products.php:141
+msgid "انتشار مجدد (حذف پیام قبلی و ارسال تازه) در صف قرار گرفت."
+msgstr ""
+
+#: includes/class-admin-products.php:142
+msgid "انتشار مجدد ناموفق بود."
+msgstr ""
+
+#: includes/class-admin-products.php:147
+msgid "پیام راه دوری برای حذف وجود نداشت؛ وضعیت محلی متوقف شد."
+msgstr ""
+
+#: includes/class-admin-products.php:147
+msgid "توقف انتشار در صف قرار گرفت."
+msgstr ""
+
+#: includes/class-admin-products.php:148
+msgid "توقف انتشار ناموفق بود."
+msgstr ""
+
+#: includes/class-admin-products.php:154
+msgid "شناسه پیام راه دور معتبر نیست."
+msgstr ""
+
+#: includes/class-admin-products.php:172
+msgid "وضعیت به‌صورت دستی «منتشرشده» تأیید شد."
+msgstr ""
+
+#: includes/class-admin-products.php:173
+msgid "وضعیت با شناسه پیام واردشده به‌صورت «منتشرشده» ثبت شد."
+msgstr ""
+
+#: includes/class-admin-products.php:186
+msgid "وضعیت به‌صورت دستی «حذف‌شده/منتشرنشده» تأیید شد."
+msgstr ""
+
+#: includes/class-admin-products.php:187
+msgid "وضعیت محلی «منتشرنشده» ثبت شد؛ برای انتشار مجدد از دکمه همگام‌سازی استفاده کنید."
+msgstr ""
+
+#: includes/class-admin-products.php:191
+msgid "متن خطای نمایشی پاک شد (وضعیت تغییری نکرد)."
+msgstr ""
+
+#: includes/class-admin-products.php:206
+msgid "محصول یا تنوع انتخاب‌شده معتبر نیست."
+msgstr ""
+
+#: includes/class-admin-products.php:218
+msgid "قالب انتخابی معتبر یا فعال نیست."
+msgstr ""
+
+#: includes/class-admin-products.php:226
+msgid "پیوست ویدیو معتبر نیست."
+msgstr ""
+
+#: includes/class-admin-products.php:234
+msgid "نشانی ویدیو معتبر نیست."
+msgstr ""
+
+#: includes/class-admin-products.php:244
+msgid "کپشن %1$s نباید بیش از %2$d کاراکتر باشد."
+msgstr ""
+
+#: includes/class-admin-products.php:272
+msgid "شخصی‌سازی محصول ذخیره شد. برای اعمال، پیش‌نمایش بگیرید و همگام‌سازی/انتشار را اجرا کنید."
+msgstr ""
+
+#: includes/class-admin-products.php:281
+msgid "عملیات گروهی معتبر نیست."
+msgstr ""
+
+#: includes/class-admin-products.php:302
+msgid "محصول انتخاب‌شده معتبر نیست."
+msgstr ""
+
+#: includes/class-admin-products.php:308
+msgid "برای محصول متغیر، حداقل یک تنوع انتخاب کنید."
+msgstr ""
+
+#: includes/class-admin-products.php:330
+msgid "حداقل یک محصول/تنوع و یک مقصد فعال انتخاب کنید."
+msgstr ""
+
+#: includes/class-admin-products.php:335
+msgid "حجم عملیات بیش از سقف ۵۰۰۰ کار است؛ انتخاب را کوچک‌تر کنید."
+msgstr ""
+
+#: includes/class-admin-products.php:346
+msgid "ساخت وظیفه گروهی ناموفق بود."
+msgstr ""
+
+#: includes/class-admin-products.php:349
+msgid "وظیفه گروهی #%1$d با %2$d کار در صف دسته‌ای ساخته شد و در پس‌زمینه ادامه می‌یابد."
+msgstr ""
+
+#: includes/class-admin-products.php:369
+msgid "خطای نامشخص"
+msgstr ""
+
+#: includes/class-admin-products.php:379
+msgid "نتیجه عملیات: %1$d در صف، %2$d بدون تغییر، %3$d ناموفق."
+msgstr ""
+
+#: includes/class-admin-products.php:381
+msgid "نمونه خطاها: "
+msgstr ""
+
+#: includes/class-admin-products.php:391
+msgid "دسترسی مجاز نیست."
+msgstr ""
+
+#: includes/class-admin-products.php:462
+msgid "محصولات و انتشار"
+msgstr ""
+
+#: includes/class-admin-products.php:463
+msgid "جست‌وجو، پیش‌نمایش واقعی، انتشار/ویرایش/توقف در مقصدهای دلخواه و شخصی‌سازی قالب و رسانه. تغییرات بعدی محصول خودکار در صف قرار می‌گیرند."
+msgstr ""
+
+#: includes/class-admin-products.php:480
+msgid "محصول انتخاب‌شده پیدا نشد."
+msgstr ""
+
+#: includes/class-admin-products.php:503
+msgid "مدیریت محصول: "
+msgstr ""
+
+#: includes/class-admin-products.php:506
+msgid "نوع: %1$s · وضعیت: %2$s · قیمت: %3$s · موجودی: %4$s · SKU: %5$s"
+msgstr ""
+
+#: includes/class-admin-products.php:510
+#: includes/class-admin-products.php:757
+#: includes/class-templates.php:570
+msgid "موجود"
+msgstr ""
+
+#: includes/class-admin-products.php:510
+#: includes/class-admin-products.php:757
+#: includes/class-templates.php:570
+msgid "ناموجود"
+msgstr ""
+
+#: includes/class-admin-products.php:514
+msgid "ویرایش در ووکامرس"
+msgstr ""
+
+#: includes/class-admin-products.php:516
+msgid "مشاهده صفحه محصول"
+msgstr ""
+
+#: includes/class-admin-products.php:518
+msgid "این محصول متغیر تنوع فعالی ندارد."
+msgstr ""
+
+#: includes/class-admin-products.php:521
+msgid "ابتدا یک مقصد بسازید."
+msgstr ""
+
+#: includes/class-admin-products.php:521
+msgid "مقصدها"
+msgstr ""
+
+#: includes/class-admin-products.php:526
+msgid "پیش‌نمایش"
+msgstr ""
+
+#: includes/class-admin-products.php:530
+msgid "هدف:"
+msgstr ""
+
+#: includes/class-admin-products.php:534
+#: includes/class-admin-queue.php:380
+#: includes/class-admin-templates.php:167
+msgid "مقصد:"
+msgstr ""
+
+#: includes/class-admin-products.php:538
+#: includes/class-admin-products.php:553
+msgid "قالب (اختیاری):"
+msgstr ""
+
+#: includes/class-admin-products.php:538
+#: includes/class-admin-products.php:553
+#: includes/class-admin-products.php:731
+#: includes/class-admin-templates.php:159
+msgid "انتخاب خودکار"
+msgstr ""
+
+#: includes/class-admin-products.php:543
+#: includes/class-admin-templates.php:172
+msgid "نمایش پیش‌نمایش"
+msgstr ""
+
+#: includes/class-admin-products.php:546
+msgid "انتشار / همگام‌سازی / توقف"
+msgstr ""
+
+#: includes/class-admin-products.php:548
+msgid "هیچ مقصد فعالی وجود ندارد."
+msgstr ""
+
+#: includes/class-admin-products.php:558
+msgid "هدف‌ها"
+msgstr ""
+
+#: includes/class-admin-products.php:566
+#: includes/class-admin.php:240
+msgid "مقصدهای فعال"
+msgstr ""
+
+#: includes/class-admin-products.php:572
+msgid "انتشار / همگام‌سازی"
+msgstr ""
+
+#: includes/class-admin-products.php:573
+msgid "پیام قبلی حذف و پیام تازه ارسال می‌شود. مطمئن هستید؟"
+msgstr ""
+
+#: includes/class-admin-products.php:573
+#: includes/class-admin-products.php:666
+#: includes/class-admin-products.php:735
+msgid "انتشار مجدد"
+msgstr ""
+
+#: includes/class-admin-products.php:574
+msgid "انتشار متوقف و پیام‌های شناخته‌شده حذف می‌شوند. مطمئن هستید؟"
+msgstr ""
+
+#: includes/class-admin-products.php:574
+msgid "توقف/حذف پیام‌ها"
+msgstr ""
+
+#: includes/class-admin-products.php:575
+msgid "عملیات بیش از ۲۰ کار به‌صورت خودکار به وظیفه گروهی دسته‌ای تبدیل می‌شود."
+msgstr ""
+
+#: includes/class-admin-products.php:585
+msgid "شخصی‌سازی قالب، کپشن و ویدیو"
+msgstr ""
+
+#: includes/class-admin-products.php:587
+msgid "هدف شخصی‌سازی:"
+msgstr ""
+
+#: includes/class-admin-products.php:588
+msgid "کل محصول"
+msgstr ""
+
+#: includes/class-admin-products.php:597
+msgid "قالب اختصاصی:"
+msgstr ""
+
+#: includes/class-admin-products.php:597
+msgid "استفاده از قالب پیش‌فرض/مقصد"
+msgstr ""
+
+#: includes/class-admin-products.php:606
+msgid "کپشن اختصاصی %s (بدون قالب؛ حداکثر ۱۰۲۴ کاراکتر):"
+msgstr ""
+
+#: includes/class-admin-products.php:610
+msgid "شناسه پیوست ویدیو:"
+msgstr ""
+
+#: includes/class-admin-products.php:611
+msgid "یا نشانی مستقیم ویدیو (mp4/m4v/mov/webm):"
+msgstr ""
+
+#: includes/class-admin-products.php:612
+msgid "اگر کپشن اختصاصی را خالی ذخیره کنید، قالب عادی استفاده می‌شود. ویدیو بر عکس اولویت دارد و فقط برای پیام‌رسان‌هایی که حالت ویدیو را پشتیبانی کنند ارسال می‌شود."
+msgstr ""
+
+#: includes/class-admin-products.php:613
+msgid "ذخیره شخصی‌سازی"
+msgstr ""
+
+#: includes/class-admin-products.php:627
+msgid "وضعیت این محصول در هر مقصد"
+msgstr ""
+
+#: includes/class-admin-products.php:629
+msgid "تنوع"
+msgstr ""
+
+#: includes/class-admin-products.php:629
+msgid "پیام راه دور"
+msgstr ""
+
+#: includes/class-admin-products.php:629
+msgid "خطای آخر / همگام‌سازی"
+msgstr ""
+
+#: includes/class-admin-products.php:645
+msgid "کل محصول/ساده"
+msgstr ""
+
+#: includes/class-admin-products.php:647
+msgid "بدون سابقه"
+msgstr ""
+
+#: includes/class-admin-products.php:649
+msgid "توقف خودکار"
+msgstr ""
+
+#: includes/class-admin-products.php:662
+msgid "ادامه همگام‌سازی خودکار"
+msgstr ""
+
+#: includes/class-admin-products.php:662
+msgid "ادامه"
+msgstr ""
+
+#: includes/class-admin-products.php:664
+msgid "توقف همگام‌سازی خودکار"
+msgstr ""
+
+#: includes/class-admin-products.php:664
+#: includes/class-admin-products.php:792
+msgid "توقف"
+msgstr ""
+
+#: includes/class-admin-products.php:666
+msgid "حذف پیام شناخته‌شده و ارسال پیام تازه؟"
+msgstr ""
+
+#: includes/class-admin-products.php:668
+msgid "توقف انتشار و حذف پیام از کانال؟"
+msgstr ""
+
+#: includes/class-admin-products.php:668
+#: includes/class-admin-products.php:735
+msgid "توقف/حذف"
+msgstr ""
+
+#: includes/class-admin-products.php:678
+msgid "شناسه پیام در کانال"
+msgstr ""
+
+#: includes/class-admin-products.php:680
+msgid "تأیید منتشرشده"
+msgstr ""
+
+#: includes/class-admin-products.php:681
+msgid "تأیید می‌کنید که پیامی در کانال وجود ندارد/حذف شده است؟"
+msgstr ""
+
+#: includes/class-admin-products.php:681
+msgid "تأیید حذف/عدم انتشار"
+msgstr ""
+
+#: includes/class-admin-products.php:690
+msgid "پاک‌کردن نمایش خطا"
+msgstr ""
+
+#: includes/class-admin-products.php:696
+msgid "هنوز وضعیتی برای این محصول ثبت نشده است؛ از بخش بالا منتشر کنید."
+msgstr ""
+
+#: includes/class-admin-products.php:716
+msgid "جست‌وجو و انتخاب محصول"
+msgstr ""
+
+#: includes/class-admin-products.php:718
+msgid "نام یا شناسه محصول:"
+msgstr ""
+
+#: includes/class-admin-products.php:719
+msgid "نام، SKU یا شناسه عددی…"
+msgstr ""
+
+#: includes/class-admin-products.php:720
+msgid "جست‌وجو"
+msgstr ""
+
+#: includes/class-admin-products.php:726
+msgid "عملیات گروهی روی محصولات انتخاب‌شده (فقط محصولات ساده)"
+msgstr ""
+
+#: includes/class-admin-products.php:727
+msgid "مقصدها:"
+msgstr ""
+
+#: includes/class-admin-products.php:731
+#: includes/class-admin-templates.php:159
+msgid "قالب:"
+msgstr ""
+
+#: includes/class-admin-products.php:735
+msgid "عملیات:"
+msgstr ""
+
+#: includes/class-admin-products.php:735
+msgid "انتشار/همگام‌سازی"
+msgstr ""
+
+#: includes/class-admin-products.php:736
+msgid "عملیات گروهی روی موارد انتخاب‌شده اجرا شود؟"
+msgstr ""
+
+#: includes/class-admin-products.php:736
+msgid "اجرای گروهی"
+msgstr ""
+
+#: includes/class-admin-products.php:740
+msgid "انتخاب همه"
+msgstr ""
+
+#: includes/class-admin-products.php:740
+msgid "شناسه"
+msgstr ""
+
+#: includes/class-admin-products.php:740
+#: includes/class-admin-products.php:786
+#: includes/class-admin.php:315
+msgid "محصول"
+msgstr ""
+
+#: includes/class-admin-products.php:740
+msgid "نوع/وضعیت"
+msgstr ""
+
+#: includes/class-admin-products.php:740
+msgid "قیمت"
+msgstr ""
+
+#: includes/class-admin-products.php:740
+msgid "موجودی"
+msgstr ""
+
+#: includes/class-admin-products.php:740
+msgid "SKU"
+msgstr ""
+
+#: includes/class-admin-products.php:742
+#: includes/class-admin.php:88
+msgid "محصولی پیدا نشد."
+msgstr ""
+
+#: includes/class-admin-products.php:752
+msgid "انتخاب محصول"
+msgstr ""
+
+#: includes/class-admin-products.php:752
+msgid "برای محصول متغیر وارد صفحه مدیریت شوید و تنوع‌ها را انتخاب کنید."
+msgstr ""
+
+#: includes/class-admin-products.php:785
+msgid "آخرین وضعیت‌های ثبت‌شده محصول×مقصد"
+msgstr ""
+
+#: includes/class-admin-products.php:786
+#: includes/class-admin-queue.php:209
+#: includes/class-admin-queue.php:257
+msgid "خطای آخر"
+msgstr ""
+
+#: includes/class-admin-products.php:786
+msgid "به‌روزرسانی (UTC)"
+msgstr ""
+
+#: includes/class-admin-products.php:791
+msgid "مقصد حذف‌شده"
+msgstr ""
+
+#: includes/class-admin-queue.php:33
+msgid "بازیابی صف اجرا شد: Leaseهای منقضی به «نامشخص» تبدیل و کارهای سررسیده زمان‌بندی شدند."
+msgstr ""
+
+#: includes/class-admin-queue.php:45
+#: includes/class-admin-queue.php:79
+msgid "کار صف پیدا نشد."
+msgstr ""
+
+#: includes/class-admin-queue.php:49
+msgid "فقط کار در انتظار (pending) قابل لغو است."
+msgstr ""
+
+#: includes/class-admin-queue.php:59
+msgid "کار در انتظار به‌صورت دستی لغو شد."
+msgstr ""
+
+#: includes/class-admin-queue.php:66
+msgid "کار در انتظار لغو شد."
+msgstr ""
+
+#: includes/class-admin-queue.php:67
+msgid "وضعیت کار تغییر کرده بود؛ لغو انجام نشد."
+msgstr ""
+
+#: includes/class-admin-queue.php:103
+msgid "کار ناموفق با تلاش کنترل‌شده دستی دوباره در صف قرار گرفت."
+msgstr ""
+
+#: includes/class-admin-queue.php:104
+msgid "کار ناموفق دوباره در صف قرار گرفت (شمارنده تلاش صفر شد)."
+msgstr ""
+
+#: includes/class-admin-queue.php:106
+msgid "وضعیت کار تغییر کرده بود؛ دوباره تلاش نکنید."
+msgstr ""
+
+#: includes/class-admin-queue.php:113
+msgid "وضعیت این کار نامشخص است و هرگز به‌صورت خودکار تکرار نمی‌شود. برای اقدام، کادر تأیید آگاهانه را علامت بزنید."
+msgstr ""
+
+#: includes/class-admin-queue.php:117
+msgid "برای کار «توقف/حذف» با وضعیت نامشخص، وضعیت محصول در صفحه محصولات به‌صورت دستی تطبیق داده شود؛ انتشار مجدد خودکار انجام نمی‌شود."
+msgstr ""
+
+#: includes/class-admin-queue.php:122
+msgid "ساخت کار انتشار مجدد ناموفق بود."
+msgstr ""
+
+#: includes/class-admin-queue.php:125
+msgid "مدیر با تأیید آگاهانه برای کار نامشخص، انتشار مجدد (حذف پیام شناخته‌شده و ارسال تازه) را در صف قرار داد."
+msgstr ""
+
+#: includes/class-admin-queue.php:126
+msgid "انتشار مجدد با تأیید صریح در صف قرار گرفت؛ امکان وجود پیام تکراری در کانال را بررسی کنید."
+msgstr ""
+
+#: includes/class-admin-queue.php:129
+msgid "فقط کارهای «ناموفق» و «نامشخص» قابل اقدام دستی هستند."
+msgstr ""
+
+#: includes/class-admin-queue.php:177
+msgid "صف و عملیات"
+msgstr ""
+
+#: includes/class-admin-queue.php:178
+msgid "صف با Idempotency، قفل، Lease و تلاش مجدد کنترل‌شده فقط برای خطاهای موقت کار می‌کند. نتیجه نامشخص هرگز خودکار تکرار نمی‌شود."
+msgstr ""
+
+#: includes/class-admin-queue.php:181
+msgid "Action Scheduler در دسترس نیست؛ زمان‌بندی روی WP-Cron انجام می‌شود و هیچ پردازش سنگینی در درخواست عادی اجرا نمی‌شود."
+msgstr ""
+
+#: includes/class-admin-queue.php:183
+#: includes/class-admin.php:260
+msgid "وضعیت صف"
+msgstr ""
+
+#: includes/class-admin-queue.php:187
+msgid "اجرای بازیابی صف (Leaseهای منقضی)"
+msgstr ""
+
+#: includes/class-admin-queue.php:191
+msgid "فیلتر کارها"
+msgstr ""
+
+#: includes/class-admin-queue.php:192
+msgid "همه وضعیت‌ها"
+msgstr ""
+
+#: includes/class-admin-queue.php:196
+msgid "همه عملیات"
+msgstr ""
+
+#: includes/class-admin-queue.php:200
+#: includes/class-admin-queue.php:360
+msgid "همه مقصدها"
+msgstr ""
+
+#: includes/class-admin-queue.php:205
+#: includes/class-admin-queue.php:366
+msgid "اعمال فیلتر"
+msgstr ""
+
+#: includes/class-admin-queue.php:209
+msgid "محصول / تنوع"
+msgstr ""
+
+#: includes/class-admin-queue.php:209
+msgid "تلاش"
+msgstr ""
+
+#: includes/class-admin-queue.php:209
+msgid "تلاش بعدی/به‌روزرسانی (UTC)"
+msgstr ""
+
+#: includes/class-admin-queue.php:209
+msgid "اقدام"
+msgstr ""
+
+#: includes/class-admin-queue.php:212
+msgid "کاری با این فیلتر پیدا نشد."
+msgstr ""
+
+#: includes/class-admin-queue.php:220
+msgid "حذف‌شده"
+msgstr ""
+
+#: includes/class-admin-queue.php:231
+msgid "تلاش مجدد کنترل‌شده برای این کار ناموفق؟"
+msgstr ""
+
+#: includes/class-admin-queue.php:231
+msgid "تلاش مجدد"
+msgstr ""
+
+#: includes/class-admin-queue.php:236
+msgid "این کار در انتظار لغو شود؟"
+msgstr ""
+
+#: includes/class-admin-queue.php:236
+msgid "لغو کار"
+msgstr ""
+
+#: includes/class-admin-queue.php:242
+msgid "می‌دانم ممکن است پیام تکراری ایجاد شود؛ انتشار مجدد با حذف پیام شناخته‌شده"
+msgstr ""
+
+#: includes/class-admin-queue.php:243
+msgid "کار نامشخص با انتشار مجدد جبران شود؟"
+msgstr ""
+
+#: includes/class-admin-queue.php:243
+msgid "انتشار مجدد با تأیید"
+msgstr ""
+
+#: includes/class-admin-queue.php:245
+msgid "نیازمند تطبیق دستی در صفحه محصول"
+msgstr ""
+
+#: includes/class-admin-queue.php:257
+msgid "وظیفه‌های گروهی"
+msgstr ""
+
+#: includes/class-admin-queue.php:257
+#: includes/class-admin-templates.php:179
+msgid "نوع"
+msgstr ""
+
+#: includes/class-admin-queue.php:257
+msgid "پیشرفت"
+msgstr ""
+
+#: includes/class-admin-queue.php:257
+msgid "ایجاد (UTC)"
+msgstr ""
+
+#: includes/class-admin-queue.php:259
+msgid "وظیفه گروهی ثبت نشده است."
+msgstr ""
+
+#: includes/class-admin-queue.php:321
+msgid "تاریخچه و گزارش"
+msgstr ""
+
+#: includes/class-admin-queue.php:322
+msgid "گزارش وضعیت هر مقصد و تاریخچه رخدادهای پاک‌سازی‌شده از توکن و داده حساس."
+msgstr ""
+
+#: includes/class-admin-queue.php:333
+msgid "گزارش وضعیت مقصدها"
+msgstr ""
+
+#: includes/class-admin-queue.php:339
+msgid "مقصدی ثبت نشده است."
+msgstr ""
+
+#: includes/class-admin-queue.php:351
+msgid "فیلتر تاریخچه"
+msgstr ""
+
+#: includes/class-admin-queue.php:352
+msgid "همه شدت‌ها"
+msgstr ""
+
+#: includes/class-admin-queue.php:356
+msgid "همه رخدادها"
+msgstr ""
+
+#: includes/class-admin-queue.php:364
+msgid "شناسه محصول"
+msgstr ""
+
+#: includes/class-admin-queue.php:365
+msgid "جست‌وجو در پیام/زمینه"
+msgstr ""
+
+#: includes/class-admin-queue.php:368
+msgid "مجموع رخدادها: %d"
+msgstr ""
+
+#: includes/class-admin-queue.php:370
+msgid "رخدادها"
+msgstr ""
+
+#: includes/class-admin-queue.php:371
+#: includes/class-admin.php:303
+msgid "زمان (UTC)"
+msgstr ""
+
+#: includes/class-admin-queue.php:371
+#: includes/class-admin.php:303
+msgid "شدت"
+msgstr ""
+
+#: includes/class-admin-queue.php:371
+#: includes/class-admin.php:303
+msgid "رخداد"
+msgstr ""
+
+#: includes/class-admin-queue.php:371
+#: includes/class-admin.php:303
+msgid "پیام"
+msgstr ""
+
+#: includes/class-admin-queue.php:371
+msgid "مرجع‌ها"
+msgstr ""
+
+#: includes/class-admin-queue.php:371
+msgid "زمینه"
+msgstr ""
+
+#: includes/class-admin-queue.php:373
+msgid "رخدادی با این فیلتر پیدا نشد."
+msgstr ""
+
+#: includes/class-admin-queue.php:383
+msgid "کار:"
+msgstr ""
+
+#: includes/class-admin-queue.php:386
+msgid "محصول:"
+msgstr ""
+
+#: includes/class-admin-queue.php:394
+msgid "نمایش"
+msgstr ""
+
+#: includes/class-admin-queue.php:409
+msgid "%d مورد"
+msgstr ""
+
+#: includes/class-admin-settings.php:29
+msgid "برای فعال‌کردن حذف داده در Uninstall باید کادر تأیید صریح را علامت بزنید."
+msgstr ""
+
+#: includes/class-admin-settings.php:39
+msgid "فعال شد: هنگام حذف افزونه، فقط داده‌های همین افزونه حذف می‌شود. داده osh_* هرگز لمس نمی‌شود."
+msgstr ""
+
+#: includes/class-admin-settings.php:40
+msgid "غیرفعال شد: هنگام حذف افزونه، داده‌های این افزونه حفظ می‌شود."
+msgstr ""
+
+#: includes/class-admin-settings.php:42
+msgid "تنظیمات ذخیره شد (بدون تغییر)."
+msgstr ""
+
+#: includes/class-admin-settings.php:51
+msgid "تأیید صریح مهاجرت را علامت بزنید: پشتیبان تهیه شده و افزونه قدیمی غیرفعال است."
+msgstr ""
+
+#: includes/class-admin-settings.php:56
+msgid "اجرای مهاجرت ممکن نشد."
+msgstr ""
+
+#: includes/class-admin-settings.php:66
+msgid "مهاجرت یک‌باره کامل شد. موارد منتقل‌شده — %s. داده قدیمی osh_* بدون تغییر است."
+msgstr ""
+
+#: includes/class-admin-settings.php:68
+msgid "دسته‌ای از مهاجرت اجرا شد و وضعیت ذخیره شد. برای ادامه دکمه اجرای دسته بعدی را بزنید."
+msgstr ""
+
+#: includes/class-admin-settings.php:85
+msgid "تنظیمات، عیب‌یابی و مهاجرت"
+msgstr ""
+
+#: includes/class-admin-settings.php:86
+msgid "تنظیمات محدود و امن؛ هیچ قابلیت غیرپشتیبانی‌شده‌ای در این صفحه نمایش داده نمی‌شود."
+msgstr ""
+
+#: includes/class-admin-settings.php:90
+msgid "وضعیت محیط و امنیت"
+msgstr ""
+
+#: includes/class-admin-settings.php:92
+msgid "نسخه افزونه"
+msgstr ""
+
+#: includes/class-admin-settings.php:93
+msgid "نسخه اسکیمای مستقل (بدون وابستگی به اسکیمای قدیمی)"
+msgstr ""
+
+#: includes/class-admin-settings.php:94
+msgid "نسخه وردپرس"
+msgstr ""
+
+#: includes/class-admin-settings.php:95
+msgid "نسخه ووکامرس"
+msgstr ""
+
+#: includes/class-admin-settings.php:96
+msgid "نسخه PHP"
+msgstr ""
+
+#: includes/class-admin-settings.php:97
+msgid "رمزنگاری Sodium برای توکن‌ها"
+msgstr ""
+
+#: includes/class-admin-settings.php:97
+msgid "در دسترس"
+msgstr ""
+
+#: includes/class-admin-settings.php:97
+msgid "در دسترس نیست — ذخیره توکن ناممکن است"
+msgstr ""
+
+#: includes/class-admin-settings.php:98
+msgid "Action Scheduler (زمان‌بندی پس‌زمینه)"
+msgstr ""
+
+#: includes/class-admin-settings.php:98
+msgid "در دسترس (گروه wctbp)"
+msgstr ""
+
+#: includes/class-admin-settings.php:98
+msgid "در دسترس نیست؛ WP-Cron جایگزین می‌شود"
+msgstr ""
+
+#: includes/class-admin-settings.php:99
+msgid "افزونه قدیمی OmniSeller Hub"
+msgstr ""
+
+#: includes/class-admin-settings.php:99
+msgid "فعال — پیش از مهاجرت غیرفعال شود"
+msgstr ""
+
+#: includes/class-admin-settings.php:99
+msgid "غیرفعال/نصب‌نشده"
+msgstr ""
+
+#: includes/class-admin-settings.php:105
+msgid "توکن ربات‌ها با کلید مشتق‌شده از AUTH_KEY و کتابخانه Sodium رمزنگاری می‌شود و در هیچ صفحه، گزارش، لاگ یا URL نمایش داده نمی‌شود. متن خطاهای API پیش از ذخیره/نمایش پاک‌سازی می‌شوند."
+msgstr ""
+
+#: includes/class-admin-settings.php:106
+msgid "دامنه قابلیت‌های نسخه ۱"
+msgstr ""
+
+#: includes/class-admin-settings.php:108
+msgid "منبع قیمت/محصول/موجودی فقط ووکامرس (بدون قیمت کانال یا کمپین)"
+msgstr ""
+
+#: includes/class-admin-settings.php:109
+msgid "چند مقصد مستقل تلگرام و بله با توکن رمزنگاری‌شده و تست واقعی اتصال"
+msgstr ""
+
+#: includes/class-admin-settings.php:110
+msgid "صف پایدار با Idempotency، قفل، Lease، تلاش مجدد کنترل‌شده و توقف روی نتیجه نامشخص"
+msgstr ""
+
+#: includes/class-admin-settings.php:111
+msgid "انتشار/ویرایش/توقف/انتشار مجدد، وضعیت هر محصول×مقصد، تاریخچه و گزارش‌های پاک‌سازی‌شده"
+msgstr ""
+
+#: includes/class-admin-settings.php:112
+msgid "قالب‌ها، شخصی‌سازی، عکس/ویدیو و کپشن، وظیفه گروهی دسته‌ای و مهاجرت خواندنی یک‌باره"
+msgstr ""
+
+#: includes/class-admin-settings.php:119
+msgid "حذف داده هنگام حذف افزونه (Uninstall)"
+msgstr ""
+
+#: includes/class-admin-settings.php:120
+msgid "پیش‌فرض «خیر» است. در حالت «بله»، Uninstall فقط جدول‌ها، Optionها، Transientها، متاها و زمان‌بندی‌های همین افزونه را حذف می‌کند و هیچ‌گاه به داده‌های osh_* یا محصول دیگر دست نمی‌زند."
+msgstr ""
+
+#: includes/class-admin-settings.php:124
+msgid "در صورت حذف افزونه، داده‌های مستقل این افزونه برای همیشه حذف شوند"
+msgstr ""
+
+#: includes/class-admin-settings.php:125
+msgid "تأیید می‌کنم پیش از Uninstall پشتیبان گرفته‌ام و می‌دانم داده‌های این افزونه حذف می‌شوند (برای فعال‌کردن لازم است)"
+msgstr ""
+
+#: includes/class-admin-settings.php:126
+msgid "ذخیره تنظیمات"
+msgstr ""
+
+#: includes/class-admin-settings.php:128
+msgid "حذف داده در Uninstall فعال است"
+msgstr ""
+
+#: includes/class-admin-settings.php:128
+msgid "داده‌ها در Uninstall حفظ می‌شوند"
+msgstr ""
+
+#: includes/class-admin-settings.php:131
+msgid "راهنمای کوتاه Cutover"
+msgstr ""
+
+#: includes/class-admin-settings.php:132
+msgid "از پایگاه‌داده و فایل‌ها پشتیبان کامل بگیرید."
+msgstr ""
+
+#: includes/class-admin-settings.php:133
+msgid "افزونه قدیمی OmniSeller Hub را غیرفعال کنید (نه حذف) و مطمئن شوید گزینه حذف داده آن خیر است."
+msgstr ""
+
+#: includes/class-admin-settings.php:134
+msgid "مهاجرت خواندنی یک‌باره این افزونه را اجرا کنید؛ پیش‌نیاز سخت غیرفعال بودن افزونه قدیمی است."
+msgstr ""
+
+#: includes/class-admin-settings.php:135
+msgid "مقصدها را تست اتصال کنید؛ وضعیت Verified قدیمی عمداً منتقل نمی‌شود."
+msgstr ""
+
+#: includes/class-admin-settings.php:136
+msgid "صف‌ها/وظیفه‌های قدیمی ناتمام فقط به‌عنوان تاریخچه/نیازمند بازبینی منتقل می‌شوند و هرگز ادامه نمی‌یابند."
+msgstr ""
+
+#: includes/class-admin-settings.php:140
+msgid "Wizard مهاجرت یک‌باره از داده قدیمی (فقط خواندنی)"
+msgstr ""
+
+#: includes/class-admin-settings.php:141
+msgid "مهاجرت فقط SELECT از جدول‌های قدیمی osh_* انجام می‌دهد و هیچ ردیفی را تغییر/حذف نمی‌کند. همه رکوردهای منتقل‌شده legacy_id یکتا دارند؛ اجرای مجدد یا قطع و ادامه، رکورد تکراری نمی‌سازد. رازها در گزارش چاپ نمی‌شوند."
+msgstr ""
+
+#: includes/class-admin-settings.php:143
+msgid "افزونه قدیمی OmniSeller Hub فعال است. پیش از مهاجرت آن را غیرفعال کنید (نه حذف) تا دو موتور قیمت/صف هم‌زمان عمل نکنند."
+msgstr ""
+
+#: includes/class-admin-settings.php:148
+msgid "هشدار: %1$d کار ناتمام و %2$d کمپین فعال در داده قدیمی یافت شد. این موارد ادامه پیدا نمی‌کنند و باید دستی بررسی/تصمیم‌گیری شوند."
+msgstr ""
+
+#: includes/class-admin-settings.php:153
+msgid "جدول قدیمی (فقط خواندن)"
+msgstr ""
+
+#: includes/class-admin-settings.php:153
+msgid "وجود"
+msgstr ""
+
+#: includes/class-admin-settings.php:153
+msgid "تعداد ردیف"
+msgstr ""
+
+#: includes/class-admin-settings.php:159
+msgid "وضعیت Wizard: "
+msgstr ""
+
+#: includes/class-admin-settings.php:161
+msgid "شروع: "
+msgstr ""
+
+#: includes/class-admin-settings.php:164
+msgid "پایان: "
+msgstr ""
+
+#: includes/class-admin-settings.php:169
+msgid "گام"
+msgstr ""
+
+#: includes/class-admin-settings.php:169
+msgid "پایان‌یافته"
+msgstr ""
+
+#: includes/class-admin-settings.php:169
+msgid "پردازش"
+msgstr ""
+
+#: includes/class-admin-settings.php:169
+msgid "منتقل‌شده"
+msgstr ""
+
+#: includes/class-admin-settings.php:169
+msgid "ردشده"
+msgstr ""
+
+#: includes/class-admin-settings.php:169
+msgid "یادداشت‌ها"
+msgstr ""
+
+#: includes/class-admin-settings.php:172
+msgid "در حال انجام"
+msgstr ""
+
+#: includes/class-admin-settings.php:177
+msgid "مهاجرت تکمیل شده است. اجرای مجدد چیزی را تکرار نمی‌کند (legacy_id یکتا)."
+msgstr ""
+
+#: includes/class-admin-settings.php:182
+msgid "تأیید می‌کنم پشتیبان کامل گرفته‌ام و افزونه قدیمی غیرفعال است؛ مهاجرت خواندنی/یک‌باره را اجرا یا ادامه بده."
+msgstr ""
+
+#: includes/class-admin-settings.php:183
+msgid "اجرای دسته بعدی مهاجرت"
+msgstr ""
+
+#: includes/class-admin-settings.php:183
+msgid "شروع / اجرای مهاجرت"
+msgstr ""
+
+#: includes/class-admin-templates.php:37
+#: includes/class-templates.php:161
+msgid "ذخیره قالب ناموفق بود."
+msgstr ""
+
+#: includes/class-admin-templates.php:41
+msgid "قالب ذخیره شد."
+msgstr ""
+
+#: includes/class-admin-templates.php:51
+msgid "حذف قالب ناموفق بود."
+msgstr ""
+
+#: includes/class-admin-templates.php:53
+msgid "قالب حذف شد."
+msgstr ""
+
+#: includes/class-admin-templates.php:64
+msgid "%d قالب پیش‌فرض بازنشانی/بازسازی شد."
+msgstr ""
+
+#: includes/class-admin-templates.php:73
+msgid "متن دعوت به خرید نباید بیش از ۵۰۰ کاراکتر باشد."
+msgstr ""
+
+#: includes/class-admin-templates.php:78
+msgid "متن دعوت به خرید ذخیره شد."
+msgstr ""
+
+#: includes/class-admin-templates.php:88
+msgid "قالب موردنظر پیدا نشد."
+msgstr ""
+
+#: includes/class-admin-templates.php:97
+msgid "قالب پیام‌ها"
+msgstr ""
+
+#: includes/class-admin-templates.php:98
+msgid "متن پیام با متغیرهای مجاز سمت سرور رندر می‌شود. متغیر ناشناخته ذخیره نمی‌شود و خروجی همیشه پاک‌سازی می‌شود."
+msgstr ""
+
+#: includes/class-admin-templates.php:105
+msgid "ویرایش قالب"
+msgstr ""
+
+#: includes/class-admin-templates.php:105
+msgid "افزودن قالب جدید"
+msgstr ""
+
+#: includes/class-admin-templates.php:113
+msgid "نام قالب"
+msgstr ""
+
+#: includes/class-admin-templates.php:114
+msgid "دامنه پیام‌رسان"
+msgstr ""
+
+#: includes/class-admin-templates.php:115
+msgid "عمومی (تلگرام و بله)"
+msgstr ""
+
+#: includes/class-admin-templates.php:120
+msgid "متن قالب"
+msgstr ""
+
+#: includes/class-admin-templates.php:122
+msgid "حداکثر ۴۰۰۰ کاراکتر. متن نهایی برای پیام متنی حداکثر ۴۰۹۶ و برای عکس/ویدیو حداکثر ۱۰۲۴ کاراکتر است؛ در صورت طولانی بودن، قالب کوتاه‌شده به‌صورت خودکار تلاش می‌شود."
+msgstr ""
+
+#: includes/class-admin-templates.php:123
+msgid "این قالب قابل انتخاب باشد"
+msgstr ""
+
+#: includes/class-admin-templates.php:125
+msgid "ذخیره قالب"
+msgstr ""
+
+#: includes/class-admin-templates.php:125
+msgid "افزودن قالب"
+msgstr ""
+
+#: includes/class-admin-templates.php:128
+msgid "انصراف از ویرایش"
+msgstr ""
+
+#: includes/class-admin-templates.php:133
+msgid "متغیرهای مجاز"
+msgstr ""
+
+#: includes/class-admin-templates.php:133
+msgid "این متغیرها از داده معتبر ووکامرس پر می‌شوند. برای ویژگی محصول از قالب {attribute:slug} استفاده کنید (مثلاً {attribute:color})."
+msgstr ""
+
+#: includes/class-admin-templates.php:140
+msgid "متن دعوت به خرید ({cta})"
+msgstr ""
+
+#: includes/class-admin-templates.php:145
+msgid "اگر خالی بماند، متن پیش‌فرض استفاده می‌شود. حداکثر ۵۰۰ کاراکتر."
+msgstr ""
+
+#: includes/class-admin-templates.php:146
+msgid "ذخیره متن دعوت"
+msgstr ""
+
+#: includes/class-admin-templates.php:149
+msgid "پیش‌نمایش قالب"
+msgstr ""
+
+#: includes/class-admin-templates.php:152
+msgid "برای پیش‌نمایش ابتدا یک مقصد فعال بسازید."
+msgstr ""
+
+#: includes/class-admin-templates.php:157
+msgid "شناسه محصول یا تنوع:"
+msgstr ""
+
+#: includes/class-admin-templates.php:158
+msgid "شناسه تنوع (اختیاری):"
+msgstr ""
+
+#: includes/class-admin-templates.php:178
+msgid "قالب‌های ثبت‌شده"
+msgstr ""
+
+#: includes/class-admin-templates.php:179
+msgid "نام"
+msgstr ""
+
+#: includes/class-admin-templates.php:179
+msgid "دامنه"
+msgstr ""
+
+#: includes/class-admin-templates.php:179
+msgid "متن"
+msgstr ""
+
+#: includes/class-admin-templates.php:184
+msgid "سیستمی"
+msgstr ""
+
+#: includes/class-admin-templates.php:184
+msgid "سفارشی"
+msgstr ""
+
+#: includes/class-admin-templates.php:189
+msgid "این قالب حذف شود؟"
+msgstr ""
+
+#: includes/class-admin-templates.php:192
+msgid "حذف"
+msgstr ""
+
+#: includes/class-admin-templates.php:197
+msgid "قالب‌های پیش‌فرض سیستمی به حالت اولیه بازنشانی شوند؟"
+msgstr ""
+
+#: includes/class-admin-templates.php:200
+msgid "بازنشانی قالب‌های سیستمی"
+msgstr ""
+
+#: includes/class-admin.php:47
+msgid "تلگرام و بله"
+msgstr ""
+
+#: includes/class-admin.php:86
+msgid "این عملیات حذف/توقف را انجام می‌دهد. مطمئن هستید؟"
+msgstr ""
+
+#: includes/class-admin.php:87
+msgid "شماره یا نام محصول را وارد کنید…"
+msgstr ""
+
+#: includes/class-admin.php:163
+msgid "در صف"
+msgstr ""
+
+#: includes/class-admin.php:164
+#: includes/class-admin.php:241
+msgid "منتشرشده"
+msgstr ""
+
+#: includes/class-admin.php:165
+msgid "متوقف/حذف‌شده"
+msgstr ""
+
+#: includes/class-admin.php:167
+msgid "نامشخص (نیازمند بررسی)"
+msgstr ""
+
+#: includes/class-admin.php:168
+#: includes/class-admin.php:182
+msgid "نیازمند بازبینی"
+msgstr ""
+
+#: includes/class-admin.php:170
+#: includes/class-admin.php:181
+#: includes/class-plugin.php:70
+msgid "نامشخص"
+msgstr ""
+
+#: includes/class-admin.php:177
+msgid "در انتظار"
+msgstr ""
+
+#: includes/class-admin.php:178
+msgid "در حال اجرا"
+msgstr ""
+
+#: includes/class-admin.php:179
+msgid "موفق"
+msgstr ""
+
+#: includes/class-admin.php:183
+msgid "لغوشده"
+msgstr ""
+
+#: includes/class-admin.php:196
+#: includes/class-admin.php:204
+msgid "محصول #%d"
+msgstr ""
+
+#: includes/class-admin.php:201
+msgid "محصول #%1$d / تنوع #%2$d"
+msgstr ""
+
+#: includes/class-admin.php:236
+msgid "داشبورد انتشار تلگرام و بله"
+msgstr ""
+
+#: includes/class-admin.php:237
+msgid "منبع قیمت، محصول و موجودی فقط ووکامرس است؛ این افزونه پیام‌ها را در چند کانال مستقل منتشر و همگام می‌کند."
+msgstr ""
+
+#: includes/class-admin.php:240
+msgid "تأییدشده: "
+msgstr ""
+
+#: includes/class-admin.php:241
+msgid "در همه مقصدها"
+msgstr ""
+
+#: includes/class-admin.php:242
+msgid "نیازمند بررسی"
+msgstr ""
+
+#: includes/class-admin.php:242
+msgid "نامشخص یا بازبینی"
+msgstr ""
+
+#: includes/class-admin.php:243
+msgid "صف در انتظار/جاری"
+msgstr ""
+
+#: includes/class-admin.php:243
+msgid "ناموفق: "
+msgstr ""
+
+#: includes/class-admin.php:248
+msgid "هنوز مقصدی ثبت نشده است. از صفحه «مقصدها» یک ربات تلگرام یا بله اضافه کنید و اتصال را تست کنید."
+msgstr ""
+
+#: includes/class-admin.php:253
+msgid "گام‌های شروع"
+msgstr ""
+
+#: includes/class-admin.php:254
+msgid "در صفحه «مقصدها» ربات و کانال را ثبت و با دکمه تست، اتصال را تأیید کنید."
+msgstr ""
+
+#: includes/class-admin.php:255
+msgid "در «قالب پیام‌ها» متن را تنظیم کنید؛ قالب پیش‌فرض و شخصی‌سازی هر محصول اختیاری است."
+msgstr ""
+
+#: includes/class-admin.php:256
+msgid "در «محصولات» جست‌وجو کنید، پیش‌نمایش بگیرید و در مقصد دلخواه منتشر کنید."
+msgstr ""
+
+#: includes/class-admin.php:257
+msgid "تغییرات بعدی قیمت/موجودی/محتوا به‌صورت خودکار با صف امن ویرایش می‌شوند؛ نتیجه نامشخص هرگز خودکار تکرار نمی‌شود."
+msgstr ""
+
+#: includes/class-admin.php:262
+msgid "مدیریت صف"
+msgstr ""
+
+#: includes/class-admin.php:265
+msgid "آخرین رخدادها"
+msgstr ""
+
+#: includes/class-admin.php:268
+msgid "توجه: همه تست‌های این نسخه با سرویس شبیه‌سازی‌شده HTTP انجام شده است و تست زنده API تلگرام/بله نیازمند توکن و کانال آزمایشی است."
+msgstr ""
+
+#: includes/class-admin.php:285
+msgid "هنوز کاری در صف ثبت نشده است."
+msgstr ""
+
+#: includes/class-admin.php:299
+msgid "رخدادی ثبت نشده است."
+msgstr ""
+
+#: includes/class-admin.php:303
+msgid "مقصد/کار/محصول"
+msgstr ""
+
+#: includes/class-admin.php:312
+msgid "کار"
+msgstr ""
+
+#: includes/class-destinations.php:121
+msgid "پیام‌رسان انتخاب‌شده معتبر نیست."
+msgstr ""
+
+#: includes/class-destinations.php:124
+msgid "نام مقصد الزامی است و نباید بیش از ۱۹۰ کاراکتر باشد."
+msgstr ""
+
+#: includes/class-destinations.php:127
+msgid "شناسه کانال (chat_id) معتبر نیست؛ نمونه: -1001234567890 یا @channelname"
+msgstr ""
+
+#: includes/class-destinations.php:135
+msgid "قالب پیش‌فرض انتخاب‌شده برای این پیام‌رسان معتبر یا فعال نیست."
+msgstr ""
+
+#: includes/class-destinations.php:141
+msgid "مقصد موردنظر پیدا نشد."
+msgstr ""
+
+#: includes/class-destinations.php:144
+msgid "پیام‌رسان یک مقصد موجود قابل تغییر نیست؛ مقصد جدید بسازید."
+msgstr ""
+
+#: includes/class-destinations.php:150
+msgid "رمزنگاری امن در دسترس نیست؛ توکن ذخیره نشد. کلید امنیتی وردپرس و افزونه Sodium را بررسی کنید."
+msgstr ""
+
+#: includes/class-destinations.php:153
+msgid "توکن ربات معتبر نیست."
+msgstr ""
+
+#: includes/class-destinations.php:157
+msgid "رمزنگاری توکن ناموفق بود؛ توکن ذخیره نشد."
+msgstr ""
+
+#: includes/class-destinations.php:160
+msgid "توکن ربات برای مقصد جدید الزامی است."
+msgstr ""
+
+#: includes/class-destinations.php:165
+msgid "این کانال قبلاً برای همین پیام‌رسان ثبت شده است."
+msgstr ""
+
+#: includes/class-destinations.php:213
+msgid "ساخت مقصد ناموفق بود."
+msgstr ""
+
+#: includes/class-destinations.php:273
+msgid "مقصد در حال پردازش است؛ چند لحظه بعد دوباره برای حذف تلاش کنید."
+msgstr ""
+
+#: includes/class-media.php:88
+msgid "ویدیو قابل ارسال نیست: "
+msgstr ""
+
+#: includes/class-media.php:91
+msgid "عکس محصول قابل ارسال نیست: "
+msgstr ""
+
+#: includes/class-media.php:113
+msgid "تصویر + کپشن"
+msgstr ""
+
+#: includes/class-media.php:114
+msgid "ویدیو + کپشن"
+msgstr ""
+
+#: includes/class-media.php:115
+msgid "فقط متن"
+msgstr ""
+
+#: includes/class-media.php:124
+msgid "عکس محصول ثبت نشده است."
+msgstr ""
+
+#: includes/class-media.php:128
+msgid "فایل عکس در کتابخانه رسانه پیدا نشد."
+msgstr ""
+
+#: includes/class-media.php:132
+msgid "فقط عکس واقعی JPG، PNG یا WebP قابل ارسال است؛ SVG و فرمت‌های دیگر پذیرفته نمی‌شوند."
+msgstr ""
+
+#: includes/class-media.php:139
+msgid "نشانی عمومی عکس محصول معتبر نیست."
+msgstr ""
+
+#: includes/class-media.php:149
+msgid "ویدیو انتخاب نشده است."
+msgstr ""
+
+#: includes/class-media.php:153
+msgid "فایل ویدیو در کتابخانه رسانه پیدا نشد."
+msgstr ""
+
+#: includes/class-media.php:157
+msgid "فقط ویدیوی MP4، M4V، MOV یا WEBM قابل ارسال است."
+msgstr ""
+
+#: includes/class-media.php:161
+msgid "نشانی عمومی ویدیو معتبر نیست."
+msgstr ""
+
+#: includes/class-media.php:171
+msgid "لینک ویدیو خالی است."
+msgstr ""
+
+#: includes/class-media.php:176
+msgid "لینک ویدیو باید با http یا https شروع شود."
+msgstr ""
+
+#: includes/class-media.php:179
+msgid "لینک ویدیو نباید نام کاربری یا رمز داشته باشد."
+msgstr ""
+
+#: includes/class-media.php:183
+msgid "لینک ویدیو باید مستقیم به فایل MP4، M4V، MOV یا WEBM ختم شود."
+msgstr ""
+
+#: includes/class-migration.php:162
+msgid "افزونه قدیمی OmniSeller Hub فعال است. پیش از مهاجرت آن را غیرفعال کنید (نه حذف) و سپس دوباره تلاش کنید."
+msgstr ""
+
+#: includes/class-migration.php:335
+msgid "قالب مهاجرت‌شده %d"
+msgstr ""
+
+#: includes/class-migration.php:350
+msgid "قالب قدیمی #%d متن قابل استفاده نداشت و منتقل نشد."
+msgstr ""
+
+#: includes/class-migration.php:361
+msgid "قالب قدیمی #%1$d متغیر ناشناخته دارد و منتقل نشد: %2$s"
+msgstr ""
+
+#: includes/class-migration.php:396
+msgid "قالب قدیمی #%d با حذف متغیرهای پشتیبانی‌نشده منتقل شد."
+msgstr ""
+
+#: includes/class-migration.php:401
+msgid "درج قالب قدیمی #%d ناموفق بود."
+msgstr ""
+
+#: includes/class-migration.php:445
+msgid "کانال قدیمی #%d شناسه مقصد معتبری نداشت و منتقل نشد."
+msgstr ""
+
+#: includes/class-migration.php:459
+msgid "کانال قدیمی #%d با مقصد موجود همان شناسه ادغام شد."
+msgstr ""
+
+#: includes/class-migration.php:498
+msgid "توکن قدیمی قابل رمزگشایی نبود؛ توکن را دوباره وارد کنید و اتصال را تست کنید."
+msgstr ""
+
+#: includes/class-migration.php:499
+msgid "مهاجرت‌شده از افزونه قدیمی؛ نیازمند تست مجدد اتصال."
+msgstr ""
+
+#: includes/class-migration.php:513
+msgid "مقصد مهاجرت‌شده #%d توکن قابل رمزگشایی نداشت و نیازمند ورود مجدد توکن است."
+msgstr ""
+
+#: includes/class-migration.php:518
+msgid "درج مقصد قدیمی #%d ناموفق بود."
+msgstr ""
+
+#: includes/class-migration.php:574
+msgid "قالب پیش‌فرض قدیمی پیام‌رسان %1$s به قالب #%2$d نگاشت شد."
+msgstr ""
+
+#: includes/class-migration.php:612
+msgid "وضعیت قدیمی #%d مقصد نگاشت‌شده یا محصول معتبر نداشت و منتقل نشد."
+msgstr ""
+
+#: includes/class-migration.php:637
+msgid "وضعیت قدیمی «%1$s» نیازمند بازبینی است؛ ادامه خودکار انجام نمی‌شود."
+msgstr ""
+
+#: includes/class-migration.php:825
+msgid "کار قدیمی با وضعیت «%s» هرگز ادامه پیدا نمی‌کند؛ نیازمند بازبینی مدیر است."
+msgstr ""
+
+#: includes/class-migration.php:841
+msgid "کارهای ناتمام قدیمی به‌صورت رکورد «نیازمند بازبینی» ثبت شدند و هرگز اجرا نمی‌شوند."
+msgstr ""
+
+#: includes/class-migration.php:888
+msgid "وظیفه قدیمی هرگز ادامه پیدا نمی‌کند؛ فقط برای تاریخچه منتقل شد."
+msgstr ""
+
+#: includes/class-plugin.php:30
+msgid "افزونه WooCommerce Telegram & Bale Publisher برای کار به ووکامرس فعال نیاز دارد."
+msgstr ""
+
+#: includes/class-plugin.php:69
+#: includes/class-telegram-provider.php:25
+msgid "تلگرام"
+msgstr ""
+
+#: includes/class-price.php:28
+#: includes/class-templates.php:349
+msgid "محصول موجود نیست."
+msgstr ""
+
+#: includes/class-price.php:31
+msgid "برای محصول متغیر، هر تنوع را جداگانه انتخاب و منتشر کنید."
+msgstr ""
+
+#: includes/class-price.php:35
+msgid "قیمت معتبری برای این محصول در ووکامرس ثبت نشده است."
+msgstr ""
+
+#: includes/class-price.php:39
+msgid "قیمت فعلی محصول معتبر نیست."
+msgstr ""
+
+#: includes/class-provider.php:69
+msgid "توکن ذخیره‌شده قابل رمزگشایی نیست؛ توکن را دوباره وارد کنید."
+msgstr ""
+
+#: includes/class-provider.php:79
+msgid "توکن معتبر است اما کانال مقصد پیدا نشد: "
+msgstr ""
+
+#: includes/class-provider.php:83
+msgid "اتصال برقرار شد؛ ربات «%1$s» و مقصد «%2$s» شناسایی شدند."
+msgstr ""
+
+#: includes/class-provider.php:89
+msgid "ربات عضو یا مدیر این مقصد نیست؛ مجوز ارسال وجود ندارد."
+msgstr ""
+
+#: includes/class-provider.php:91
+msgid "مجوز عضویت/مدیریت ربات در مقصد تأیید شد."
+msgstr ""
+
+#: includes/class-provider.php:93
+msgid "این API بررسی مجوز ارسال (getChatMember) را ارائه نکرد؛ مجوز انتشار فقط با نخستین ارسال واقعی مشخص می‌شود."
+msgstr ""
+
+#: includes/class-provider.php:95
+msgid "بررسی مجوز ارسال نامشخص ماند: "
+msgstr ""
+
+#: includes/class-provider.php:98
+msgid "این پیام‌رسان بررسی مجوز عضویت (getChatMember) را ارائه نمی‌کند؛ مجوز انتشار فقط با نخستین ارسال واقعی مشخص می‌شود."
+msgstr ""
+
+#: includes/class-provider.php:116
+msgid "HTTP %d با پاسخ نامعتبر"
+msgstr ""
+
+#: includes/class-provider.php:130
+msgid "این حالت رسانه در API این پیام‌رسان پشتیبانی نمی‌شود."
+msgstr ""
+
+#: includes/class-provider.php:135
+msgid "متن پیام خالی یا بیش از محدودیت مجاز است."
+msgstr ""
+
+#: includes/class-provider.php:143
+msgid "نشانی عکس برای ارسال معتبر نیست."
+msgstr ""
+
+#: includes/class-provider.php:151
+msgid "نشانی ویدیو برای ارسال معتبر نیست."
+msgstr ""
+
+#: includes/class-provider.php:184
+msgid "رسانه پیام منتشرشده با رسانه فعلی محصول یکی نیست. ویرایش، عکس یا ویدیو را تغییر نمی‌دهد؛ ابتدا پیام قبلی را از کانال بردارید و سپس دوباره منتشر کنید."
+msgstr ""
+
+#: includes/class-provider.php:187
+msgid "نوع پیام منتشرشده نامشخص است؛ حذف و انتشار مجدد لازم است."
+msgstr ""
+
+#: includes/class-provider.php:191
+msgid "متن ویرایش خالی یا بیش از محدودیت مجاز است."
+msgstr ""
+
+#: includes/class-provider.php:253
+msgid "مشاهده محصول و ثبت سفارش"
+msgstr ""
+
+#: includes/class-provider.php:273
+msgid "ارتباط با API قطع یا نامشخص شد؛ نتیجه ارسال معلوم نیست و ارسال مجدد خودکار انجام نمی‌شود: "
+msgstr ""
+
+#: includes/class-provider.php:314
+msgid "محدودیت نرخ API؛ تلاش مجدد کنترل‌شده"
+msgstr ""
+
+#: includes/class-provider.php:325
+msgid "API درخواست را رد کرد."
+msgstr ""
+
+#: includes/class-provider.php:336
+msgid "پاسخ API خالی یا JSON نامعتبر بود؛ نتیجه ارسال نامشخص است و ارسال مجدد خودکار انجام نمی‌شود."
+msgstr ""
+
+#: includes/class-provider.php:359
+msgid "محدودیت نرخ API (HTTP 429)"
+msgstr ""
+
+#: includes/class-provider.php:370
+msgid "خطای موقت/نامشخص HTTP "
+msgstr ""
+
+#: includes/class-provider.php:370
+msgid "نتیجه ارسال نامشخص است؛ برای جلوگیری از ارسال تکراری Retry خودکار انجام نشد."
+msgstr ""
+
+#: includes/class-provider.php:381
+msgid "API با HTTP %d درخواست را رد کرد."
+msgstr ""
+
+#: includes/class-publisher.php:68
+msgid "مقصد انتخاب‌شده پیدا نشد."
+msgstr ""
+
+#: includes/class-publisher.php:72
+msgid "محصول یا تنوع انتخاب‌شده پیدا نشد یا برای انتشار تکی معتبر نیست."
+msgstr ""
+
+#: includes/class-publisher.php:136
+msgid "مقصد غیرفعال است."
+msgstr ""
+
+#: includes/class-publisher.php:140
+msgid "محصول پیدا نشد."
+msgstr ""
+
+#: includes/class-publisher.php:176
+#: includes/class-publisher.php:268
+#: includes/class-publisher.php:499
+msgid "رندر پیام ناموفق بود."
+msgstr ""
+
+#: includes/class-publisher.php:244
+#: includes/class-publisher.php:283
+#: includes/class-publisher.php:349
+msgid "ساخت کار صف ناموفق بود."
+msgstr ""
+
+#: includes/class-publisher.php:264
+msgid "مقصد فعال پیدا نشد."
+msgstr ""
+
+#: includes/class-publisher.php:319
+msgid "شناسه پیام راه دور نامشخص است؛ حذف خودکار ممکن نیست. کانال را دستی بررسی کنید."
+msgstr ""
+
+#: includes/class-publisher.php:456
+#: includes/class-queue.php:401
+msgid "مقصد حذف شده است."
+msgstr ""
+
+#: includes/class-publisher.php:470
+msgid "مقصد غیرفعال است؛ ارسال انجام نشد."
+msgstr ""
+
+#: includes/class-publisher.php:473
+msgid "عملیات صف ناشناخته است."
+msgstr ""
+
+#: includes/class-publisher.php:478
+msgid "محصول یا تنوع حذف شده است."
+msgstr ""
+
+#: includes/class-publisher.php:485
+msgid "توکن مقصد در دسترس نیست یا قابل رمزگشایی نیست؛ توکن را دوباره وارد و تست کنید."
+msgstr ""
+
+#: includes/class-publisher.php:593
+msgid "نتیجه ویرایش نامشخص است."
+msgstr ""
+
+#: includes/class-publisher.php:609
+msgid "ویرایش پیام توسط API رد شد."
+msgstr ""
+
+#: includes/class-publisher.php:699
+msgid "نتیجه ارسال نامشخص است."
+msgstr ""
+
+#: includes/class-publisher.php:706
+msgid "نتیجه ارسال نامشخص است؛ ارسال مجدد خودکار انجام نمی‌شود."
+msgstr ""
+
+#: includes/class-publisher.php:717
+msgid "محدودیت نرخ API"
+msgstr ""
+
+#: includes/class-publisher.php:722
+msgid "ارسال توسط API رد شد."
+msgstr ""
+
+#: includes/class-publisher.php:757
+msgid "توکن مقصد در دسترس نیست؛ حذف پیام انجام نشد."
+msgstr ""
+
+#: includes/class-publisher.php:797
+msgid "حذف پیام راه دور ناموفق بود."
+msgstr ""
+
+#: includes/class-queue.php:243
+msgid "وظیفه گروهی با %d عملیات ساخته شد."
+msgstr ""
+
+#: includes/class-queue.php:292
+msgid "داده‌های وظیفه نامعتبر است."
+msgstr ""
+
+#: includes/class-queue.php:318
+msgid "شناسه محصول یا مقصد نامعتبر است."
+msgstr ""
+
+#: includes/class-queue.php:345
+msgid "وظیفه گروهی پایان یافت: %1$d پردازش، %2$d ناموفق از %3$d."
+msgstr ""
+
+#: includes/class-queue.php:484
+msgid "کار صف با نتیجه %s انجام شد."
+msgstr ""
+
+#: includes/class-queue.php:536
+msgid "تلاش مجدد کنترل‌شده پس از %1$d ثانیه: %2$s"
+msgstr ""
+
+#: includes/class-queue.php:577
+msgid "نتیجه کار نامشخص است؛ ارسال مجدد خودکار انجام نمی‌شود: "
+msgstr ""
+
+#: includes/class-queue.php:578
+msgid "کار صف ناموفق بود: "
+msgstr ""
+
+#: includes/class-queue.php:671
+msgid "اجرای کار پیش از پایان مهلت Lease قطع شد؛ نتیجه نامشخص است و ارسال مجدد خودکار انجام نمی‌شود."
+msgstr ""
+
+#: includes/class-templates.php:28
+msgid "معرفی استاندارد محصول"
+msgstr ""
+
+#: includes/class-templates.php:29
+msgid "✨ {title}\n\n{short_description}\n\n💳 قیمت: {price}\n📦 وضعیت: {stock_status}\n🏷 دسته: {categories}\n🔖 کد: {sku}\n\n{cta}\n🔗 {link}\n\n{hashtags}"
+msgstr ""
+
+#: includes/class-templates.php:32
+msgid "پیشنهاد تخفیف‌دار"
+msgstr ""
+
+#: includes/class-templates.php:33
+msgid "🔥 پیشنهاد ویژه: {title}\n\n{short_description}\n\n💳 قیمت با تخفیف: {price}\n🏷 قیمت قبلی: {regular_price}\n📉 تخفیف: {discount_percent}٪\n📦 وضعیت: {stock_status}\n\n{cta}\n🔗 {link}\n\n{hashtags}"
+msgstr ""
+
+#: includes/class-templates.php:36
+msgid "پیام کوتاه"
+msgstr ""
+
+#: includes/class-templates.php:37
+msgid "⚡ {title}\n💳 {price} · {stock_status}\n\n{cta}\n🔗 {link}"
+msgstr ""
+
+#: includes/class-templates.php:128
+msgid "نام قالب الزامی است و نباید بیش از ۱۹۰ کاراکتر باشد."
+msgstr ""
+
+#: includes/class-templates.php:131
+msgid "پیام‌رسان قالب نامعتبر است."
+msgstr ""
+
+#: includes/class-templates.php:134
+msgid "متن قالب خالی است."
+msgstr ""
+
+#: includes/class-templates.php:138
+msgid "متن قالب نباید بیش از %d کاراکتر باشد."
+msgstr ""
+
+#: includes/class-templates.php:142
+#: includes/class-templates.php:422
+msgid "متغیرهای ناشناخته در قالب: "
+msgstr ""
+
+#: includes/class-templates.php:148
+#: includes/class-templates.php:189
+msgid "قالب پیدا نشد."
+msgstr ""
+
+#: includes/class-templates.php:151
+msgid "دامنه پیام‌رسان قالب سیستمی قابل تغییر نیست."
+msgstr ""
+
+#: includes/class-templates.php:178
+msgid "ساخت قالب ناموفق بود."
+msgstr ""
+
+#: includes/class-templates.php:192
+msgid "قالب سیستمی حذف نمی‌شود؛ می‌توانید آن را ویرایش یا بازنشانی کنید."
+msgstr ""
+
+#: includes/class-templates.php:235
+msgid "برای مشاهده جزئیات و ثبت سفارش:"
+msgstr ""
+
+#: includes/class-templates.php:324
+msgid "قالب انتخاب‌شده فعال یا برای این پیام‌رسان مجاز نیست؛ قالب پیش‌فرض استفاده می‌شود."
+msgstr ""
+
+#: includes/class-templates.php:331
+msgid "هیچ قالب فعالی پیدا نشد."
+msgstr ""
+
+#: includes/class-templates.php:346
+msgid "پیام‌رسان مقصد معتبر نیست."
+msgstr ""
+
+#: includes/class-templates.php:357
+msgid "قیمت معتبر محصول پیدا نشد."
+msgstr ""
+
+#: includes/class-templates.php:362
+msgid "⛔ ناموجود"
+msgstr ""
+
+#: includes/class-templates.php:391
+msgid "متن شخصی‌سازی‌شده یا لینک محصول معتبر نیست."
+msgstr ""
+
+#: includes/class-templates.php:395
+msgid "متن پیام از محدودیت %d کاراکتری این حالت رسانه بیشتر است."
+msgstr ""
+
+#: includes/class-templates.php:417
+msgid "قالب فعالی برای انتشار پیدا نشد."
+msgstr ""
+
+#: includes/class-templates.php:440
+msgid "قالب پس از حذف داده‌های خالی متنی برای انتشار ندارد."
+msgstr ""
+
+#: includes/class-templates.php:461
+msgid "متن پیام از محدودیت %d کاراکتری این حالت رسانه بیشتر است؛ قالب را کوتاه‌تر کنید."
+msgstr ""

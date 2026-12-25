@@ -1,0 +1,34 @@
+<?xml version="1.0"?>
+<ruleset name="WooCommerce Telegram &amp; Bale Publisher Focused">
+    <description>Focused security, escaping and i18n checks for the runtime plugin code.</description>
+
+    <file>woo-telegram-bale-publisher.php</file>
+    <file>uninstall.php</file>
+    <file>includes</file>
+
+    <arg name="extensions" value="php"/>
+    <arg value="sp"/>
+
+    <rule ref="WordPress.Security.SafeRedirect"/>
+    <rule ref="WordPress.Security.PluginMenuSlug"/>
+    <rule ref="WordPress.Security.EscapeOutput"/>
+    <rule ref="WordPress.PHP.DontExtract"/>
+    <rule ref="WordPress.PHP.DiscouragedPHPFunctions">
+        <!-- Crypto uses base64 for the encrypted credential envelope, not obfuscation. -->
+        <exclude name="WordPress.PHP.DiscouragedPHPFunctions.base64Encoding"/>
+        <exclude name="WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode"/>
+        <exclude name="WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode"/>
+    </rule>
+    <rule ref="WordPress.PHP.StrictInArray"/>
+    <rule ref="WordPress.WP.GlobalVariablesOverride"/>
+    <rule ref="WordPress.WP.DiscouragedFunctions"/>
+    <rule ref="WordPress.WP.I18n">
+        <properties>
+            <property name="text_domain" type="array">
+                <element value="woo-telegram-bale-publisher"/>
+            </property>
+        </properties>
+    </rule>
+    <rule ref="Generic.PHP.ForbiddenFunctions"/>
+    <rule ref="Generic.Files.LineEndings"/>
+</ruleset>

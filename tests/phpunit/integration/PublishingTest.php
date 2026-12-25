@@ -1,0 +1,404 @@
+<?php
+declare(strict_types=1);
+
+namespace WCTBP\Tests\Integration;
+
+use WCTBP\Destinations;
+use WCTBP\Events;
+use WCTBP\Hooks;
+use WCTBP\Publisher;
+use WCTBP\Queue;
+use WCTBP\States;
+
+final class PublishingTest extends IntegrationTestCase
+{
+    public function testPublishSimpleProductToTelegramAndBaleCreatesStatePerDestination(): void
+    {
+        $telegram = $this->makeDestination('telegram');
+        $bale = $this->makeDestination('bale');
+        $productId = $this->makeProduct([
+            'name' => 'کالای آزمایشی انتشار',
+            'regular_price' => '250000',
+            'price' => '220000',
+            'short_description' => 'توضیح کوتاه محصول آزمایشی',
+            'sku' => 'TEST-SKU-1',
+        ]);
+
+        $this->http->when('sendMessage', HttpMock::ok(['message_id' => 501]));
+        $this->http->when('sendMessage', HttpMock::ok(['message_id' => 777]));
+
+        $render = Publisher::render($productId, 0, $telegram['id']);
+        $this->assertTrue($render['ok'] ?? false);
+        $this->assertSame('text', $render['mode']);
+        $this->assertStringContainsString('کالای آزمایشی انتشار', (string) $render['text']);
+        $this->assertStringContainsString('utm_source=wctbp_telegram', (string) $render['link']);
+        $this->assertSame(64, strlen((string) $render['fingerprint']));
+
+        $tgJob = $this->assertQueued(Publisher::sync($productId, 0, $telegram['id'], 'manual', 0, true));
+        $baleJob = $this->assertQueued(Publisher::sync($productId, 0, $bale['id'], 'manual', 0, true));
+        $this->assertSame('publish', $this->job($tgJob)->operation);
+        $this->assertSame('publish', $this->job($baleJob)->operation);
+
+        Queue::processJob($tgJob);
+        Queue::processJob($baleJob);
+
+        $tgJobRow = $this->job($tgJob);
+        $baleJobRow = $this->job($baleJob);
+        $this->assertSame('success', $tgJobRow->status);
+        $this->assertSame('ok', $tgJobRow->result_code);
+        $this->assertSame('501', $tgJobRow->external_id);
+        $this->assertSame('success', $baleJobRow->status);
+        $this->assertSame('777', $baleJobRow->external_id);
+
+        $tgState = $this->state($telegram['id'], $productId);
+        $baleState = $this->state($bale['id'], $productId);
+        $this->assertSame('published', $tgState->state);
+        $this->assertSame('501', $tgState->remote_message_id);
+        $this->assertSame('text', $tgState->remote_kind);
+        $this->assertSame('text', $tgState->remote_media_identity);
+        $this->assertSame($render['fingerprint'], $tgState->last_fingerprint);
+        $this->assertSame('published', $baleState->state);
+        $this->assertSame('777', $baleState->remote_message_id);
+
+        $this->assertCount(2, $this->http->requests);
+        $tgRequest = $this->http->requests[0];
+        $this->assertStringStartsWith('https://api.telegram.org/bot' . $telegram['token'] . '/sendMessage', $tgRequest['url']);
+        $this->assertSame($telegram['chat_id'], $tgRequest['body']['chat_id']);
+        $this->assertStringContainsString('کالای آزمایشی انتشار', $tgRequest['body']['text']);
+        $this->assertStringContainsString('220,000', $tgRequest['body']['text']);
+        $markup = json_decode((string) $tgRequest['body']['reply_markup'], true);
+        $this->assertSame(
+            $render['link'],
+            $markup['inline_keyboard'][0][0]['url']
+        );
+        $baleRequest = $this->http->requests[1];
+        $this->assertStringStartsWith('https://tapi.bale.ai/bot' . $bale['token'] . '/sendMessage', $baleRequest['url']);
+        $baleRender = Publisher::render($productId, 0, $bale['id']);
+        $this->assertTrue($baleRender['ok'] ?? false);
+        $this->assertStringContainsString('utm_source=wctbp_bale', (string) $baleRender['link']);
+        $this->assertStringContainsString('utm_source=wctbp_bale', $baleRequest['body']['text']);
+        $this->assertStringContainsString('220,000', $baleRequest['body']['text']);
+
+        // Second identical sync is a no-op (idempotent, no duplicate send).
+        $again = Publisher::sync($productId, 0, $telegram['id'], 'manual', 0, true);
+        $this->assertTrue($again['ok']);
+        $this->assertTrue($again['skipped'] ?? false);
+        $this->assertSame('already_synced', $again['reason'] ?? '');
+
+        // Job success event recorded without secrets.
+        $events = Events::recent(10, $telegram['id']);
+        $this->assertNotEmpty($events);
+        $joined = (string) wp_json_encode(wp_list_pluck($events, 'event'));
+        $this->assertStringContainsString('job_success', $joined);
+    }
+
+    public function testPriceChangeQueuesEditInsteadOfNewSendAndKeepsSameMessageId(): void
+    {
+        $dest = $this->makeDestination('telegram');
+        $productId = $this->makeProduct([
+            'name' => 'کالای ویرایش قیمت',
+            'regular_price' => '100000',
+            'price' => '90000',
+        ]);
+        $this->http->when('sendMessage', HttpMock::ok(['message_id' => 501]));
+        $first = $this->assertQueued(Publisher::sync($productId, 0, $dest['id'], 'manual', 0, true));
+        Queue::processJob($first);
+        $oldState = $this->state($dest['id'], $productId);
+        $this->assertSame('published', $oldState->state);
+
+        $product = wc_get_product($productId);
+        $product->set_regular_price('130000');
+        $product->set_sale_price('119000');
+        $product->save();
+
+        $this->http->when('editMessageText', HttpMock::ok(['message_id' => 501, 'text' => 'edited']));
+        $queued = Publisher::sync($productId, 0, $dest['id'], 'product_change', 0, true);
+        $jobId = $this->assertQueued($queued);
+        $this->assertSame('edit', $queued['operation']);
+        Queue::processJob($jobId);
+
+        $job = $this->job($jobId);
+        $this->assertSame('success', $job->status);
+        $this->assertSame('ok', $job->result_code);
+        $this->assertSame('501', $job->external_id);
+        $this->assertSame(1, $this->http->count('sendMessage'));
+        $this->assertSame(1, $this->http->count('editMessageText'));
+        $edit = $this->http->calls('editMessageText')[0];
+        $this->assertSame('501', $edit['body']['message_id']);
+        $this->assertSame($dest['chat_id'], $edit['body']['chat_id']);
+        $this->assertStringContainsString('119,000', $edit['body']['text']);
+
+        $newState = $this->state($dest['id'], $productId);
+        $this->assertSame('published', $newState->state);
+        $this->assertSame('501', $newState->remote_message_id);
+        $this->assertSame('text', $newState->remote_kind);
+        $this->assertNotSame($oldState->last_fingerprint, $newState->last_fingerprint);
+        $this->assertSame(Publisher::render($productId, 0, $dest['id'])['fingerprint'], $newState->last_fingerprint);
+    }
+
+    public function testMediaChangeTriggersSafeResyncDeleteThenSendAndOutOfStockLabel(): void
+    {
+        $dest = $this->makeDestination('telegram');
+        $productId = $this->makeProduct(['name' => 'کالای دارای عکس', 'price' => '50000', 'regular_price' => '60000']);
+        $this->http->when('sendMessage', HttpMock::ok(['message_id' => 601]));
+        $first = $this->assertQueued(Publisher::sync($productId, 0, $dest['id'], 'manual', 0, true));
+        Queue::processJob($first);
+        $this->assertSame('text', $this->state($dest['id'], $productId)->remote_kind);
+
+        $attachmentId = $this->makeAttachment('image/jpeg', 'product.jpg');
+        $product = wc_get_product($productId);
+        $product->set_image_id($attachmentId);
+        $product->save();
+
+        $this->http->when('deleteMessage', HttpMock::ok(true));
+        $this->http->when('sendPhoto', HttpMock::ok(['message_id' => 701]));
+        $queued = Publisher::sync($productId, 0, $dest['id'], 'product_change', 0, true);
+        $jobId = $this->assertQueued($queued);
+        $this->assertSame('resync', $queued['operation']);
+        Queue::processJob($jobId);
+
+        $methods = array_column($this->http->requests, 'method');
+        $this->assertSame(['sendMessage', 'deleteMessage', 'sendPhoto'], $methods);
+        $deleteBody = $this->http->calls('deleteMessage')[0]['body'];
+        $this->assertSame('601', $deleteBody['message_id']);
+        $photoBody = $this->http->calls('sendPhoto')[0]['body'];
+        $this->assertStringContainsString('/wp-content/uploads/2026/12/product.jpg', $photoBody['photo']);
+        $this->assertStringContainsString('کالای دارای عکس', $photoBody['caption']);
+
+        $state = $this->state($dest['id'], $productId);
+        $this->assertSame('published', $state->state);
+        $this->assertSame('701', $state->remote_message_id);
+        $this->assertSame('photo', $state->remote_kind);
+        $this->assertStringStartsWith('photo|', $state->remote_media_identity);
+
+        // Out of stock with label policy edits the existing photo caption with a clear label.
+        $product = wc_get_product($productId);
+        $product->set_stock_status('outofstock');
+        $product->save();
+        $this->http->when('editMessageCaption', HttpMock::ok(['message_id' => 701]));
+        $labelJob = $this->assertQueued(Publisher::sync($productId, 0, $dest['id'], 'product_change', 0, true));
+        $this->assertSame('edit', $this->job($labelJob)->operation);
+        Queue::processJob($labelJob);
+        $caption = $this->http->calls('editMessageCaption')[0]['body']['caption'];
+        $this->assertStringContainsString('ناموجود', $caption);
+        $this->assertSame('success', $this->job($labelJob)->status);
+    }
+
+    public function testOutOfStockDeleteRemovesMessageAndPublishesAgainWhenRestored(): void
+    {
+        $dest = $this->makeDestination('telegram', ['out_of_stock_action' => 'delete']);
+        $productId = $this->makeProduct(['name' => 'کالای ناموجود', 'price' => '70000', 'regular_price' => '80000']);
+        $this->http->when('sendMessage', HttpMock::ok(['message_id' => 801]));
+        $first = $this->assertQueued(Publisher::sync($productId, 0, $dest['id'], 'manual', 0, true));
+        Queue::processJob($first);
+
+        $product = wc_get_product($productId);
+        $product->set_stock_status('outofstock');
+        $product->save();
+        $this->http->when('deleteMessage', HttpMock::ok(true));
+        $outJob = $this->assertQueued(Publisher::sync($productId, 0, $dest['id'], 'product_change', 0, true));
+        $this->assertSame('unpublish', $this->job($outJob)->operation);
+        Queue::processJob($outJob);
+
+        $removed = $this->job($outJob);
+        $this->assertSame('success', $removed->status);
+        $this->assertSame('deleted', $removed->result_code);
+        $state = $this->state($dest['id'], $productId);
+        $this->assertSame('unpublished', $state->state);
+        $this->assertSame('', $state->remote_message_id);
+        $this->assertSame(1, (int) $state->restore_on_stock);
+        $this->assertSame(0, (int) $state->paused);
+        $this->assertSame('801', $this->http->calls('deleteMessage')[0]['body']['message_id']);
+
+        // Repeating sync while still out of stock does not resend.
+        $whileOut = Publisher::sync($productId, 0, $dest['id'], 'product_change', 0, true);
+        $this->assertTrue($whileOut['ok']);
+        $this->assertTrue($whileOut['skipped'] ?? false);
+        $this->assertSame('out_of_stock_not_published', $whileOut['reason'] ?? '');
+        $this->assertSame(1, $this->http->count('sendMessage'));
+
+        // Restocked -> new message published automatically via sync.
+        $product = wc_get_product($productId);
+        $product->set_stock_status('instock');
+        $product->save();
+        $this->http->when('sendMessage', HttpMock::ok(['message_id' => 802]));
+        $backJob = $this->assertQueued(Publisher::sync($productId, 0, $dest['id'], 'product_change', 0, true));
+        $this->assertSame('publish', $this->job($backJob)->operation);
+        Queue::processJob($backJob);
+        $restored = $this->state($dest['id'], $productId);
+        $this->assertSame('published', $restored->state);
+        $this->assertSame('802', $restored->remote_message_id);
+        $this->assertSame(0, (int) $restored->restore_on_stock);
+        $this->assertSame(2, $this->http->count('sendMessage'));
+    }
+
+    public function testOutOfStockKeepLeavesPublishedMessageUntouched(): void
+    {
+        $dest = $this->makeDestination('telegram', ['out_of_stock_action' => 'keep']);
+        $productId = $this->makeProduct(['name' => 'کالای حفظ‌شده', 'price' => '45000', 'regular_price' => '45000']);
+        $this->http->when('sendMessage', HttpMock::ok(['message_id' => 901]));
+        Queue::processJob($this->assertQueued(Publisher::sync($productId, 0, $dest['id'], 'manual', 0, true)));
+
+        $product = wc_get_product($productId);
+        $product->set_stock_status('outofstock');
+        $product->save();
+
+        $result = Publisher::sync($productId, 0, $dest['id'], 'product_change', 0, true);
+        $this->assertTrue($result['ok']);
+        $this->assertTrue($result['skipped'] ?? false);
+        $this->assertSame('kept_out_of_stock', $result['reason'] ?? '');
+        $this->assertSame(1, $this->http->count('sendMessage'));
+        $this->assertSame(0, $this->http->count('deleteMessage'));
+        $this->assertSame(0, $this->http->count('editMessageText'));
+        $this->assertSame('published', $this->state($dest['id'], $productId)->state);
+    }
+
+    public function testPersonalizedCaptionOverridesTemplateAndIsSentAsText(): void
+    {
+        $dest = $this->makeDestination('telegram');
+        $productId = $this->makeProduct(['name' => 'کالای شخصی‌سازی‌شده', 'price' => '15000', 'regular_price' => '20000']);
+        update_post_meta($productId, '_wctbp_caption', "🎁 پیشنهاد ویژه این هفته\nبا ارسال پیام سفارش دهید.");
+        $render = Publisher::render($productId, 0, $dest['id']);
+        $this->assertTrue($render['ok'] ?? false);
+        $this->assertStringContainsString('پیشنهاد ویژه این هفته', (string) $render['text']);
+        $this->assertStringContainsString('utm_source=wctbp_telegram', (string) $render['text']);
+        $this->assertStringNotContainsString('{title}', (string) $render['text']);
+
+        $this->http->when('sendMessage', HttpMock::ok(['message_id' => 1101]));
+        Queue::processJob($this->assertQueued(Publisher::sync($productId, 0, $dest['id'], 'manual', 0, true)));
+        $sent = $this->http->calls('sendMessage')[0]['body']['text'];
+        $this->assertStringContainsString('پیشنهاد ویژه این هفته', $sent);
+    }
+
+    public function testUnpublishPausesAutoSyncAndCanBeResumedByExplicitSync(): void
+    {
+        $dest = $this->makeDestination('telegram');
+        $productId = $this->makeProduct(['name' => 'کالای توقف', 'price' => '30000', 'regular_price' => '35000']);
+        $this->http->when('sendMessage', HttpMock::ok(['message_id' => 501]));
+        Queue::processJob($this->assertQueued(Publisher::sync($productId, 0, $dest['id'], 'manual', 0, true)));
+
+        $this->http->when('deleteMessage', HttpMock::ok(true));
+        $stop = Publisher::unpublish($productId, 0, $dest['id'], false, true, 'manual_unpublish');
+        $this->assertTrue($stop['ok'] ?? false);
+        $stopJob = $this->assertQueued($stop);
+        $this->assertSame('unpublish', $this->job($stopJob)->operation);
+        Queue::processJob($stopJob);
+        $state = $this->state($dest['id'], $productId);
+        $this->assertSame('unpublished', $state->state);
+        $this->assertSame('', $state->remote_message_id);
+        $this->assertSame(1, (int) $state->paused);
+
+        // Automatic sync is skipped for paused product/destination.
+        $auto = Publisher::syncProduct($productId, 0, false);
+        $this->assertSame([], $auto);
+        $this->assertSame(1, $this->http->count('sendMessage'));
+
+        // Explicit manual publish is allowed while automatic sync remains paused.
+        $this->http->when('sendMessage', HttpMock::ok(['message_id' => 1502]));
+        $manual = Publisher::sync($productId, 0, $dest['id'], 'manual', 0, true);
+        $manualJob = $this->assertQueued($manual);
+        Queue::processJob($manualJob);
+        $resumed = $this->state($dest['id'], $productId);
+        $this->assertSame('published', $resumed->state);
+        $this->assertSame('1502', $resumed->remote_message_id);
+        $this->assertSame(1, (int) $resumed->paused, 'manual publish does not silently resume automatic sync');
+
+        // Explicit resume clears the pause and automatic sync runs again.
+        States::setPaused($dest['id'], $productId, 0, false);
+        $this->assertSame(0, (int) $this->state($dest['id'], $productId)->paused);
+        $product = wc_get_product($productId);
+        $product->set_regular_price('39000');
+        $product->set_sale_price('33000');
+        $product->save();
+        $this->http->when('editMessageText', HttpMock::ok(['message_id' => 1502]));
+        $autoAfterResume = Publisher::syncProduct($productId, 0, false);
+        $this->assertArrayHasKey($dest['id'], $autoAfterResume);
+        $this->assertTrue($autoAfterResume[$dest['id']]['queued'] ?? false);
+        Queue::processJob((int) $autoAfterResume[$dest['id']]['job_id']);
+        $this->assertStringContainsString('33,000', $this->http->calls('editMessageText')[0]['body']['text']);
+    }
+
+    public function testWooCommerceHooksPublishNewProductWhenEnabledAndUpdateOnPriceChange(): void
+    {
+        $dest = $this->makeDestination('telegram', ['auto_publish_new' => true]);
+        Hooks::register();
+        try {
+            $this->http->when('sendMessage', HttpMock::ok(['message_id' => 1601]));
+            $productId = $this->makeProduct(['name' => 'کالای خودکار', 'price' => '42000', 'regular_price' => '45000']);
+
+            global $wpdb;
+            $jobs = $wpdb->get_results($wpdb->prepare(
+                'SELECT * FROM ' . \WCTBP\Plugin::table('jobs') . ' WHERE destination_id = %d AND product_id = %d ORDER BY id ASC',
+                $dest['id'],
+                $productId
+            ));
+            $this->assertNotEmpty($jobs, 'new product hook must queue a publish when auto_publish_new is enabled');
+            $firstJob = $jobs[0];
+            $this->assertSame('publish', $firstJob->operation);
+            $snapshot = json_decode((string) $firstJob->snapshot_json, true);
+            $this->assertSame('new_product', $snapshot['reason']);
+            Queue::processJob((int) $firstJob->id);
+            $this->assertSame('published', $this->state($dest['id'], $productId)->state);
+
+            // Update price through WooCommerce object -> hook queues one edit job.
+            $product = wc_get_product($productId);
+            $product->set_regular_price('49000');
+            $product->set_sale_price('47000');
+            $product->save();
+            $editJobs = $wpdb->get_results($wpdb->prepare(
+                "SELECT * FROM " . \WCTBP\Plugin::table('jobs') . " WHERE destination_id = %d AND product_id = %d AND operation = 'edit' ORDER BY id ASC",
+                $dest['id'],
+                $productId
+            ));
+            $this->assertCount(1, $editJobs);
+            $this->http->when('editMessageText', HttpMock::ok(['message_id' => 1601]));
+            Queue::processJob((int) $editJobs[0]->id);
+            $this->assertSame('published', $this->state($dest['id'], $productId)->state);
+            $this->assertStringContainsString('47,000', $this->http->calls('editMessageText')[0]['body']['text']);
+        } finally {
+            $this->disableWooHooks();
+        }
+    }
+
+    public function testTrashUnpublishesExistingMessages(): void
+    {
+        $dest = $this->makeDestination('telegram');
+        $productId = $this->makeProduct(['name' => 'کالای حذف‌شونده', 'price' => '21000', 'regular_price' => '21000']);
+        $this->http->when('sendMessage', HttpMock::ok(['message_id' => 1701]));
+        Queue::processJob($this->assertQueued(Publisher::sync($productId, 0, $dest['id'], 'manual', 0, true)));
+
+        Hooks::register();
+        try {
+            wp_trash_post($productId);
+            global $wpdb;
+            $unpublish = $wpdb->get_row($wpdb->prepare(
+                "SELECT * FROM " . \WCTBP\Plugin::table('jobs') . " WHERE destination_id = %d AND product_id = %d AND operation = 'unpublish' ORDER BY id DESC LIMIT 1",
+                $dest['id'],
+                $productId
+            ));
+            $this->assertNotNull($unpublish, 'trashing a published product must queue unpublish');
+            $this->http->when('deleteMessage', HttpMock::ok(true));
+            Queue::processJob((int) $unpublish->id);
+            $state = $this->state($dest['id'], $productId);
+            $this->assertSame('unpublished', $state->state);
+            $this->assertSame('', $state->remote_message_id);
+            $this->assertSame(1, (int) $state->paused);
+        } finally {
+            $this->disableWooHooks();
+        }
+    }
+
+    private function makeAttachment(string $mime, string $filename): int
+    {
+        $id = wp_insert_attachment([
+            'post_title' => 'Test Media',
+            'post_mime_type' => $mime,
+            'post_status' => 'inherit',
+            'post_type' => 'attachment',
+        ]);
+        $this->assertIsInt($id);
+        $this->assertGreaterThan(0, $id);
+        update_post_meta($id, '_wp_attached_file', '2026/12/' . $filename);
+        return (int) $id;
+    }
+}

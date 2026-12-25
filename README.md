@@ -1,0 +1,42 @@
+# WooCommerce Telegram & Bale Publisher
+
+Independent WordPress/WooCommerce plugin (`woo-telegram-bale-publisher`) for publishing and keeping product messages in sync across multiple Telegram and Bale channels with a durable, crash-safe queue.
+
+## Highlights
+
+* Multiple independent Telegram and Bale destinations with encrypted bot tokens and connection tests.
+* Safe publishing queue: idempotency, leases, controlled retry only for 429/temporary errors, and explicit **Unknown** state (no automatic resend) for timeouts, 5xx, ambiguous or unreadable responses.
+* Automatic edit when price, stock or rendered content changes; unavailable product policy (label/delete/keep); pause/resume, republish, permanent unpublish and manual reconciliation.
+* Per-provider templates, safe placeholders, per-product caption personalization, photo/video media.
+* Dedicated capabilities + nonces on every action, sanitized inputs, escaped output, redacted logs, no secrets rendered.
+* Read-only, chunked, idempotent migration wizard for legacy `osh_*` data; legacy unfinished work is never resumed.
+* Isolated uninstall: keep data by default; opt-in delete removes only this plugin's own data.
+
+## Documentation
+
+* [User Guide](docs/USER-GUIDE.md)
+* [Architecture](docs/ARCHITECTURE.md)
+* [Security](docs/SECURITY.md)
+* [Migration](docs/MIGRATION.md)
+* [Testing & Executed Results](docs/TESTING.md)
+
+## Installation
+
+Download the release ZIP from the GitHub Releases page, install it via WordPress Plugins → Add New → Upload Plugin, and activate it alongside WooCommerce. See the User Guide for setup.
+
+## Testing
+
+```bash
+composer install
+composer lint
+composer test:unit
+composer test:integration   # requires WordPress + WooCommerce + disposable test DB
+composer test:stateful      # requires a second disposable test DB
+composer build
+```
+
+See [docs/TESTING.md](docs/TESTING.md) for executed results and explicit limitations (including that live Telegram/Bale API delivery was not tested without real credentials/channels).
+
+## License
+
+GPL-2.0-or-later. See [LICENSE](LICENSE).
