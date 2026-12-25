@@ -4,7 +4,7 @@ Tags: woocommerce, telegram, bale, publisher, product sync
 Requires at least: 7.2
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 1.0.0
+Stable tag: 1.0.1
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -65,6 +65,12 @@ By default (Uninstall setting = keep data) uninstalling removes only this plugin
 
 == Changelog ==
 
+= 1.0.1 =
+* Destination locks for save/activate/deactivate/delete; worker job→destination locks with safe deferral and race re-checks.
+* Recovery skips live-worker jobs/tasks; destination deletion preserves ambiguous running jobs as Unknown.
+* AUTH_KEY/undecryptable-token reconnect policy, stale test-result protection, reconnect warnings, and token-safe test messages.
+* Safer resync retry/ambiguous state handling; UTF-8-safe helper without required mbstring; Telegram/Bale capability-gated parameters; serialized migration batches; release gate runs integration/stateful tests.
+
 = 1.0.0 =
 * Initial independent release as `woo-telegram-bale-publisher`.
 * Telegram and Bale providers, encrypted token storage, connection test.
@@ -75,6 +81,9 @@ By default (Uninstall setting = keep data) uninstalling removes only this plugin
 * Focused PHPCS ruleset, POT generation, deterministic release ZIP.
 
 == Upgrade Notice ==
+
+= 1.0.1 =
+Hardening release: destination locking, recovery safety, reconnect policy and resync idempotency improvements. If AUTH_KEY changed, re-enter bot tokens and retest destination connections.
 
 = 1.0.0 =
 First independent release. See docs/MIGRATION.md for moving legacy data safely.

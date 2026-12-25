@@ -205,6 +205,21 @@ final class Migration
      */
     public static function run(): array
     {
+        // A migration batch must never run twice concurrently: both requests
+        // would read the same cursor and import the same legacy rows.
+        if (!Queue::acquireLock('wctbp_migration_run', 0)) {
+            return ['ok' => false, 'error' => __('مهاجرت هم‌اکنون در حال اجرا است؛ چند لحظه بعد دوباره تلاش کنید.', 'woo-telegram-bale-publisher')];
+        }
+        try {
+            return self::runLocked();
+        } finally {
+            Queue::releaseLock('wctbp_migration_run');
+        }
+    }
+
+    /** @return array<string, mixed> */
+    private static function runLocked(): array
+    {
         $started = microtime(true);
         $begin = self::begin();
         if (empty($begin['ok'])) {
@@ -350,8 +365,8 @@ final class Migration
                 $notes[] = sprintf(__('قالب قدیمی #%d متن قابل استفاده نداشت و منتقل نشد.', 'woo-telegram-bale-publisher'), $id);
                 continue;
             }
-            if (mb_strlen($body) > Templates::MAX_BODY) {
-                $body = mb_substr($body, 0, Templates::MAX_BODY);
+            if (Str::length($body) > Templates::MAX_BODY) {
+                $body = Str::truncate($body, Templates::MAX_BODY);
                 $changed = true;
             }
             $unknown = Templates::unknownTokens($body);
@@ -378,7 +393,7 @@ final class Migration
             $inserted = $wpdb->insert($tplTable, [
                 'provider' => $provider,
                 'slug' => $slug,
-                'name' => mb_substr($name, 0, 190),
+                'name' => Str::truncate($name, 190),
                 'body' => $body,
                 'is_system' => 0,
                 'is_active' => (int) $row->is_active === 1 ? 1 : 0,
@@ -483,7 +498,7 @@ final class Migration
             $now = Plugin::nowUtc();
             $inserted = $wpdb->insert($destTable, [
                 'provider' => $provider,
-                'label' => mb_substr($label, 0, 190),
+                'label' => Str::truncate($label, 190),
                 'chat_id' => $chatId,
                 'credentials_enc' => $encrypted,
                 'settings_json' => (string) wp_json_encode([
@@ -730,7 +745,7 @@ final class Migration
                 $mappedValue = (string) $checked['url'];
             } elseif (str_starts_with($target, Media::META_CAPTION)) {
                 $mappedValue = Templates::sanitizeBody($value);
-                if ($mappedValue === '' || mb_strlen($mappedValue) > Templates::TEXT_LIMIT) {
+                if ($mappedValue === '' || Str::length($mappedValue) > Templates::TEXT_LIMIT) {
                     $step['skipped']++;
                     continue;
                 }

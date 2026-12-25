@@ -273,8 +273,8 @@ final class Admin_Queue
         $destinationId = max(0, (int) ($_GET['destination_id'] ?? 0));
         $productId = max(0, (int) ($_GET['product_id'] ?? 0));
         $search = trim(sanitize_text_field(wp_unslash((string) ($_GET['q'] ?? ''))));
-        if (mb_strlen($search) > 100) {
-            $search = mb_substr($search, 0, 100);
+        if (Str::length($search) > 100) {
+            $search = Str::truncate($search, 100);
         }
         $paged = max(1, (int) ($_GET['paged'] ?? 1));
         $perPage = 40;

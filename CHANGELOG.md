@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.0.1 — 2026-12-25
+
+* Destination lifecycle hardening: per-destination locks for save/activate/deactivate/delete, atomic worker job→destination locking with post-lock re-read, pending jobs deferred without consuming attempts on contention, and deletion preserving ambiguous running jobs as `unknown` instead of canceling them.
+* Recovery safety: lease expiry and stale-task reset skip jobs/tasks whose live-worker advisory locks are held.
+* Credential lifecycle: detect undecryptable tokens (e.g. after AUTH_KEY rotation), block activation/edits without a valid token, ignore stale connection-test results after credential changes, mark destinations `needs_reconnect` on queued `token_unavailable` failures, and show dashboard/UI reconnect warnings.
+* Resync correctness: retryable sends after a successful delete now persist cleared remote identity/state; ambiguous sends after delete stay `unknown` with no auto-resend; ambiguous deletes keep the remote id and do not send.
+* UTF-8 helper (`WCTBP\Str`) replaces direct `mb_strlen`/`mb_substr` usage and byte-truncation fallback, with UTF-8-safe regex fallback when mbstring is unavailable.
+* Provider contract accuracy: separate Telegram-only parameters (`disable_web_page_preview`, `supports_streaming`), Bale `getChatMember` capability with graceful unsupported handling, conservative Bale plugin-side rate limits, and token-redacted connection-test messages.
+* Migration batches serialized with a non-blocking advisory lock; release workflow now gates release on integration and stateful tests.
+* Expanded unit/integration/stateful coverage (46 unit, 47 integration, 5 stateful tests) and updated documentation, audit report, POT, and version metadata.
+
 ## 1.0.0 — 2026-12-25
 
 * Extracted into an independent plugin (`woo-telegram-bale-publisher`, namespace `WCTBP`, prefix `wctbp_`).

@@ -66,16 +66,21 @@ final class Admin_Destinations
                 Admin::flash('error', __('پیام‌رسان مقصد پشتیبانی نمی‌شود.', 'woo-telegram-bale-publisher'));
                 Admin::redirect('wctbp-channels');
             }
+            $expectedCredentials = (string) $destination->credentials_enc;
             $token = Destinations::token($id);
             $result = $provider->test($destination, $token);
             $message = Crypto::redact((string) ($result['message'] ?? ''), $token);
-            Destinations::recordTest($id, !empty($result['ok']), (string) ($result['status'] ?? 'failed'), $message);
+            Destinations::recordTest($id, !empty($result['ok']), (string) ($result['status'] ?? 'failed'), $message, $token, $expectedCredentials);
             Events::log('destination_tested', !empty($result['ok']) ? 'info' : 'warning', $message, ['destination_id' => $id]);
             unset($token);
             Admin::flash(!empty($result['ok']) ? 'success' : 'error', $message);
         } elseif ($action === 'activate' || $action === 'deactivate') {
             $active = $action === 'activate';
-            Destinations::setActive($id, $active);
+            $result = Destinations::setActive($id, $active);
+            if (empty($result['ok'])) {
+                Admin::flash('error', (string) ($result['error'] ?? __('تغییر وضعیت مقصد ناموفق بود.', 'woo-telegram-bale-publisher')));
+                Admin::redirect('wctbp-channels', ['edit' => $id]);
+            }
             Events::log('destination_status', 'info', $active ? 'مقصد فعال شد.' : 'مقصد غیرفعال شد.', ['destination_id' => $id]);
             Admin::flash('success', $active ? __('مقصد فعال شد.', 'woo-telegram-bale-publisher') : __('مقصد غیرفعال شد؛ صف‌های در انتظار آن لغو شدند.', 'woo-telegram-bale-publisher'));
         } elseif ($action === 'delete') {
@@ -218,7 +223,12 @@ final class Admin_Destinations
             $actionLabels = ['label' => __('برچسب ناموجود', 'woo-telegram-bale-publisher'), 'delete' => __('حذف پیام', 'woo-telegram-bale-publisher'), 'keep' => __('بدون تغییر', 'woo-telegram-bale-publisher')];
             foreach ($destinations as $destination) {
                 $settings = Destinations::settings($destination);
-                $test = $testLabels[(string) $destination->last_test_status] ?? [(string) $destination->last_test_status, 'neutral'];
+                $connection = Destinations::connectionStatus($destination);
+                $test = $testLabels[$connection] ?? [$connection, 'neutral'];
+                $testMessage = (string) ($destination->last_test_message ?? '');
+                if ($connection === 'needs_reconnect' && (string) $destination->last_test_status !== 'needs_reconnect') {
+                    $testMessage = __('توکن ذخیره‌شده قابل رمزگشایی نیست؛ توکن ربات را دوباره وارد و ذخیره کنید.', 'woo-telegram-bale-publisher');
+                }
                 echo '<tr>';
                 echo '<td><strong>' . esc_html((string) $destination->label) . '</strong><br><code dir="ltr">' . esc_html((string) $destination->chat_id) . '</code>' . ((int) $destination->auto_publish_new === 1 ? '<br><span class="wctbp-muted">' . esc_html__('انتشار خودکار محصول جدید', 'woo-telegram-bale-publisher') . '</span>' : '') . '</td>';
                 echo '<td>' . esc_html(Plugin::providerLabel((string) $destination->provider)) . '</td>';
@@ -227,8 +237,8 @@ final class Admin_Destinations
                 if (!empty($destination->last_tested_at)) {
                     echo '<br><small dir="ltr">' . esc_html((string) $destination->last_tested_at) . '</small>';
                 }
-                if (!empty($destination->last_test_message)) {
-                    echo '<br><small>' . esc_html((string) $destination->last_test_message) . '</small>';
+                if ($testMessage !== '') {
+                    echo '<br><small>' . esc_html($testMessage) . '</small>';
                 }
                 echo '</td>';
                 echo '<td>' . esc_html($actionLabels[(string) $settings['out_of_stock_action']] ?? (string) $settings['out_of_stock_action']) . '</td>';

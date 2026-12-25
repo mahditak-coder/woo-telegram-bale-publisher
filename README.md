@@ -1,6 +1,6 @@
 # WooCommerce Telegram & Bale Publisher
 
-Independent WordPress/WooCommerce plugin (`woo-telegram-bale-publisher`) for publishing and keeping product messages in sync across multiple Telegram and Bale channels with a durable, crash-safe queue.
+Independent WordPress/WooCommerce plugin (`woo-telegram-bale-publisher`, v1.0.1) for publishing and keeping product messages in sync across multiple Telegram and Bale channels with a durable, crash-safe queue.
 
 ## Highlights
 
@@ -11,6 +11,7 @@ Independent WordPress/WooCommerce plugin (`woo-telegram-bale-publisher`) for pub
 * Dedicated capabilities + nonces on every action, sanitized inputs, escaped output, redacted logs, no secrets rendered.
 * Read-only, chunked, idempotent migration wizard for legacy `osh_*` data; legacy unfinished work is never resumed.
 * Isolated uninstall: keep data by default; opt-in delete removes only this plugin's own data.
+* Production hardening (1.0.1): destination mutation locks, live-worker-safe recovery, AUTH_KEY/reconnect handling, lock-safe migration batches, UTF-8 helper without required mbstring, separate Telegram/Bale capability gating.
 
 ## Documentation
 
@@ -19,6 +20,7 @@ Independent WordPress/WooCommerce plugin (`woo-telegram-bale-publisher`) for pub
 * [Security](docs/SECURITY.md)
 * [Migration](docs/MIGRATION.md)
 * [Testing & Executed Results](docs/TESTING.md)
+* [Production Readiness Audit](docs/PRODUCTION-READINESS-AUDIT.md)
 
 ## Installation
 

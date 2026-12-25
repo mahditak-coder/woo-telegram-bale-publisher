@@ -32,7 +32,9 @@ final class Telegram_Provider extends Provider
 
     public function capabilities(): array
     {
-        return ['text', 'photo', 'video', 'inline_url', 'get_chat_member', 'test'];
+        // disable_web_page_preview/supports_streaming are Telegram parameters;
+        // Bale's official sendMessage/sendVideo docs omit them.
+        return ['text', 'photo', 'video', 'inline_url', 'get_chat_member', 'disable_web_page_preview', 'supports_streaming', 'test'];
     }
 
     /** Conservative per-destination limits; configurable by filter. */

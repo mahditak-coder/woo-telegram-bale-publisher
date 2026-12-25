@@ -239,7 +239,7 @@ final class Admin_Products
         $captions = [];
         foreach (Plugin::providers() as $provider) {
             $caption = Templates::sanitizeBody((string) wp_unslash((string) ($_POST['caption_' . $provider] ?? '')));
-            if (mb_strlen($caption) > Templates::CAPTION_LIMIT) {
+            if (Str::length($caption) > Templates::CAPTION_LIMIT) {
                 /* translators: 1: provider label, 2: maximum caption length. */
                 Admin::flash('error', sprintf(__('کپشن %1$s نباید بیش از %2$d کاراکتر باشد.', 'woo-telegram-bale-publisher'), Plugin::providerLabel($provider), Templates::CAPTION_LIMIT));
                 Admin::redirect('wctbp-products', $back);
@@ -391,7 +391,7 @@ final class Admin_Products
             wp_send_json_error(['message' => __('دسترسی مجاز نیست.', 'woo-telegram-bale-publisher')], 403);
         }
         $term = trim(sanitize_text_field(wp_unslash((string) ($_REQUEST['term'] ?? ''))));
-        if ($term === '' || mb_strlen($term) > 100) {
+        if ($term === '' || Str::length($term) > 100) {
             wp_send_json_success(['items' => []]);
         }
         $ids = [];

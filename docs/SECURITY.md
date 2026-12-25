@@ -24,15 +24,21 @@
 ## Secrets & cryptography
 
 * Tokens encrypted using libsodium `sodium_crypto_secretbox` with a 32-byte key derived via SHA-256 from `AUTH_KEY` (and prefix `wctbp|`), stored as `wctbp-enc:v1:` + base64(nonce || ciphertext).
+* **AUTH_KEY rotation / corrupt token policy:** effective status is derived from decryptability (`Destinations::connectionStatus()`); undecryptable tokens block activation and metadata-only saves (a new token must be entered), are marked `needs_reconnect` on queued `token_unavailable` failures, and appear as dashboard/UI warnings. Re-entering a valid token resets verification to `unverified` until retested.
 * Sodium is checked at runtime; encryption failure refuses to save token rather than storing plaintext.
 * No token is stored in logs/events/reports/HTML/URLs; tests assert absence of token/ciphertext leakage across all seven admin pages.
 * Nonce and capability denials return generic messages; the AJAX endpoint returns JSON success:false with translatable message.
+* Connection tests snapshot the credentials ciphertext before the network call (`expectedCredentials`); stale results are ignored if credentials changed or the destination was deleted, and messages are redacted with the known token (`recordTest(..., $knownToken)`).
+* Migration batches are serialized by the non-blocking advisory lock `wctbp_migration_run` to prevent concurrent batch state/cursor races.
+* UTF-8 limits use `WCTBP\Str` (mbstring when available, safe fallback otherwise) so missing mbstring cannot fatal or corrupt truncation.
 
 ## Network
 
 * Only Telegram (`https://api.telegram.org/bot<token>/<method>`) and Bale (`https://tapi.bale.ai/bot<token>/<method>`) API hosts are reachable; tests assert rejection of arbitrary URLs and providers.
 * `wp_remote_post` is used with explicit timeout; TLS verification remains WordPress default; response size/shape validated; unreadable/odd responses classified as ambiguous/Unknown rather than retried.
 * No automatic retry for timeouts/5xx/unreadable responses; retry only for 429/temporary transient outcomes, bounded attempts with backoff.
+* Telegram-only API parameters (`disable_web_page_preview`, `supports_streaming`) are capability-gated; Bale requests use documented shared fields only.
+* Concurrency: destination mutations (`save`, `setActive`, `delete`) and worker delivery serialize on MySQL advisory lock `wctbp_dest_<id>`; worker lock order is job lock → destination lock; recovery uses non-blocking job/task locks so live workers are never reclassified while executing. If a destination is deleted while a job is `running`, the job becomes `unknown` (`destination_deleted_ambiguous`), never silently canceled.
 
 ## Legacy data & uninstall
 
@@ -41,8 +47,8 @@
 
 ## Testing security coverage
 
-* Integration suite verifies unauthenticated/Subscriber/incapable role denial, wrong/missing nonce denial on every POST handler and AJAX endpoint, XSS escaping of stored payloads, token/ciphertext non-disclosure in all seven admin pages, unsafe URL filtering, preview capability mapping, open-redirect protection.
-* Stateful suite verifies uninstall keep/delete isolation and migration read-only/idempotency/no-schedule guarantees.
+* Integration suite verifies unauthenticated/Subscriber/incapable role denial, wrong/missing nonce denial on every POST handler and AJAX endpoint, XSS escaping of stored payloads, token/ciphertext non-disclosure in all seven admin pages, unsafe URL filtering, preview capability mapping, open-redirect protection, token redaction in transport/job/state/events, tampered-token reconnect policy, destination lock contention with a second DB connection, and live-worker recovery lock skipping.
+* Stateful suite verifies uninstall keep/delete isolation, migration read-only/idempotency/no-schedule guarantees, and migration concurrent-run refusal.
 * See `docs/TESTING.md` for executed results and limitations.
 
 ## Reporting

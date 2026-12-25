@@ -166,6 +166,30 @@ abstract class IntegrationTestCase extends \WP_UnitTestCase
     {
         $this->http->when('getMe', HttpMock::ok(['id' => 987654321, 'username' => 'bale_phpunit_bot']));
         $this->http->when('getChat', HttpMock::ok(['id' => 123456789, 'title' => 'Bale PHPUnit Channel']));
+        $this->http->when('getChatMember', HttpMock::ok(['status' => 'administrator']));
+    }
+
+    /**
+     * Opens an independent mysqli/wpdb connection so advisory lock contention
+     * can be simulated in a single PHP process (MySQL GET_LOCK is per session).
+     */
+    protected function secondConnection(): \wpdb
+    {
+        $conn = new \wpdb(DB_USER, DB_PASSWORD, DB_NAME, DB_HOST);
+        $conn->suppress_errors(true);
+        $this->assertTrue((bool) $conn->dbh, 'second wpdb connection failed');
+        return $conn;
+    }
+
+    protected function holdLock(\wpdb $conn, string $name): void
+    {
+        $got = $conn->get_var($conn->prepare('SELECT GET_LOCK(%s, 0)', $name));
+        $this->assertSame('1', (string) $got, 'could not acquire lock ' . $name);
+    }
+
+    protected function releaseLockOn(\wpdb $conn, string $name): void
+    {
+        $conn->get_var($conn->prepare('SELECT RELEASE_LOCK(%s)', $name));
     }
 
     protected function makeAdminUser(): int

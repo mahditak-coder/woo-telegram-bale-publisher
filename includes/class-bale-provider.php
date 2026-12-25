@@ -32,12 +32,19 @@ final class Bale_Provider extends Provider
 
     public function capabilities(): array
     {
-        return ['text', 'photo', 'video', 'inline_url', 'test'];
+        // Per official Bale Bot API docs (docs.bale.ai), getChatMember is
+        // documented. get_chat_member verification is therefore requested,
+        // with graceful handling if the endpoint returns unsupported/404.
+        return ['text', 'photo', 'video', 'inline_url', 'get_chat_member', 'test'];
     }
 
-    /** Documented recommendation: up to 2 messages/sec, 120/min per chat. */
+    /**
+     * Conservative plugin-side defaults. Bale's official docs describe
+     * dynamic/interactive rate limits without a fixed numeric messages/sec
+     * or messages/min value, so these are not presented as provider limits.
+     */
     public function rateLimits(): array
     {
-        return ['min_interval_ms' => 500, 'max_per_minute' => 120];
+        return ['min_interval_ms' => 1000, 'max_per_minute' => 20];
     }
 }
