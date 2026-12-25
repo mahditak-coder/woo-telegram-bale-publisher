@@ -385,4 +385,22 @@ final class MigrationTest extends StatefulTestCase
         update_option('active_plugins', $originalActive);
         $this->assertTrue(Migration::preflight()['can_run']);
     }
+
+    public function testMigrationRunRefusesConcurrentExecution(): void
+    {
+        $conn = new \wpdb(DB_USER, DB_PASSWORD, DB_NAME, DB_HOST);
+        $conn->suppress_errors(true);
+        $this->assertTrue((bool) $conn->dbh, 'second wpdb connection failed');
+        $got = $conn->get_var($conn->prepare('SELECT GET_LOCK(%s, 0)', 'wctbp_migration_run'));
+        $this->assertSame('1', (string) $got, 'could not acquire migration lock');
+        try {
+            $result = Migration::run();
+            $this->assertFalse($result['ok'] ?? true);
+            $this->assertStringContainsString('در حال اجرا', (string) ($result['error'] ?? ''));
+            $this->assertSame('idle', $this->migrationState()['status']);
+        } finally {
+            $conn->get_var($conn->prepare('SELECT RELEASE_LOCK(%s)', 'wctbp_migration_run'));
+            $conn->close();
+        }
+    }
 }

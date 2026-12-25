@@ -124,7 +124,7 @@ final class Templates
         $body = self::sanitizeBody((string) ($input['body'] ?? ''));
         $active = !empty($input['is_active']) ? 1 : 0;
 
-        if ($name === '' || mb_strlen($name) > 190) {
+        if ($name === '' || Str::length($name) > 190) {
             return ['ok' => false, 'error' => __('نام قالب الزامی است و نباید بیش از ۱۹۰ کاراکتر باشد.', 'woo-telegram-bale-publisher')];
         }
         if ($provider !== '' && !in_array($provider, Plugin::providers(), true)) {
@@ -133,7 +133,7 @@ final class Templates
         if ($body === '') {
             return ['ok' => false, 'error' => __('متن قالب خالی است.', 'woo-telegram-bale-publisher')];
         }
-        if (mb_strlen($body) > self::MAX_BODY) {
+        if (Str::length($body) > self::MAX_BODY) {
             /* translators: %d: maximum template body length in characters. */
             return ['ok' => false, 'error' => sprintf(__('متن قالب نباید بیش از %d کاراکتر باشد.', 'woo-telegram-bale-publisher'), self::MAX_BODY)];
         }
@@ -390,7 +390,7 @@ final class Templates
             if ($text === '' || $values['link'] === '') {
                 return self::fail(__('متن شخصی‌سازی‌شده یا لینک محصول معتبر نیست.', 'woo-telegram-bale-publisher'), $media, $limit, $warnings, (float) $price['price']);
             }
-            if (mb_strlen($text) > $limit) {
+            if (Str::length($text) > $limit) {
                 /* translators: %d: media caption character limit. */
                 return self::fail(sprintf(__('متن پیام از محدودیت %d کاراکتری این حالت رسانه بیشتر است.', 'woo-telegram-bale-publisher'), $limit), $media, $limit, $warnings, $price['price']);
             }
@@ -404,7 +404,7 @@ final class Templates
                 'media_identity' => (string) $media['identity'],
                 'template_id' => 0,
                 'limit' => $limit,
-                'length' => mb_strlen($text),
+                'length' => Str::length($text),
                 'price' => (float) $price['price'],
                 'link' => $values['link'],
             ];
@@ -440,7 +440,7 @@ final class Templates
                 return self::fail(__('قالب پس از حذف داده‌های خالی متنی برای انتشار ندارد.', 'woo-telegram-bale-publisher'), $media, $limit, $warnings, $price['price']);
             }
             $lastText = $text;
-            if (mb_strlen($text) <= $limit) {
+            if (Str::length($text) <= $limit) {
                 return [
                     'ok' => true,
                     'text' => $text,
@@ -451,14 +451,14 @@ final class Templates
                     'media_identity' => (string) $media['identity'],
                     'template_id' => (int) $template->id,
                     'limit' => $limit,
-                    'length' => mb_strlen($text),
+                    'length' => Str::length($text),
                     'price' => (float) $price['price'],
                     'link' => $values['link'],
                 ];
             }
         }
         /* translators: %d: media caption character limit. */
-        return self::fail(sprintf(__('متن پیام از محدودیت %d کاراکتری این حالت رسانه بیشتر است؛ قالب را کوتاه‌تر کنید.', 'woo-telegram-bale-publisher'), $limit) . ' (' . mb_strlen($lastText) . ')', $media, $limit, $warnings, $price['price']);
+        return self::fail(sprintf(__('متن پیام از محدودیت %d کاراکتری این حالت رسانه بیشتر است؛ قالب را کوتاه‌تر کنید.', 'woo-telegram-bale-publisher'), $limit) . ' (' . Str::length($lastText) . ')', $media, $limit, $warnings, $price['price']);
     }
 
     private static function parentProductId(int $productId): int

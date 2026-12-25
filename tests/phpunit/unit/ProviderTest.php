@@ -48,19 +48,24 @@ final class ProviderTest extends TestCase
         $this->assertNull(Providers::get(''));
     }
 
-    public function testProviderCapabilitiesAndHonestyAboutGetChatMember(): void
+    public function testProviderCapabilitiesMatchOfficialApiContracts(): void
     {
         $telegram = new Telegram_Provider();
         $bale = new Bale_Provider();
         $this->assertSame('telegram', $telegram->key());
         $this->assertSame('bale', $bale->key());
         $this->assertTrue($telegram->supports('get_chat_member'));
-        $this->assertFalse($bale->supports('get_chat_member'), 'Bale must not claim getChatMember support');
+        $this->assertTrue($bale->supports('get_chat_member'), 'Bale documents getChatMember in its official Bot API docs');
         $this->assertTrue($bale->supports('inline_url'));
+        $this->assertTrue($telegram->supports('disable_web_page_preview'));
+        $this->assertTrue($telegram->supports('supports_streaming'));
+        $this->assertFalse($bale->supports('disable_web_page_preview'), 'Bale sendMessage docs omit disable_web_page_preview');
+        $this->assertFalse($bale->supports('supports_streaming'), 'Bale sendVideo docs omit supports_streaming');
         $this->assertSame(['text', 'photo', 'video'], $telegram->mediaModes());
         $this->assertSame(['text', 'photo', 'video'], $bale->mediaModes());
         $this->assertGreaterThan(0, $telegram->rateLimits()['max_per_minute']);
-        $this->assertGreaterThan(0, $bale->rateLimits()['max_per_minute']);
+        $this->assertSame(1000, $bale->rateLimits()['min_interval_ms'], 'Bale uses conservative plugin-side defaults');
+        $this->assertSame(20, $bale->rateLimits()['max_per_minute']);
     }
 
     public function testMediaModesReflectCapabilities(): void

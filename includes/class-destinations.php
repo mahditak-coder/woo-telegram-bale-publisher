@@ -99,6 +99,44 @@ final class Destinations
     }
 
     /**
+     * Effective connection status, accounting for an AUTH_KEY change or a
+     * corrupt stored token even before the next manual connection test.
+     */
+    public static function connectionStatus(object $destination): string
+    {
+        if (!self::tokenConfigured($destination)) {
+            return 'needs_reconnect';
+        }
+        $status = (string) ($destination->last_test_status ?? '');
+        return in_array($status, ['verified', 'failed', 'unverified', 'needs_reconnect'], true)
+            ? $status
+            : 'unverified';
+    }
+
+    public static function markNeedsReconnect(int $id, string $message = ''): void
+    {
+        global $wpdb;
+        if ($id < 1) {
+            return;
+        }
+        $now = Plugin::nowUtc();
+        $wpdb->update(
+            Plugin::table('destinations'),
+            [
+                'verified_at' => null,
+                'last_test_status' => 'needs_reconnect',
+                'last_test_message' => $message !== ''
+                    ? Crypto::redact($message)
+                    : __('توکن ذخیره‌شده قابل رمزگشایی نیست؛ توکن ربات را دوباره وارد و اتصال را تست کنید.', 'woo-telegram-bale-publisher'),
+                'updated_at' => $now,
+            ],
+            ['id' => $id],
+            ['%s', '%s', '%s', '%s'],
+            ['%d']
+        );
+    }
+
+    /**
      * Creates or updates a destination. Empty token on update keeps the stored token.
      *
      * @param array<string, mixed> $input
@@ -120,7 +158,7 @@ final class Destinations
         if (!in_array($provider, Plugin::providers(), true)) {
             return ['ok' => false, 'error' => __('پیام‌رسان انتخاب‌شده معتبر نیست.', 'woo-telegram-bale-publisher')];
         }
-        if ($label === '' || mb_strlen($label) > 190) {
+        if ($label === '' || Str::length($label) > 190) {
             return ['ok' => false, 'error' => __('نام مقصد الزامی است و نباید بیش از ۱۹۰ کاراکتر باشد.', 'woo-telegram-bale-publisher')];
         }
         if ($chatId === '' || !preg_match('/^@?[A-Za-z0-9_.-]{2,190}$/', $chatId)) {
@@ -144,114 +182,106 @@ final class Destinations
             return ['ok' => false, 'error' => __('پیام‌رسان یک مقصد موجود قابل تغییر نیست؛ مقصد جدید بسازید.', 'woo-telegram-bale-publisher')];
         }
 
-        $encrypted = (string) ($existing->credentials_enc ?? '');
-        if ($token !== '') {
-            if (!Crypto::available()) {
-                return ['ok' => false, 'error' => __('رمزنگاری امن در دسترس نیست؛ توکن ذخیره نشد. کلید امنیتی وردپرس و افزونه Sodium را بررسی کنید.', 'woo-telegram-bale-publisher')];
-            }
-            if (strlen($token) < 10 || strlen($token) > 512 || !preg_match('/^[A-Za-z0-9:_-]+$/', $token)) {
-                return ['ok' => false, 'error' => __('توکن ربات معتبر نیست.', 'woo-telegram-bale-publisher')];
-            }
-            $encrypted = Crypto::encrypt($token);
-            if ($encrypted === '') {
-                return ['ok' => false, 'error' => __('رمزنگاری توکن ناموفق بود؛ توکن ذخیره نشد.', 'woo-telegram-bale-publisher')];
-            }
-        } elseif (!$existing || $encrypted === '') {
-            return ['ok' => false, 'error' => __('توکن ربات برای مقصد جدید الزامی است.', 'woo-telegram-bale-publisher')];
-        }
-
-        $duplicate = self::findByProviderChat($provider, $chatId);
-        if ($duplicate && (int) $duplicate->id !== $id) {
-            return ['ok' => false, 'error' => __('این کانال قبلاً برای همین پیام‌رسان ثبت شده است.', 'woo-telegram-bale-publisher')];
-        }
-
-        $now = Plugin::nowUtc();
-        $settings = [
-            'out_of_stock_action' => $action,
-            'default_template_id' => $templateId,
-        ];
-        $data = [
-            'provider' => $provider,
-            'label' => $label,
-            'chat_id' => $chatId,
-            'credentials_enc' => $encrypted,
-            'settings_json' => wp_json_encode($settings, JSON_UNESCAPED_UNICODE),
-            'is_active' => $active,
-            'auto_publish_new' => $auto,
-            'updated_at' => $now,
-        ];
-        $formats = ['%s', '%s', '%s', '%s', '%s', '%d', '%d', '%s'];
-
-        if ($existing) {
-            $tokenChanged = $token !== '' || (string) $existing->chat_id !== $chatId;
-            if ($tokenChanged) {
-                $data['verified_at'] = null;
-                $data['last_test_status'] = 'unverified';
-                $data['last_test_message'] = null;
-                $data['last_tested_at'] = null;
-                $formats[] = '%s';
-                $formats[] = '%s';
-                $formats[] = '%s';
-                $formats[] = '%s';
-            }
-            $saved = $wpdb->update(Plugin::table('destinations'), $data, ['id' => $id], $formats, ['%d']);
-            if ($saved === false) {
-                return ['ok' => false, 'error' => __('ذخیره مقصد ناموفق بود.', 'woo-telegram-bale-publisher')];
-            }
-            Events::log('destination_updated', 'info', 'مقصد به‌روزرسانی شد.', ['destination_id' => $id]);
-            return ['ok' => true, 'id' => $id];
-        }
-
-        $data['created_by'] = get_current_user_id();
-        $data['created_at'] = $now;
-        $data['last_test_status'] = 'unverified';
-        $formats[] = '%d';
-        $formats[] = '%s';
-        $formats[] = '%s';
-        $inserted = $wpdb->insert(Plugin::table('destinations'), $data, $formats);
-        if (!$inserted) {
-            return ['ok' => false, 'error' => __('ساخت مقصد ناموفق بود.', 'woo-telegram-bale-publisher')];
-        }
-        $newId = (int) $wpdb->insert_id;
-        Events::log('destination_created', 'info', 'مقصد جدید ساخته شد.', ['destination_id' => $newId]);
-        return ['ok' => true, 'id' => $newId];
-    }
-
-    public static function recordTest(int $id, bool $ok, string $status, string $message): void
-    {
-        global $wpdb;
-        $status = in_array($status, ['verified', 'failed', 'unverified', 'needs_reconnect'], true) ? $status : 'failed';
-        $now = Plugin::nowUtc();
-        $wpdb->update(Plugin::table('destinations'), [
-            'verified_at' => $ok ? $now : null,
-            'last_test_status' => $status,
-            'last_test_message' => Crypto::redact($message, ''),
-            'last_tested_at' => $now,
-            'updated_at' => $now,
-        ], ['id' => $id], ['%s', '%s', '%s', '%s', '%s'], ['%d']);
-    }
-
-    public static function setActive(int $id, bool $active): void
-    {
-        global $wpdb;
-        $now = Plugin::nowUtc();
         $lock = 'wctbp_dest_' . $id;
-        $locked = Queue::acquireLock($lock, 5);
-        try {
-            $wpdb->update(
-                Plugin::table('destinations'),
-                ['is_active' => $active ? 1 : 0, 'updated_at' => $now],
-                ['id' => $id],
-                ['%d', '%s'],
-                ['%d']
-            );
-            if (!$active) {
-                $wpdb->query($wpdb->prepare(
-                    'UPDATE ' . Plugin::table('jobs') . " SET status = 'canceled', active_dedupe_key = NULL, result_code = 'destination_disabled', updated_at = %s WHERE destination_id = %d AND status = 'pending'",
-                    $now,
-                    $id
-                ));
+        $locked = false;
+        if ($existing) {
+            if (!self::lockDestination($id, 5)) {
+                return ['ok' => false, 'error' => __('مقصد در حال پردازش است؛ چند لحظه بعد دوباره برای ذخیره تلاش کنید.', 'woo-telegram-bale-publisher')];
             }
+            $locked = true;
+        }
+        try {
+            if ($existing) {
+                $fresh = self::get($id);
+                if (!$fresh) {
+                    return ['ok' => false, 'error' => __('مقصد موردنظر پیدا نشد.', 'woo-telegram-bale-publisher')];
+                }
+                if ((string) $fresh->provider !== $provider) {
+                    return ['ok' => false, 'error' => __('پیام‌رسان یک مقصد موجود قابل تغییر نیست؛ مقصد جدید بسازید.', 'woo-telegram-bale-publisher')];
+                }
+                $existing = $fresh;
+            }
+
+            $encrypted = (string) ($existing->credentials_enc ?? '');
+            if ($token !== '') {
+                if (!Crypto::available()) {
+                    return ['ok' => false, 'error' => __('رمزنگاری امن در دسترس نیست؛ توکن ذخیره نشد. کلید امنیتی وردپرس و افزونه Sodium را بررسی کنید.', 'woo-telegram-bale-publisher')];
+                }
+                if (strlen($token) < 10 || strlen($token) > 512 || !preg_match('/^[A-Za-z0-9:_-]+$/', $token)) {
+                    return ['ok' => false, 'error' => __('توکن ربات معتبر نیست.', 'woo-telegram-bale-publisher')];
+                }
+                $encrypted = Crypto::encrypt($token);
+                if ($encrypted === '') {
+                    return ['ok' => false, 'error' => __('رمزنگاری توکن ناموفق بود؛ توکن ذخیره نشد.', 'woo-telegram-bale-publisher')];
+                }
+            } elseif (!$existing || $encrypted === '') {
+                return ['ok' => false, 'error' => __('توکن ربات برای مقصد جدید الزامی است.', 'woo-telegram-bale-publisher')];
+            } elseif (Crypto::decrypt($encrypted) === '') {
+                return ['ok' => false, 'error' => __('توکن ذخیره‌شده قابل رمزگشایی نیست (برای نمونه پس از تغییر AUTH_KEY)؛ برای ذخیره باید توکن جدید ربات را وارد کنید.', 'woo-telegram-bale-publisher')];
+            }
+
+            $duplicate = self::findByProviderChat($provider, $chatId);
+            if ($duplicate && (int) $duplicate->id !== $id) {
+                return ['ok' => false, 'error' => __('این کانال قبلاً برای همین پیام‌رسان ثبت شده است.', 'woo-telegram-bale-publisher')];
+            }
+
+            $now = Plugin::nowUtc();
+            $settings = [
+                'out_of_stock_action' => $action,
+                'default_template_id' => $templateId,
+            ];
+            $data = [
+                'provider' => $provider,
+                'label' => $label,
+                'chat_id' => $chatId,
+                'credentials_enc' => $encrypted,
+                'settings_json' => wp_json_encode($settings, JSON_UNESCAPED_UNICODE),
+                'is_active' => $active,
+                'auto_publish_new' => $auto,
+                'updated_at' => $now,
+            ];
+            $formats = ['%s', '%s', '%s', '%s', '%s', '%d', '%d', '%s'];
+
+            if ($existing) {
+                $tokenChanged = $token !== '' || (string) $existing->chat_id !== $chatId;
+                if ($tokenChanged) {
+                    $data['verified_at'] = null;
+                    $data['last_test_status'] = 'unverified';
+                    $data['last_test_message'] = null;
+                    $data['last_tested_at'] = null;
+                    $formats[] = '%s';
+                    $formats[] = '%s';
+                    $formats[] = '%s';
+                    $formats[] = '%s';
+                }
+                $saved = $wpdb->update(Plugin::table('destinations'), $data, ['id' => $id], $formats, ['%d']);
+                if ($saved === false) {
+                    return ['ok' => false, 'error' => __('ذخیره مقصد ناموفق بود.', 'woo-telegram-bale-publisher')];
+                }
+                if ($active === 0) {
+                    $wpdb->query($wpdb->prepare(
+                        'UPDATE ' . Plugin::table('jobs') . " SET status = 'canceled', active_dedupe_key = NULL, result_code = 'destination_disabled', updated_at = %s WHERE destination_id = %d AND status = 'pending'",
+                        $now,
+                        $id
+                    ));
+                }
+                Events::log('destination_updated', 'info', 'مقصد به‌روزرسانی شد.', ['destination_id' => $id]);
+                return ['ok' => true, 'id' => $id];
+            }
+
+            $data['created_by'] = get_current_user_id();
+            $data['created_at'] = $now;
+            $data['last_test_status'] = 'unverified';
+            $formats[] = '%d';
+            $formats[] = '%s';
+            $formats[] = '%s';
+            $inserted = $wpdb->insert(Plugin::table('destinations'), $data, $formats);
+            if (!$inserted) {
+                return ['ok' => false, 'error' => __('ساخت مقصد ناموفق بود.', 'woo-telegram-bale-publisher')];
+            }
+            $newId = (int) $wpdb->insert_id;
+            Events::log('destination_created', 'info', 'مقصد جدید ساخته شد.', ['destination_id' => $newId]);
+            return ['ok' => true, 'id' => $newId];
         } finally {
             if ($locked) {
                 Queue::releaseLock($lock);
@@ -259,17 +289,94 @@ final class Destinations
         }
     }
 
+    public static function recordTest(int $id, bool $ok, string $status, string $message, string $knownToken = '', string $expectedCredentials = ''): void
+    {
+        global $wpdb;
+        $status = in_array($status, ['verified', 'failed', 'unverified', 'needs_reconnect'], true) ? $status : 'failed';
+        if ($status === 'needs_reconnect') {
+            $ok = false;
+        }
+        if ($expectedCredentials !== '') {
+            $current = self::get($id);
+            if (!$current || !hash_equals((string) $current->credentials_enc, $expectedCredentials)) {
+                // A slow connection test finished after the token/chat was
+                // changed or the destination was deleted; never mark the new
+                // credentials as verified using the old test result.
+                return;
+            }
+        }
+        $now = Plugin::nowUtc();
+        $wpdb->update(Plugin::table('destinations'), [
+            'verified_at' => $ok ? $now : null,
+            'last_test_status' => $status,
+            'last_test_message' => Crypto::redact($message, $knownToken),
+            'last_tested_at' => $now,
+            'updated_at' => $now,
+        ], ['id' => $id], ['%s', '%s', '%s', '%s', '%s'], ['%d']);
+    }
+
+    /**
+     * @return array{ok:bool, error?:string, canceled?:int}
+     */
+    public static function setActive(int $id, bool $active): array
+    {
+        global $wpdb;
+        if ($id < 1) {
+            return ['ok' => false, 'error' => __('مقصد پیدا نشد.', 'woo-telegram-bale-publisher')];
+        }
+        $lock = 'wctbp_dest_' . $id;
+        if (!self::lockDestination($id, 5)) {
+            return ['ok' => false, 'error' => __('مقصد در حال پردازش است؛ چند لحظه بعد دوباره برای تغییر وضعیت تلاش کنید.', 'woo-telegram-bale-publisher')];
+        }
+        try {
+            $destination = self::get($id);
+            if (!$destination) {
+                return ['ok' => false, 'error' => __('مقصد پیدا نشد.', 'woo-telegram-bale-publisher')];
+            }
+            if ($active && !self::tokenConfigured($destination)) {
+                return ['ok' => false, 'error' => __('توکن ذخیره‌شده قابل رمزگشایی نیست؛ پیش از فعال‌سازی، توکن ربات را دوباره وارد و ذخیره کنید.', 'woo-telegram-bale-publisher')];
+            }
+            $now = Plugin::nowUtc();
+            $updated = $wpdb->update(
+                Plugin::table('destinations'),
+                ['is_active' => $active ? 1 : 0, 'updated_at' => $now],
+                ['id' => $id],
+                ['%d', '%s'],
+                ['%d']
+            );
+            if ($updated === false) {
+                return ['ok' => false, 'error' => __('تغییر وضعیت مقصد ناموفق بود.', 'woo-telegram-bale-publisher')];
+            }
+            $canceled = 0;
+            if (!$active) {
+                $canceled = (int) $wpdb->query($wpdb->prepare(
+                    'UPDATE ' . Plugin::table('jobs') . " SET status = 'canceled', active_dedupe_key = NULL, result_code = 'destination_disabled', updated_at = %s WHERE destination_id = %d AND status = 'pending'",
+                    $now,
+                    $id
+                ));
+            }
+            return ['ok' => true, 'canceled' => $canceled];
+        } finally {
+            Queue::releaseLock($lock);
+        }
+    }
+
     /**
      * Deletes a destination together with its local state rows and cancels
-     * its pending jobs. Event history is kept (references become decorative).
+     * its pending jobs. Ambiguous running jobs are preserved as "unknown" so
+     * they are never silently hidden. Event history is kept (references become
+     * decorative).
      *
      * @return array{ok:bool, error?:string}
      */
     public static function delete(int $id): array
     {
         global $wpdb;
+        if ($id < 1) {
+            return ['ok' => false, 'error' => __('مقصد پیدا نشد.', 'woo-telegram-bale-publisher')];
+        }
         $lock = 'wctbp_dest_' . $id;
-        if (!Queue::acquireLock($lock, 10)) {
+        if (!self::lockDestination($id, 10)) {
             return ['ok' => false, 'error' => __('مقصد در حال پردازش است؛ چند لحظه بعد دوباره برای حذف تلاش کنید.', 'woo-telegram-bale-publisher')];
         }
         try {
@@ -279,7 +386,14 @@ final class Destinations
             }
             $now = Plugin::nowUtc();
             $wpdb->query($wpdb->prepare(
-                'UPDATE ' . Plugin::table('jobs') . " SET status = 'canceled', active_dedupe_key = NULL, result_code = 'destination_deleted', updated_at = %s WHERE destination_id = %d AND status IN ('pending','running')",
+                'UPDATE ' . Plugin::table('jobs') . " SET status = 'canceled', active_dedupe_key = NULL, result_code = 'destination_deleted', updated_at = %s WHERE destination_id = %d AND status = 'pending'",
+                $now,
+                $id
+            ));
+            $ambiguous = __('مقصد هنگام اجرای کار حذف شد؛ نتیجه راه دور نامشخص است و کانال باید دستی بررسی شود.', 'woo-telegram-bale-publisher');
+            $wpdb->query($wpdb->prepare(
+                'UPDATE ' . Plugin::table('jobs') . " SET status = 'unknown', active_dedupe_key = NULL, result_code = 'destination_deleted_ambiguous', last_error = %s, next_attempt_at = NULL, lease_owner = '', lease_expires_at = NULL, updated_at = %s WHERE destination_id = %d AND status = 'running'",
+                $ambiguous,
                 $now,
                 $id
             ));
@@ -290,5 +404,16 @@ final class Destinations
         } finally {
             Queue::releaseLock($lock);
         }
+    }
+
+    /**
+     * Acquires the per-destination advisory lock. Filterable only to keep
+     * deterministic lock-contention tests fast; production keeps blocking
+     * timeouts so concurrent mutation/delivery serializes.
+     */
+    private static function lockDestination(int $id, int $timeout): bool
+    {
+        $timeout = (int) apply_filters('wctbp_destination_lock_timeout', $timeout, $id);
+        return Queue::acquireLock('wctbp_dest_' . $id, max(0, $timeout));
     }
 }

@@ -88,7 +88,11 @@ abstract class Provider
                 if ($status !== '' && in_array($status, ['left', 'kicked'], true)) {
                     return ['ok' => false, 'status' => 'failed', 'message' => __('ربات عضو یا مدیر این مقصد نیست؛ مجوز ارسال وجود ندارد.', 'woo-telegram-bale-publisher')];
                 }
-                $message .= ' ' . __('مجوز عضویت/مدیریت ربات در مقصد تأیید شد.', 'woo-telegram-bale-publisher');
+                if (in_array($status, ['creator', 'administrator', 'member', 'restricted'], true)) {
+                    $message .= ' ' . __('مجوز عضویت/مدیریت ربات در مقصد تأیید شد.', 'woo-telegram-bale-publisher');
+                } else {
+                    $message .= ' ' . __('وضعیت عضویت ربات در پاسخ getChatMember مشخص نبود؛ مجوز انتشار فقط با نخستین ارسال واقعی تأیید می‌شود.', 'woo-telegram-bale-publisher');
+                }
             } elseif (!empty($member['unsupported'])) {
                 $message .= ' ' . __('این API بررسی مجوز ارسال (getChatMember) را ارائه نکرد؛ مجوز انتشار فقط با نخستین ارسال واقعی مشخص می‌شود.', 'woo-telegram-bale-publisher');
             } else {
@@ -131,7 +135,7 @@ abstract class Provider
         }
         $text = (string) ($payload['text'] ?? '');
         $limit = $mode === 'text' ? self::TEXT_LIMIT : self::CAPTION_LIMIT;
-        if ($text === '' || mb_strlen($text) > $limit) {
+        if ($text === '' || Str::length($text) > $limit) {
             return $this->fail('invalid_text', __('متن پیام خالی یا بیش از محدودیت مجاز است.', 'woo-telegram-bale-publisher'));
         }
         $markup = $this->replyMarkup((string) ($payload['button_url'] ?? ''));
@@ -150,11 +154,17 @@ abstract class Provider
             if (!Media::isHttpUrl($url)) {
                 return $this->fail('missing_media', __('نشانی ویدیو برای ارسال معتبر نیست.', 'woo-telegram-bale-publisher'));
             }
-            $body += ['video' => $url, 'caption' => $text, 'supports_streaming' => 'true'];
+            $body += ['video' => $url, 'caption' => $text];
+            if ($this->supports('supports_streaming')) {
+                $body['supports_streaming'] = 'true';
+            }
             $method = 'sendVideo';
             $timeout = 45;
         } else {
-            $body += ['text' => $text, 'disable_web_page_preview' => 'false'];
+            $body += ['text' => $text];
+            if ($this->supports('disable_web_page_preview')) {
+                $body['disable_web_page_preview'] = 'false';
+            }
             $method = 'sendMessage';
         }
         if ($markup !== '') {
@@ -187,7 +197,7 @@ abstract class Provider
             return $this->fail('invalid_remote_kind', __('نوع پیام منتشرشده نامشخص است؛ حذف و انتشار مجدد لازم است.', 'woo-telegram-bale-publisher'));
         }
         $limit = $remoteKind === 'text' ? self::TEXT_LIMIT : self::CAPTION_LIMIT;
-        if ($text === '' || mb_strlen($text) > $limit) {
+        if ($text === '' || Str::length($text) > $limit) {
             return $this->fail('invalid_text', __('متن ویرایش خالی یا بیش از محدودیت مجاز است.', 'woo-telegram-bale-publisher'));
         }
         $method = $remoteKind === 'text' ? 'editMessageText' : 'editMessageCaption';
@@ -195,7 +205,9 @@ abstract class Provider
         $body = ['chat_id' => $chatId, 'message_id' => $remoteId];
         if ($remoteKind === 'text') {
             $body['text'] = $text;
-            $body['disable_web_page_preview'] = 'false';
+            if ($this->supports('disable_web_page_preview')) {
+                $body['disable_web_page_preview'] = 'false';
+            }
         } else {
             $body['caption'] = $text;
         }
@@ -250,7 +262,7 @@ abstract class Provider
         return (string) wp_json_encode([
             'inline_keyboard' => [[
                 [
-                    'text' => mb_substr(__('مشاهده محصول و ثبت سفارش', 'woo-telegram-bale-publisher'), 0, 64),
+                    'text' => Str::truncate(__('مشاهده محصول و ثبت سفارش', 'woo-telegram-bale-publisher'), 64),
                     'url' => $url,
                 ],
             ]],

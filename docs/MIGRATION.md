@@ -8,12 +8,13 @@ The plugin includes a manual, read-only migration wizard at **انتشار تل�
 2. **Refuses while legacy plugin is active**: `Migration::begin()` checks `active_plugins` for the legacy plugin basename and aborts with an error. Deactivate the legacy plugin first; disabling in cutover is a manual administrator decision.
 3. **Chunked & resumable**: steps are `templates`, `channels`, `options`, `states`, `meta`, `jobs`, `tasks`; each run processes a bounded batch and stores progress/cursors in `wctbp_migration_legacy_v1`. Post meta uses a composite cursor `(post_id, meta_key, meta_id)` so batches larger than 100 rows are not skipped.
 4. **Idempotent**: imported rows are mapped from legacy IDs in `state['maps']`; rerunning a step skips already-imported rows and does not duplicate destinations/templates/states/jobs/tasks. Running the full migration twice yields the same counts.
-5. **Safe token handling**: legacy encrypted tokens that can be decrypted with the legacy key are re-encrypted with the new `wctbp-enc:v1:` envelope. Undecryptable tokens are never copied; the destination is imported inactive with `needs_reconnect` status and an explanatory note.
-6. **No automatic continuation of legacy work**:
+5. **Serialized batches**: only one migration batch runs at a time via the non-blocking advisory lock `wctbp_migration_run`; a concurrent request receives a clear “already running” error and leaves state untouched.
+6. **Safe token handling**: legacy encrypted tokens that can be decrypted with the legacy key are re-encrypted with the new `wctbp-enc:v1:` envelope. Undecryptable tokens are never copied; the destination is imported inactive with `needs_reconnect` status and an explanatory note.
+7. **No automatic continuation of legacy work**:
    * Legacy `pending`/`running`/`unknown` jobs and tasks are imported as `needs_review`, with no schedule, no lease and no next attempt time.
    * Legacy pending states without a trustworthy remote ID become `needs_review`; legacy `published` states keep their remote message ID/kind when valid.
    * Preflight counts unfinished legacy jobs and active legacy campaigns and warns the administrator; nothing is automatically resumed after cutover.
-7. **Sanitization**: legacy templates containing unsupported/unknown placeholders are skipped with notes; supported placeholders and legacy CTA values are sanitized; legacy snapshots are not blindly trusted as current WooCommerce data.
+8. **Sanitization**: legacy templates containing unsupported/unknown placeholders are skipped with notes; supported placeholders and legacy CTA values are sanitized; legacy snapshots are not blindly trusted as current WooCommerce data.
 
 ## Wizard steps
 

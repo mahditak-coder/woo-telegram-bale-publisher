@@ -2,7 +2,7 @@
 # This file is distributed under the same license as the WooCommerce Telegram & Bale Publisher plugin (GPL-2.0-or-later).
 msgid ""
 msgstr ""
-"Project-Id-Version: WooCommerce Telegram & Bale Publisher 1.0.0\n"
+"Project-Id-Version: WooCommerce Telegram & Bale Publisher 1.0.1\n"
 "Report-Msgid-Bugs-To: https://github.com/mahditak-coder/woo-telegram-bale-publisher/issues\n"
 "POT-Creation-Date: 2026-12-25 00:00+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
@@ -16,7 +16,7 @@ msgstr ""
 "X-Domain: woo-telegram-bale-publisher\n"
 
 #: includes/class-admin-destinations.php:46
-#: includes/class-destinations.php:199
+#: includes/class-destinations.php:259
 msgid "ذخیره مقصد ناموفق بود."
 msgstr ""
 
@@ -25,7 +25,10 @@ msgid "مقصد ذخیره شد. برای اطمینان از دسترسی، ت�
 msgstr ""
 
 #: includes/class-admin-destinations.php:60
-#: includes/class-destinations.php:278
+#: includes/class-destinations.php:325
+#: includes/class-destinations.php:334
+#: includes/class-destinations.php:376
+#: includes/class-destinations.php:385
 #: includes/class-publisher.php:133
 #: includes/class-publisher.php:310
 msgid "مقصد پیدا نشد."
@@ -36,197 +39,202 @@ msgstr ""
 msgid "پیام‌رسان مقصد پشتیبانی نمی‌شود."
 msgstr ""
 
-#: includes/class-admin-destinations.php:80
+#: includes/class-admin-destinations.php:81
+#: includes/class-destinations.php:348
+msgid "تغییر وضعیت مقصد ناموفق بود."
+msgstr ""
+
+#: includes/class-admin-destinations.php:85
 msgid "مقصد فعال شد."
 msgstr ""
 
-#: includes/class-admin-destinations.php:80
+#: includes/class-admin-destinations.php:85
 msgid "مقصد غیرفعال شد؛ صف‌های در انتظار آن لغو شدند."
 msgstr ""
 
-#: includes/class-admin-destinations.php:84
+#: includes/class-admin-destinations.php:89
 msgid "برای حذف، نام مقصد را دقیقاً وارد کنید."
 msgstr ""
 
-#: includes/class-admin-destinations.php:89
+#: includes/class-admin-destinations.php:94
 msgid "حذف مقصد ناموفق بود."
 msgstr ""
 
-#: includes/class-admin-destinations.php:92
+#: includes/class-admin-destinations.php:97
 msgid "مقصد و وضعیت‌های محلی آن حذف شد؛ تاریخچه رخدادها حفظ شد."
 msgstr ""
 
-#: includes/class-admin-destinations.php:95
+#: includes/class-admin-destinations.php:100
 #: includes/class-admin-products.php:194
 msgid "عملیات درخواستی معتبر نیست."
 msgstr ""
 
-#: includes/class-admin-destinations.php:106
+#: includes/class-admin-destinations.php:111
 msgid "مقصد موردنظر برای ویرایش پیدا نشد."
 msgstr ""
 
-#: includes/class-admin-destinations.php:115
+#: includes/class-admin-destinations.php:120
 msgid "مقصدهای تلگرام و بله"
 msgstr ""
 
-#: includes/class-admin-destinations.php:116
+#: includes/class-admin-destinations.php:121
 msgid "چند مقصد مستقل برای هر پیام‌رسان بسازید. توکن رمزنگاری‌شده ذخیره می‌شود و هرگز در صفحه یا گزارش نمایش داده نمی‌شود."
 msgstr ""
 
-#: includes/class-admin-destinations.php:120
+#: includes/class-admin-destinations.php:125
 msgid "ویرایش مقصد"
 msgstr ""
 
-#: includes/class-admin-destinations.php:120
+#: includes/class-admin-destinations.php:125
 msgid "افزودن مقصد جدید"
 msgstr ""
 
-#: includes/class-admin-destinations.php:134
-#: includes/class-admin-destinations.php:210
-#: includes/class-admin-destinations.php:249
+#: includes/class-admin-destinations.php:139
+#: includes/class-admin-destinations.php:215
+#: includes/class-admin-destinations.php:259
 msgid "پیام‌رسان"
 msgstr ""
 
-#: includes/class-admin-destinations.php:136
+#: includes/class-admin-destinations.php:141
 msgid "پیام‌رسان مقصد موجود قابل تغییر نیست."
 msgstr ""
 
-#: includes/class-admin-destinations.php:145
+#: includes/class-admin-destinations.php:150
 msgid "نام مقصد"
 msgstr ""
 
-#: includes/class-admin-destinations.php:147
+#: includes/class-admin-destinations.php:152
 msgid "مثلاً کانال اصلی تلگرام یا گروه اطلاع‌رسانی بله."
 msgstr ""
 
-#: includes/class-admin-destinations.php:148
+#: includes/class-admin-destinations.php:153
 msgid "شناسه کانال (chat_id)"
 msgstr ""
 
-#: includes/class-admin-destinations.php:150
+#: includes/class-admin-destinations.php:155
 msgid "شناسه عددی یا نام کاربری با @. می‌توانید چند مقصد با شناسه‌های متفاوت بسازید."
 msgstr ""
 
-#: includes/class-admin-destinations.php:151
+#: includes/class-admin-destinations.php:156
 msgid "توکن ربات"
 msgstr ""
 
-#: includes/class-admin-destinations.php:152
+#: includes/class-admin-destinations.php:157
 msgid "برای حفظ توکن فعلی خالی بگذارید"
 msgstr ""
 
-#: includes/class-admin-destinations.php:156
+#: includes/class-admin-destinations.php:161
 msgid "توکن ذخیره و رمزنگاری شده است؛ مقدار آن نمایش داده نمی‌شود. برای جایگزینی، توکن جدید وارد کنید (تأییدیه اتصال پس از تعویض ریست می‌شود)."
 msgstr ""
 
-#: includes/class-admin-destinations.php:157
+#: includes/class-admin-destinations.php:162
 msgid "توکن ذخیره‌شده قابل رمزگشایی نیست یا وجود ندارد؛ توکن جدید وارد و سپس اتصال را تست کنید."
 msgstr ""
 
-#: includes/class-admin-destinations.php:160
+#: includes/class-admin-destinations.php:165
 msgid "رفتار محصول ناموجود"
 msgstr ""
 
-#: includes/class-admin-destinations.php:163
+#: includes/class-admin-destinations.php:168
 msgid "ویرایش پیام با برچسب «ناموجود»"
 msgstr ""
 
-#: includes/class-admin-destinations.php:164
+#: includes/class-admin-destinations.php:169
 msgid "حذف پیام از کانال (و بازگردانی پس از موجود شدن)"
 msgstr ""
 
-#: includes/class-admin-destinations.php:165
+#: includes/class-admin-destinations.php:170
 msgid "نگه‌داشتن پیام بدون تغییر"
 msgstr ""
 
-#: includes/class-admin-destinations.php:171
+#: includes/class-admin-destinations.php:176
 msgid "قالب پیش‌فرض"
 msgstr ""
 
-#: includes/class-admin-destinations.php:172
+#: includes/class-admin-destinations.php:177
 msgid "— انتخاب خودکار بر اساس قالب‌های فعال —"
 msgstr ""
 
-#: includes/class-admin-destinations.php:174
+#: includes/class-admin-destinations.php:179
 #: includes/class-admin-templates.php:183
 msgid "عمومی"
 msgstr ""
 
-#: includes/class-admin-destinations.php:178
+#: includes/class-admin-destinations.php:183
 msgid "گزینه‌ها"
 msgstr ""
 
-#: includes/class-admin-destinations.php:179
+#: includes/class-admin-destinations.php:184
 msgid "مقصد فعال است"
 msgstr ""
 
-#: includes/class-admin-destinations.php:180
+#: includes/class-admin-destinations.php:185
 msgid "محصولات جدید منتشرشده به‌صورت خودکار در این مقصد منتشر شوند"
 msgstr ""
 
-#: includes/class-admin-destinations.php:181
+#: includes/class-admin-destinations.php:186
 msgid "اگر خاموش باشد، انتشار و تغییرات فقط برای محصولاتی انجام می‌شود که قبلاً در این مقصد منتشر شده‌اند."
 msgstr ""
 
-#: includes/class-admin-destinations.php:184
+#: includes/class-admin-destinations.php:189
 msgid "ذخیره تغییرات مقصد"
 msgstr ""
 
-#: includes/class-admin-destinations.php:184
-#: includes/class-admin.php:249
+#: includes/class-admin-destinations.php:189
+#: includes/class-admin.php:267
 msgid "افزودن مقصد"
 msgstr ""
 
-#: includes/class-admin-destinations.php:187
+#: includes/class-admin-destinations.php:192
 msgid "انصراف از ویرایش و ساخت مقصد جدید"
 msgstr ""
 
-#: includes/class-admin-destinations.php:188
+#: includes/class-admin-destinations.php:193
 msgid "تست اتصال و حذف مقصد"
 msgstr ""
 
-#: includes/class-admin-destinations.php:192
+#: includes/class-admin-destinations.php:197
 msgid "تست واقعی اتصال"
 msgstr ""
 
-#: includes/class-admin-destinations.php:193
+#: includes/class-admin-destinations.php:198
 msgid "غیرفعال‌سازی مقصد"
 msgstr ""
 
-#: includes/class-admin-destinations.php:193
+#: includes/class-admin-destinations.php:198
 msgid "فعال‌سازی مقصد"
 msgstr ""
 
-#: includes/class-admin-destinations.php:195
+#: includes/class-admin-destinations.php:200
 msgid "حذف مقصد، وضعیت‌های محلی آن را پاک می‌کند. مطمئن هستید؟"
 msgstr ""
 
-#: includes/class-admin-destinations.php:198
+#: includes/class-admin-destinations.php:203
 msgid "برای حذف مقصد، نام آن را دقیقاً وارد کنید:"
 msgstr ""
 
-#: includes/class-admin-destinations.php:200
+#: includes/class-admin-destinations.php:205
 msgid "حذف مقصد"
 msgstr ""
 
-#: includes/class-admin-destinations.php:205
+#: includes/class-admin-destinations.php:210
 msgid "مقصدهای ثبت‌شده"
 msgstr ""
 
-#: includes/class-admin-destinations.php:207
+#: includes/class-admin-destinations.php:212
 msgid "هنوز مقصدی ثبت نشده است."
 msgstr ""
 
-#: includes/class-admin-destinations.php:210
+#: includes/class-admin-destinations.php:215
 #: includes/class-admin-products.php:629
 #: includes/class-admin-products.php:786
 #: includes/class-admin-queue.php:209
 #: includes/class-admin-queue.php:333
-#: includes/class-admin.php:309
+#: includes/class-admin.php:327
 msgid "مقصد"
 msgstr ""
 
-#: includes/class-admin-destinations.php:210
+#: includes/class-admin-destinations.php:215
 #: includes/class-admin-products.php:629
 #: includes/class-admin-products.php:786
 #: includes/class-admin-queue.php:209
@@ -235,30 +243,30 @@ msgstr ""
 msgid "وضعیت"
 msgstr ""
 
-#: includes/class-admin-destinations.php:210
+#: includes/class-admin-destinations.php:215
 msgid "تأییدیه اتصال"
 msgstr ""
 
-#: includes/class-admin-destinations.php:210
+#: includes/class-admin-destinations.php:215
 msgid "رفتار ناموجود"
 msgstr ""
 
-#: includes/class-admin-destinations.php:210
+#: includes/class-admin-destinations.php:215
 msgid "انتشار خودکار جدید"
 msgstr ""
 
-#: includes/class-admin-destinations.php:210
+#: includes/class-admin-destinations.php:215
 #: includes/class-admin-products.php:629
 #: includes/class-admin-queue.php:209
 #: includes/class-admin-templates.php:179
 msgid "عملیات"
 msgstr ""
 
-#: includes/class-admin-destinations.php:213
+#: includes/class-admin-destinations.php:218
 msgid "تأییدشده"
 msgstr ""
 
-#: includes/class-admin-destinations.php:214
+#: includes/class-admin-destinations.php:219
 #: includes/class-admin-queue.php:257
 #: includes/class-admin-settings.php:169
 #: includes/class-admin.php:166
@@ -266,38 +274,42 @@ msgstr ""
 msgid "ناموفق"
 msgstr ""
 
-#: includes/class-admin-destinations.php:215
+#: includes/class-admin-destinations.php:220
 msgid "تست‌نشده"
 msgstr ""
 
-#: includes/class-admin-destinations.php:216
+#: includes/class-admin-destinations.php:221
 msgid "نیازمند ورود مجدد توکن"
 msgstr ""
 
-#: includes/class-admin-destinations.php:218
+#: includes/class-admin-destinations.php:223
 msgid "برچسب ناموجود"
 msgstr ""
 
-#: includes/class-admin-destinations.php:218
+#: includes/class-admin-destinations.php:223
 msgid "حذف پیام"
 msgstr ""
 
-#: includes/class-admin-destinations.php:218
+#: includes/class-admin-destinations.php:223
 msgid "بدون تغییر"
 msgstr ""
 
-#: includes/class-admin-destinations.php:223
+#: includes/class-admin-destinations.php:230
+msgid "توکن ذخیره‌شده قابل رمزگشایی نیست؛ توکن ربات را دوباره وارد و ذخیره کنید."
+msgstr ""
+
+#: includes/class-admin-destinations.php:233
 msgid "انتشار خودکار محصول جدید"
 msgstr ""
 
-#: includes/class-admin-destinations.php:225
+#: includes/class-admin-destinations.php:235
 #: includes/class-admin-queue.php:343
 #: includes/class-admin-templates.php:123
 #: includes/class-admin-templates.php:185
 msgid "فعال"
 msgstr ""
 
-#: includes/class-admin-destinations.php:225
+#: includes/class-admin-destinations.php:235
 #: includes/class-admin-products.php:536
 #: includes/class-admin-products.php:646
 #: includes/class-admin-queue.php:343
@@ -305,7 +317,7 @@ msgstr ""
 msgid "غیرفعال"
 msgstr ""
 
-#: includes/class-admin-destinations.php:235
+#: includes/class-admin-destinations.php:245
 #: includes/class-admin-settings.php:155
 #: includes/class-admin-settings.php:172
 #: includes/class-bale-provider.php:25
@@ -313,41 +325,41 @@ msgstr ""
 msgid "بله"
 msgstr ""
 
-#: includes/class-admin-destinations.php:235
+#: includes/class-admin-destinations.php:245
 #: includes/class-admin-settings.php:155
 msgid "خیر"
 msgstr ""
 
-#: includes/class-admin-destinations.php:237
-#: includes/class-admin-templates.php:187
+#: includes/class-admin-destinations.php:247
+#: includes/class-admin-templates.php:188
 msgid "ویرایش"
 msgstr ""
 
-#: includes/class-admin-destinations.php:241
+#: includes/class-admin-destinations.php:251
 msgid "تست"
 msgstr ""
 
-#: includes/class-admin-destinations.php:249
+#: includes/class-admin-destinations.php:259
 msgid "محدودیت‌ها و پشتیبانی API"
 msgstr ""
 
-#: includes/class-admin-destinations.php:249
+#: includes/class-admin-destinations.php:259
 msgid "حالت‌های رسانه"
 msgstr ""
 
-#: includes/class-admin-destinations.php:249
+#: includes/class-admin-destinations.php:259
 msgid "بررسی مجوز عضویت"
 msgstr ""
 
-#: includes/class-admin-destinations.php:249
+#: includes/class-admin-destinations.php:259
 msgid "محدودیت ارسال (پیش‌فرض)"
 msgstr ""
 
-#: includes/class-admin-destinations.php:252
+#: includes/class-admin-destinations.php:262
 msgid "پشتیبانی می‌شود"
 msgstr ""
 
-#: includes/class-admin-destinations.php:252
+#: includes/class-admin-destinations.php:262
 msgid "در API این پیام‌رسان ارائه نمی‌شود؛ با نخستین ارسال واقعی مشخص می‌شود"
 msgstr ""
 
@@ -570,6 +582,7 @@ msgid "ابتدا یک مقصد بسازید."
 msgstr ""
 
 #: includes/class-admin-products.php:521
+#: includes/class-admin.php:250
 msgid "مقصدها"
 msgstr ""
 
@@ -617,7 +630,7 @@ msgid "هدف‌ها"
 msgstr ""
 
 #: includes/class-admin-products.php:566
-#: includes/class-admin.php:240
+#: includes/class-admin.php:254
 msgid "مقصدهای فعال"
 msgstr ""
 
@@ -824,7 +837,7 @@ msgstr ""
 
 #: includes/class-admin-products.php:740
 #: includes/class-admin-products.php:786
-#: includes/class-admin.php:315
+#: includes/class-admin.php:333
 msgid "محصول"
 msgstr ""
 
@@ -949,7 +962,7 @@ msgid "Action Scheduler در دسترس نیست؛ زمان‌بندی روی WP
 msgstr ""
 
 #: includes/class-admin-queue.php:183
-#: includes/class-admin.php:260
+#: includes/class-admin.php:278
 msgid "وضعیت صف"
 msgstr ""
 
@@ -1101,22 +1114,22 @@ msgid "رخدادها"
 msgstr ""
 
 #: includes/class-admin-queue.php:371
-#: includes/class-admin.php:303
+#: includes/class-admin.php:321
 msgid "زمان (UTC)"
 msgstr ""
 
 #: includes/class-admin-queue.php:371
-#: includes/class-admin.php:303
+#: includes/class-admin.php:321
 msgid "شدت"
 msgstr ""
 
 #: includes/class-admin-queue.php:371
-#: includes/class-admin.php:303
+#: includes/class-admin.php:321
 msgid "رخداد"
 msgstr ""
 
 #: includes/class-admin-queue.php:371
-#: includes/class-admin.php:303
+#: includes/class-admin.php:321
 msgid "پیام"
 msgstr ""
 
@@ -1557,19 +1570,19 @@ msgstr ""
 msgid "سفارشی"
 msgstr ""
 
-#: includes/class-admin-templates.php:189
+#: includes/class-admin-templates.php:190
 msgid "این قالب حذف شود؟"
 msgstr ""
 
-#: includes/class-admin-templates.php:192
+#: includes/class-admin-templates.php:193
 msgid "حذف"
 msgstr ""
 
-#: includes/class-admin-templates.php:197
+#: includes/class-admin-templates.php:198
 msgid "قالب‌های پیش‌فرض سیستمی به حالت اولیه بازنشانی شوند؟"
 msgstr ""
 
-#: includes/class-admin-templates.php:200
+#: includes/class-admin-templates.php:201
 msgid "بازنشانی قالب‌های سیستمی"
 msgstr ""
 
@@ -1590,7 +1603,7 @@ msgid "در صف"
 msgstr ""
 
 #: includes/class-admin.php:164
-#: includes/class-admin.php:241
+#: includes/class-admin.php:259
 msgid "منتشرشده"
 msgstr ""
 
@@ -1638,140 +1651,174 @@ msgstr ""
 msgid "محصول #%1$d / تنوع #%2$d"
 msgstr ""
 
-#: includes/class-admin.php:236
+#: includes/class-admin.php:240
 msgid "داشبورد انتشار تلگرام و بله"
 msgstr ""
 
-#: includes/class-admin.php:237
+#: includes/class-admin.php:241
 msgid "منبع قیمت، محصول و موجودی فقط ووکامرس است؛ این افزونه پیام‌ها را در چند کانال مستقل منتشر و همگام می‌کند."
 msgstr ""
 
-#: includes/class-admin.php:240
-msgid "تأییدشده: "
-msgstr ""
-
-#: includes/class-admin.php:241
-msgid "در همه مقصدها"
-msgstr ""
-
-#: includes/class-admin.php:242
-msgid "نیازمند بررسی"
-msgstr ""
-
-#: includes/class-admin.php:242
-msgid "نامشخص یا بازبینی"
-msgstr ""
-
-#: includes/class-admin.php:243
-msgid "صف در انتظار/جاری"
-msgstr ""
-
-#: includes/class-admin.php:243
-msgid "ناموفق: "
-msgstr ""
-
-#: includes/class-admin.php:248
-msgid "هنوز مقصدی ثبت نشده است. از صفحه «مقصدها» یک ربات تلگرام یا بله اضافه کنید و اتصال را تست کنید."
-msgstr ""
-
-#: includes/class-admin.php:253
-msgid "گام‌های شروع"
-msgstr ""
-
-#: includes/class-admin.php:254
-msgid "در صفحه «مقصدها» ربات و کانال را ثبت و با دکمه تست، اتصال را تأیید کنید."
-msgstr ""
-
-#: includes/class-admin.php:255
-msgid "در «قالب پیام‌ها» متن را تنظیم کنید؛ قالب پیش‌فرض و شخصی‌سازی هر محصول اختیاری است."
+#: includes/class-admin.php:247
+msgid "توکن ذخیره‌شده در %d مقصد قابل رمزگشایی نیست (مثلاً پس از تغییر AUTH_KEY). تا ورود مجدد توکن، ارسالی انجام نمی‌شود."
 msgstr ""
 
 #: includes/class-admin.php:256
-msgid "در «محصولات» جست‌وجو کنید، پیش‌نمایش بگیرید و در مقصد دلخواه منتشر کنید."
+msgid "تأییدشده: "
 msgstr ""
 
 #: includes/class-admin.php:257
+msgid "نیازمند ورود مجدد توکن: "
+msgstr ""
+
+#: includes/class-admin.php:259
+msgid "در همه مقصدها"
+msgstr ""
+
+#: includes/class-admin.php:260
+msgid "نیازمند بررسی"
+msgstr ""
+
+#: includes/class-admin.php:260
+msgid "نامشخص یا بازبینی"
+msgstr ""
+
+#: includes/class-admin.php:261
+msgid "صف در انتظار/جاری"
+msgstr ""
+
+#: includes/class-admin.php:261
+msgid "ناموفق: "
+msgstr ""
+
+#: includes/class-admin.php:266
+msgid "هنوز مقصدی ثبت نشده است. از صفحه «مقصدها» یک ربات تلگرام یا بله اضافه کنید و اتصال را تست کنید."
+msgstr ""
+
+#: includes/class-admin.php:271
+msgid "گام‌های شروع"
+msgstr ""
+
+#: includes/class-admin.php:272
+msgid "در صفحه «مقصدها» ربات و کانال را ثبت و با دکمه تست، اتصال را تأیید کنید."
+msgstr ""
+
+#: includes/class-admin.php:273
+msgid "در «قالب پیام‌ها» متن را تنظیم کنید؛ قالب پیش‌فرض و شخصی‌سازی هر محصول اختیاری است."
+msgstr ""
+
+#: includes/class-admin.php:274
+msgid "در «محصولات» جست‌وجو کنید، پیش‌نمایش بگیرید و در مقصد دلخواه منتشر کنید."
+msgstr ""
+
+#: includes/class-admin.php:275
 msgid "تغییرات بعدی قیمت/موجودی/محتوا به‌صورت خودکار با صف امن ویرایش می‌شوند؛ نتیجه نامشخص هرگز خودکار تکرار نمی‌شود."
 msgstr ""
 
-#: includes/class-admin.php:262
+#: includes/class-admin.php:280
 msgid "مدیریت صف"
 msgstr ""
 
-#: includes/class-admin.php:265
+#: includes/class-admin.php:283
 msgid "آخرین رخدادها"
 msgstr ""
 
-#: includes/class-admin.php:268
+#: includes/class-admin.php:286
 msgid "توجه: همه تست‌های این نسخه با سرویس شبیه‌سازی‌شده HTTP انجام شده است و تست زنده API تلگرام/بله نیازمند توکن و کانال آزمایشی است."
 msgstr ""
 
-#: includes/class-admin.php:285
+#: includes/class-admin.php:303
 msgid "هنوز کاری در صف ثبت نشده است."
 msgstr ""
 
-#: includes/class-admin.php:299
+#: includes/class-admin.php:317
 msgid "رخدادی ثبت نشده است."
 msgstr ""
 
-#: includes/class-admin.php:303
+#: includes/class-admin.php:321
 msgid "مقصد/کار/محصول"
 msgstr ""
 
-#: includes/class-admin.php:312
+#: includes/class-admin.php:330
 msgid "کار"
 msgstr ""
 
-#: includes/class-destinations.php:121
+#: includes/class-destinations.php:130
+msgid "توکن ذخیره‌شده قابل رمزگشایی نیست؛ توکن ربات را دوباره وارد و اتصال را تست کنید."
+msgstr ""
+
+#: includes/class-destinations.php:159
 msgid "پیام‌رسان انتخاب‌شده معتبر نیست."
 msgstr ""
 
-#: includes/class-destinations.php:124
+#: includes/class-destinations.php:162
 msgid "نام مقصد الزامی است و نباید بیش از ۱۹۰ کاراکتر باشد."
 msgstr ""
 
-#: includes/class-destinations.php:127
+#: includes/class-destinations.php:165
 msgid "شناسه کانال (chat_id) معتبر نیست؛ نمونه: -1001234567890 یا @channelname"
 msgstr ""
 
-#: includes/class-destinations.php:135
+#: includes/class-destinations.php:173
 msgid "قالب پیش‌فرض انتخاب‌شده برای این پیام‌رسان معتبر یا فعال نیست."
 msgstr ""
 
-#: includes/class-destinations.php:141
+#: includes/class-destinations.php:179
+#: includes/class-destinations.php:197
 msgid "مقصد موردنظر پیدا نشد."
 msgstr ""
 
-#: includes/class-destinations.php:144
+#: includes/class-destinations.php:182
+#: includes/class-destinations.php:200
 msgid "پیام‌رسان یک مقصد موجود قابل تغییر نیست؛ مقصد جدید بسازید."
 msgstr ""
 
-#: includes/class-destinations.php:150
+#: includes/class-destinations.php:189
+msgid "مقصد در حال پردازش است؛ چند لحظه بعد دوباره برای ذخیره تلاش کنید."
+msgstr ""
+
+#: includes/class-destinations.php:208
 msgid "رمزنگاری امن در دسترس نیست؛ توکن ذخیره نشد. کلید امنیتی وردپرس و افزونه Sodium را بررسی کنید."
 msgstr ""
 
-#: includes/class-destinations.php:153
+#: includes/class-destinations.php:211
 msgid "توکن ربات معتبر نیست."
 msgstr ""
 
-#: includes/class-destinations.php:157
+#: includes/class-destinations.php:215
 msgid "رمزنگاری توکن ناموفق بود؛ توکن ذخیره نشد."
 msgstr ""
 
-#: includes/class-destinations.php:160
+#: includes/class-destinations.php:218
 msgid "توکن ربات برای مقصد جدید الزامی است."
 msgstr ""
 
-#: includes/class-destinations.php:165
+#: includes/class-destinations.php:220
+msgid "توکن ذخیره‌شده قابل رمزگشایی نیست (برای نمونه پس از تغییر AUTH_KEY)؛ برای ذخیره باید توکن جدید ربات را وارد کنید."
+msgstr ""
+
+#: includes/class-destinations.php:225
 msgid "این کانال قبلاً برای همین پیام‌رسان ثبت شده است."
 msgstr ""
 
-#: includes/class-destinations.php:213
+#: includes/class-destinations.php:280
 msgid "ساخت مقصد ناموفق بود."
 msgstr ""
 
-#: includes/class-destinations.php:273
+#: includes/class-destinations.php:329
+msgid "مقصد در حال پردازش است؛ چند لحظه بعد دوباره برای تغییر وضعیت تلاش کنید."
+msgstr ""
+
+#: includes/class-destinations.php:337
+msgid "توکن ذخیره‌شده قابل رمزگشایی نیست؛ پیش از فعال‌سازی، توکن ربات را دوباره وارد و ذخیره کنید."
+msgstr ""
+
+#: includes/class-destinations.php:380
 msgid "مقصد در حال پردازش است؛ چند لحظه بعد دوباره برای حذف تلاش کنید."
+msgstr ""
+
+#: includes/class-destinations.php:393
+msgid "مقصد هنگام اجرای کار حذف شد؛ نتیجه راه دور نامشخص است و کانال باید دستی بررسی شود."
 msgstr ""
 
 #: includes/class-media.php:88
@@ -1846,71 +1893,75 @@ msgstr ""
 msgid "افزونه قدیمی OmniSeller Hub فعال است. پیش از مهاجرت آن را غیرفعال کنید (نه حذف) و سپس دوباره تلاش کنید."
 msgstr ""
 
-#: includes/class-migration.php:335
-msgid "قالب مهاجرت‌شده %d"
+#: includes/class-migration.php:211
+msgid "مهاجرت هم‌اکنون در حال اجرا است؛ چند لحظه بعد دوباره تلاش کنید."
 msgstr ""
 
 #: includes/class-migration.php:350
+msgid "قالب مهاجرت‌شده %d"
+msgstr ""
+
+#: includes/class-migration.php:365
 msgid "قالب قدیمی #%d متن قابل استفاده نداشت و منتقل نشد."
 msgstr ""
 
-#: includes/class-migration.php:361
+#: includes/class-migration.php:376
 msgid "قالب قدیمی #%1$d متغیر ناشناخته دارد و منتقل نشد: %2$s"
 msgstr ""
 
-#: includes/class-migration.php:396
+#: includes/class-migration.php:411
 msgid "قالب قدیمی #%d با حذف متغیرهای پشتیبانی‌نشده منتقل شد."
 msgstr ""
 
-#: includes/class-migration.php:401
+#: includes/class-migration.php:416
 msgid "درج قالب قدیمی #%d ناموفق بود."
 msgstr ""
 
-#: includes/class-migration.php:445
+#: includes/class-migration.php:460
 msgid "کانال قدیمی #%d شناسه مقصد معتبری نداشت و منتقل نشد."
 msgstr ""
 
-#: includes/class-migration.php:459
+#: includes/class-migration.php:474
 msgid "کانال قدیمی #%d با مقصد موجود همان شناسه ادغام شد."
 msgstr ""
 
-#: includes/class-migration.php:498
+#: includes/class-migration.php:513
 msgid "توکن قدیمی قابل رمزگشایی نبود؛ توکن را دوباره وارد کنید و اتصال را تست کنید."
 msgstr ""
 
-#: includes/class-migration.php:499
+#: includes/class-migration.php:514
 msgid "مهاجرت‌شده از افزونه قدیمی؛ نیازمند تست مجدد اتصال."
 msgstr ""
 
-#: includes/class-migration.php:513
+#: includes/class-migration.php:528
 msgid "مقصد مهاجرت‌شده #%d توکن قابل رمزگشایی نداشت و نیازمند ورود مجدد توکن است."
 msgstr ""
 
-#: includes/class-migration.php:518
+#: includes/class-migration.php:533
 msgid "درج مقصد قدیمی #%d ناموفق بود."
 msgstr ""
 
-#: includes/class-migration.php:574
+#: includes/class-migration.php:589
 msgid "قالب پیش‌فرض قدیمی پیام‌رسان %1$s به قالب #%2$d نگاشت شد."
 msgstr ""
 
-#: includes/class-migration.php:612
+#: includes/class-migration.php:627
 msgid "وضعیت قدیمی #%d مقصد نگاشت‌شده یا محصول معتبر نداشت و منتقل نشد."
 msgstr ""
 
-#: includes/class-migration.php:637
+#: includes/class-migration.php:652
 msgid "وضعیت قدیمی «%1$s» نیازمند بازبینی است؛ ادامه خودکار انجام نمی‌شود."
 msgstr ""
 
-#: includes/class-migration.php:825
+#: includes/class-migration.php:840
 msgid "کار قدیمی با وضعیت «%s» هرگز ادامه پیدا نمی‌کند؛ نیازمند بازبینی مدیر است."
 msgstr ""
 
-#: includes/class-migration.php:841
+#: includes/class-migration.php:856
 msgid "کارهای ناتمام قدیمی به‌صورت رکورد «نیازمند بازبینی» ثبت شدند و هرگز اجرا نمی‌شوند."
 msgstr ""
 
-#: includes/class-migration.php:888
+#: includes/class-migration.php:903
 msgid "وظیفه قدیمی هرگز ادامه پیدا نمی‌کند؛ فقط برای تاریخچه منتقل شد."
 msgstr ""
 
@@ -1956,87 +2007,91 @@ msgstr ""
 msgid "ربات عضو یا مدیر این مقصد نیست؛ مجوز ارسال وجود ندارد."
 msgstr ""
 
-#: includes/class-provider.php:91
+#: includes/class-provider.php:92
 msgid "مجوز عضویت/مدیریت ربات در مقصد تأیید شد."
 msgstr ""
 
-#: includes/class-provider.php:93
+#: includes/class-provider.php:94
+msgid "وضعیت عضویت ربات در پاسخ getChatMember مشخص نبود؛ مجوز انتشار فقط با نخستین ارسال واقعی تأیید می‌شود."
+msgstr ""
+
+#: includes/class-provider.php:97
 msgid "این API بررسی مجوز ارسال (getChatMember) را ارائه نکرد؛ مجوز انتشار فقط با نخستین ارسال واقعی مشخص می‌شود."
 msgstr ""
 
-#: includes/class-provider.php:95
+#: includes/class-provider.php:99
 msgid "بررسی مجوز ارسال نامشخص ماند: "
 msgstr ""
 
-#: includes/class-provider.php:98
+#: includes/class-provider.php:102
 msgid "این پیام‌رسان بررسی مجوز عضویت (getChatMember) را ارائه نمی‌کند؛ مجوز انتشار فقط با نخستین ارسال واقعی مشخص می‌شود."
 msgstr ""
 
-#: includes/class-provider.php:116
+#: includes/class-provider.php:120
 msgid "HTTP %d با پاسخ نامعتبر"
 msgstr ""
 
-#: includes/class-provider.php:130
+#: includes/class-provider.php:134
 msgid "این حالت رسانه در API این پیام‌رسان پشتیبانی نمی‌شود."
 msgstr ""
 
-#: includes/class-provider.php:135
+#: includes/class-provider.php:139
 msgid "متن پیام خالی یا بیش از محدودیت مجاز است."
 msgstr ""
 
-#: includes/class-provider.php:143
+#: includes/class-provider.php:147
 msgid "نشانی عکس برای ارسال معتبر نیست."
 msgstr ""
 
-#: includes/class-provider.php:151
+#: includes/class-provider.php:155
 msgid "نشانی ویدیو برای ارسال معتبر نیست."
 msgstr ""
 
-#: includes/class-provider.php:184
+#: includes/class-provider.php:194
 msgid "رسانه پیام منتشرشده با رسانه فعلی محصول یکی نیست. ویرایش، عکس یا ویدیو را تغییر نمی‌دهد؛ ابتدا پیام قبلی را از کانال بردارید و سپس دوباره منتشر کنید."
 msgstr ""
 
-#: includes/class-provider.php:187
+#: includes/class-provider.php:197
 msgid "نوع پیام منتشرشده نامشخص است؛ حذف و انتشار مجدد لازم است."
 msgstr ""
 
-#: includes/class-provider.php:191
+#: includes/class-provider.php:201
 msgid "متن ویرایش خالی یا بیش از محدودیت مجاز است."
 msgstr ""
 
-#: includes/class-provider.php:253
+#: includes/class-provider.php:265
 msgid "مشاهده محصول و ثبت سفارش"
 msgstr ""
 
-#: includes/class-provider.php:273
+#: includes/class-provider.php:285
 msgid "ارتباط با API قطع یا نامشخص شد؛ نتیجه ارسال معلوم نیست و ارسال مجدد خودکار انجام نمی‌شود: "
 msgstr ""
 
-#: includes/class-provider.php:314
+#: includes/class-provider.php:326
 msgid "محدودیت نرخ API؛ تلاش مجدد کنترل‌شده"
 msgstr ""
 
-#: includes/class-provider.php:325
+#: includes/class-provider.php:337
 msgid "API درخواست را رد کرد."
 msgstr ""
 
-#: includes/class-provider.php:336
+#: includes/class-provider.php:348
 msgid "پاسخ API خالی یا JSON نامعتبر بود؛ نتیجه ارسال نامشخص است و ارسال مجدد خودکار انجام نمی‌شود."
 msgstr ""
 
-#: includes/class-provider.php:359
+#: includes/class-provider.php:371
 msgid "محدودیت نرخ API (HTTP 429)"
 msgstr ""
 
-#: includes/class-provider.php:370
+#: includes/class-provider.php:382
 msgid "خطای موقت/نامشخص HTTP "
 msgstr ""
 
-#: includes/class-provider.php:370
+#: includes/class-provider.php:382
 msgid "نتیجه ارسال نامشخص است؛ برای جلوگیری از ارسال تکراری Retry خودکار انجام نشد."
 msgstr ""
 
-#: includes/class-provider.php:381
+#: includes/class-provider.php:393
 msgid "API با HTTP %d درخواست را رد کرد."
 msgstr ""
 
@@ -2058,7 +2113,7 @@ msgstr ""
 
 #: includes/class-publisher.php:176
 #: includes/class-publisher.php:268
-#: includes/class-publisher.php:499
+#: includes/class-publisher.php:501
 msgid "رندر پیام ناموفق بود."
 msgstr ""
 
@@ -2077,11 +2132,12 @@ msgid "شناسه پیام راه دور نامشخص است؛ حذف خودکا
 msgstr ""
 
 #: includes/class-publisher.php:456
-#: includes/class-queue.php:401
+#: includes/class-queue.php:424
 msgid "مقصد حذف شده است."
 msgstr ""
 
 #: includes/class-publisher.php:470
+#: includes/class-queue.php:437
 msgid "مقصد غیرفعال است؛ ارسال انجام نشد."
 msgstr ""
 
@@ -2093,39 +2149,40 @@ msgstr ""
 msgid "محصول یا تنوع حذف شده است."
 msgstr ""
 
-#: includes/class-publisher.php:485
+#: includes/class-publisher.php:483
 msgid "توکن مقصد در دسترس نیست یا قابل رمزگشایی نیست؛ توکن را دوباره وارد و تست کنید."
 msgstr ""
 
-#: includes/class-publisher.php:593
+#: includes/class-publisher.php:595
 msgid "نتیجه ویرایش نامشخص است."
 msgstr ""
 
-#: includes/class-publisher.php:609
+#: includes/class-publisher.php:611
 msgid "ویرایش پیام توسط API رد شد."
 msgstr ""
 
-#: includes/class-publisher.php:699
+#: includes/class-publisher.php:701
 msgid "نتیجه ارسال نامشخص است."
 msgstr ""
 
-#: includes/class-publisher.php:706
+#: includes/class-publisher.php:708
 msgid "نتیجه ارسال نامشخص است؛ ارسال مجدد خودکار انجام نمی‌شود."
 msgstr ""
 
-#: includes/class-publisher.php:717
+#: includes/class-publisher.php:720
+#: includes/class-publisher.php:728
 msgid "محدودیت نرخ API"
 msgstr ""
 
-#: includes/class-publisher.php:722
+#: includes/class-publisher.php:733
 msgid "ارسال توسط API رد شد."
 msgstr ""
 
-#: includes/class-publisher.php:757
-msgid "توکن مقصد در دسترس نیست؛ حذف پیام انجام نشد."
+#: includes/class-publisher.php:766
+msgid "توکن مقصد در دسترس نیست؛ حذف پیام انجام نشد و توکن باید دوباره وارد شود."
 msgstr ""
 
-#: includes/class-publisher.php:797
+#: includes/class-publisher.php:810
 msgid "حذف پیام راه دور ناموفق بود."
 msgstr ""
 
@@ -2145,23 +2202,23 @@ msgstr ""
 msgid "وظیفه گروهی پایان یافت: %1$d پردازش، %2$d ناموفق از %3$d."
 msgstr ""
 
-#: includes/class-queue.php:484
+#: includes/class-queue.php:516
 msgid "کار صف با نتیجه %s انجام شد."
 msgstr ""
 
-#: includes/class-queue.php:536
+#: includes/class-queue.php:581
 msgid "تلاش مجدد کنترل‌شده پس از %1$d ثانیه: %2$s"
 msgstr ""
 
-#: includes/class-queue.php:577
+#: includes/class-queue.php:622
 msgid "نتیجه کار نامشخص است؛ ارسال مجدد خودکار انجام نمی‌شود: "
 msgstr ""
 
-#: includes/class-queue.php:578
+#: includes/class-queue.php:623
 msgid "کار صف ناموفق بود: "
 msgstr ""
 
-#: includes/class-queue.php:671
+#: includes/class-queue.php:724
 msgid "اجرای کار پیش از پایان مهلت Lease قطع شد؛ نتیجه نامشخص است و ارسال مجدد خودکار انجام نمی‌شود."
 msgstr ""
 

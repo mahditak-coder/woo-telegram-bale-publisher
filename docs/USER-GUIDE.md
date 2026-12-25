@@ -12,13 +12,17 @@ Requires `wctbp_manage_channels` (Administrator by default).
 
 * Add a destination: choose provider (Telegram/Bale), label, bot token, and numeric chat/channel ID.
 * The token is stored encrypted with libsodium (`wctbp-enc:v1:` envelope). It is never displayed back; leave the field empty when editing to keep the existing token.
-* **تست اتصال** checks `getMe` and the destination chat using the saved token, then records the result and updates the connection status. Testing an unsaved form uses the submitted token without storing it in logs or responses.
-* Disabling a destination keeps its configuration and history but stops automatic syncs for it.
-* Deleting a destination requires typing its exact label and is blocked while unfinished jobs for it exist; the confirmation flow locks/cancels remaining work first.
+* **تست اتصال** checks `getMe`, the destination chat and (when supported) `getChatMember` using the saved token, then records the result and updates the connection status. Bale's documented `getChatMember` is requested; if the endpoint is unsupported, the message states honestly that membership could not be verified and first real delivery will confirm. Testing an unsaved form uses the submitted token without storing it in logs or responses. A slow test result is discarded if the token/chat changed while it was in flight.
+* **AUTH_KEY change / reconnect:** if `AUTH_KEY` changes or the stored token cannot be decrypted, the destination shows `needs_reconnect`, is blocked from activation and metadata-only save, and dashboard shows a warning. Enter the bot token again, save and retest; queued jobs fail with `token_unavailable` and make no API call until reconnected.
+* **Concurrent edits:** save, activate/deactivate and delete take a destination lock; concurrent requests may show a temporary “destination is busy” message and can be retried.
+* Disabling a destination keeps its configuration and history, stops automatic syncs and cancels its pending jobs.
+* Deleting a destination requires typing its exact label and is blocked while unfinished jobs for it exist. Pending jobs are canceled; any job that was already `running` becomes `unknown` (`destination_deleted_ambiguous`) so an ambiguous remote outcome stays visible for manual review rather than being silently hidden. Event history is kept.
 
 ## 2. Templates (`قالب پیام‌ها`)
 
 Requires `wctbp_manage_channels`.
+
+Provider-specific behavior: Telegram-only parameters (`disable_web_page_preview`, `supports_streaming`) are sent only to Telegram; Bale requests use documented shared fields. Bale rate limits are conservative plugin-side throttles (minimum 1000 ms interval, 20 per minute) rather than values published by Bale.
 
 * System default templates exist per provider (text and media) and cannot be deleted. Editing a system template is allowed; **بازنشانی پیش‌فرض‌ها** recreates missing defaults.
 * Supported placeholders include product title, price, sale price, stock status, link, brand, short description, attributes and provider-specific CTAs. Unknown placeholders are rejected with a clear error.
@@ -35,7 +39,7 @@ Requires `wctbp_publish_products` (Administrator and Shop Manager by default).
 * Per-destination state is shown for each product/variation: pending, published, unpublished, failed, unknown, needs_review or not synced.
 * **توقف** pauses automatic sync for that product/destination; **ادامه** resumes it.
 * **انتشار مجدد** removes the known old message (deleteMessage) and queues a fresh send. If deletion of the old message fails definitively, the new send is not issued blindly and the state surfaces the error.
-* **توقف/حذف** permanently deletes the published message and marks the state unpublished. A later sync creates a new message.
+* **توقف/حذف** permanently deletes the published message and marks the state unpublished. A later sync creates a new message. If a media/type-change resync deletes the old message and the following send is ambiguous, the state becomes `unknown` with the deleted remote id cleared and no automatic resend; if the send is rate-limited, the cleared remote id is persisted and a retry sends once without deleting again; if the delete itself is ambiguous, the old remote id is kept and no new send occurs.
 * **نامشخص / نیازمند بازبینی**: use **تأیید منتشرشده** with the remote message ID (and kind `text|photo|video`) after verifying the message exists, or **تأیید حذف/عدم انتشار** if it does not. Confirmed removal makes the state eligible for the next sync.
 * Failed jobs can be retried manually (`تلاش مجدد`) only after review; automatic retry is limited to rate-limit/temporary transient errors with bounded attempts and backoff.
 
@@ -64,7 +68,7 @@ Requires `wctbp_manage_channels`.
   * Steps: templates → channels → options → states → meta → jobs → tasks, with a stored cursor and composite cursor for post meta.
   * Legacy tokens that can be decrypted are re-encrypted in the new envelope; undecryptable tokens mark the destination `needs_reconnect` and inactive.
   * Legacy pending/running/unknown jobs, tasks and campaigns are imported as `needs_review`, unscheduled, and are never resumed automatically.
-  * Running the migration again is idempotent; already-mapped rows are skipped or updated by legacy ID maps.
+  * Running the migration again is idempotent; already-mapped rows are skipped or updated by legacy ID maps. Only one migration batch can run at a time (a concurrent attempt gets a “migration already running” message).
 
 ## Uninstall
 

@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace WCTBP\Tests\Integration;
 
+use WCTBP\Destinations;
 use WCTBP\Events;
 use WCTBP\Plugin;
 use WCTBP\Publisher;
@@ -447,6 +448,160 @@ final class QueueTest extends IntegrationTestCase
         $this->assertSame('completed', $row->status);
         $this->assertSame(1, (int) $row->failed);
         $this->assertNotEmpty((string) $row->last_error);
+    }
+
+    public function testDestinationLockContentionLeavesJobPendingWithoutAttemptOrApiCall(): void
+    {
+        $dest = $this->makeDestination('telegram');
+        $productId = $this->makeProduct(['name' => 'کالای قفل مقصد', 'price' => '26000']);
+        $jobId = $this->assertQueued(Publisher::sync($productId, 0, $dest['id'], 'manual', 0, true));
+        $conn = $this->secondConnection();
+        $lockName = 'wctbp_dest_' . $dest['id'];
+        add_filter('wctbp_destination_lock_timeout', '__return_zero', 10, 2);
+        try {
+            $this->holdLock($conn, $lockName);
+            Queue::processJob($jobId);
+        } finally {
+            $this->releaseLockOn($conn, $lockName);
+            $conn->close();
+            remove_filter('wctbp_destination_lock_timeout', '__return_zero', 10);
+        }
+
+        $blocked = $this->job($jobId);
+        $this->assertSame('pending', $blocked->status);
+        $this->assertSame(0, (int) $blocked->attempts, 'lock contention must not consume an attempt');
+        $this->assertSame('', (string) $blocked->result_code);
+        $this->assertNotNull($blocked->next_attempt_at);
+        $this->assertSame(0, $this->http->count('sendMessage'));
+        $this->assertSame('pending', $this->state($dest['id'], $productId)->state);
+
+        global $wpdb;
+        $wpdb->update(
+            Plugin::table('jobs'),
+            ['next_attempt_at' => gmdate('Y-m-d H:i:s', time() - 5)],
+            ['id' => $jobId],
+            ['%s'],
+            ['%d']
+        );
+        $this->http->when('sendMessage', HttpMock::ok(['message_id' => 2601]));
+        Queue::processJob($jobId);
+        $this->assertSame('success', $this->job($jobId)->status);
+        $this->assertSame('2601', $this->state($dest['id'], $productId)->remote_message_id);
+    }
+
+    public function testRecoverySkipsRunningJobAndStaleTaskHeldByLiveWorkers(): void
+    {
+        global $wpdb;
+        $dest = $this->makeDestination('telegram');
+        $productId = $this->makeProduct(['name' => 'کالای کارگر زنده', 'price' => '27000']);
+        $jobId = $this->assertQueued(Publisher::sync($productId, 0, $dest['id'], 'manual', 0, true));
+        $wpdb->update(
+            Plugin::table('jobs'),
+            [
+                'status' => 'running',
+                'attempts' => 1,
+                'lease_owner' => 'live-worker',
+                'lease_expires_at' => gmdate('Y-m-d H:i:s', time() - 30),
+            ],
+            ['id' => $jobId],
+            ['%s', '%d', '%s', '%s'],
+            ['%d']
+        );
+        $task = Queue::createTask('bulk', [
+            'pairs' => [['product_id' => $productId, 'variation_id' => 0]],
+            'destination_ids' => [$dest['id']],
+            'operation' => 'sync',
+        ]);
+        $this->assertTrue($task['ok'] ?? false);
+        $taskId = (int) $task['id'];
+        $wpdb->update(
+            Plugin::table('tasks'),
+            ['status' => 'running', 'updated_at' => gmdate('Y-m-d H:i:s', time() - 700)],
+            ['id' => $taskId],
+            ['%s', '%s'],
+            ['%d']
+        );
+
+        $conn = $this->secondConnection();
+        $jobLock = 'wctbp_job_' . $jobId;
+        $taskLock = 'wctbp_task_' . $taskId;
+        try {
+            $this->holdLock($conn, $jobLock);
+            $this->holdLock($conn, $taskLock);
+            Queue::recover();
+            $this->assertSame('running', $this->job($jobId)->status, 'a live worker job lock must prevent lease reclassification');
+            $this->assertSame('running', $this->getTask($taskId)->status, 'a live worker task lock must prevent stale reset');
+            $this->assertSame('pending', $this->state($dest['id'], $productId)->state);
+            $this->assertSame(0, $this->http->count('sendMessage'));
+
+            $this->releaseLockOn($conn, $jobLock);
+            Queue::recover();
+            $expired = $this->job($jobId);
+            $this->assertSame('unknown', $expired->status);
+            $this->assertSame('lease_expired', $expired->result_code);
+            $this->assertSame('unknown', $this->state($dest['id'], $productId)->state);
+            $this->assertSame('running', $this->getTask($taskId)->status, 'task lock still held by live worker');
+
+            $this->releaseLockOn($conn, $taskLock);
+            Queue::recover();
+            $this->assertSame('pending', $this->getTask($taskId)->status);
+        } finally {
+            $this->releaseLockOn($conn, $jobLock);
+            $this->releaseLockOn($conn, $taskLock);
+            $conn->close();
+        }
+    }
+
+    public function testDestinationInactiveOrDeletedRaceFailsJobWithoutApiAndPreservesState(): void
+    {
+        $dest = $this->makeDestination('telegram');
+        $productId = $this->makeProduct(['name' => 'کالای مقصد غیرفعال', 'price' => '28000']);
+        $jobId = $this->assertQueued(Publisher::sync($productId, 0, $dest['id'], 'manual', 0, true));
+        global $wpdb;
+        // Simulate a race where the destination was switched off after enqueue
+        // but before cancellation logic ran.
+        $wpdb->update(Plugin::table('destinations'), ['is_active' => 0], ['id' => $dest['id']], ['%d'], ['%d']);
+        Queue::processJob($jobId);
+        $job = $this->job($jobId);
+        $this->assertSame('failed', $job->status);
+        $this->assertSame('destination_inactive', $job->result_code);
+        $this->assertSame(0, $this->http->count('sendMessage'));
+        $this->assertSame('pending', $this->state($dest['id'], $productId)->state, 'skip_state must preserve the queued state for review');
+
+        $dest2 = $this->makeDestination('telegram');
+        $product2 = $this->makeProduct(['name' => 'کالای مقصد حذف‌شده', 'price' => '29000']);
+        $job2 = $this->assertQueued(Publisher::sync($product2, 0, $dest2['id'], 'manual', 0, true));
+        $wpdb->delete(Plugin::table('destinations'), ['id' => $dest2['id']], ['%d']);
+        Queue::processJob($job2);
+        $missing = $this->job($job2);
+        $this->assertSame('failed', $missing->status);
+        $this->assertSame('destination_missing', $missing->result_code);
+        $this->assertSame(0, $this->http->count('sendMessage'));
+    }
+
+    public function testTransportTimeoutContainingTokenIsRedactedFromJobStateAndEvents(): void
+    {
+        global $wpdb;
+        $dest = $this->makeDestination('telegram');
+        $token = $dest['token'];
+        $productId = $this->makeProduct(['name' => 'کالای نشت توکن', 'price' => '30000']);
+        $this->http->handler('sendMessage', static function () use ($token): \WP_Error {
+            return new \WP_Error('http_request_failed', 'cURL error 28: timed out for https://api.telegram.org/bot' . $token . '/sendMessage');
+        });
+        $jobId = $this->assertQueued(Publisher::sync($productId, 0, $dest['id'], 'manual', 0, true));
+        Queue::processJob($jobId);
+        $job = $this->job($jobId);
+        $this->assertSame('unknown', $job->status);
+        $this->assertStringNotContainsString($token, (string) $job->last_error);
+        $this->assertStringContainsString('[REDACTED]', (string) $job->last_error);
+        $state = $this->state($dest['id'], $productId);
+        $this->assertStringNotContainsString($token, (string) $state->last_error);
+        foreach (Events::recent(10, $dest['id']) as $event) {
+            $this->assertStringNotContainsString($token, (string) $event->message);
+            $this->assertStringNotContainsString($token, (string) $event->context_json);
+        }
+        $allEvents = (string) wp_json_encode($wpdb->get_results('SELECT * FROM ' . Plugin::table('events'), ARRAY_A));
+        $this->assertStringNotContainsString($token, $allEvents);
     }
 
     private function getTask(int $id): object

@@ -480,9 +480,11 @@ final class Publisher
         $state = States::get($destinationId, $productId, $variationId);
         $token = Destinations::token($destinationId);
         if ($token === '') {
+            $message = __('توکن مقصد در دسترس نیست یا قابل رمزگشایی نیست؛ توکن را دوباره وارد و تست کنید.', 'woo-telegram-bale-publisher');
+            Destinations::markNeedsReconnect($destinationId, $message);
             return self::failure(
                 'token_unavailable',
-                __('توکن مقصد در دسترس نیست یا قابل رمزگشایی نیست؛ توکن را دوباره وارد و تست کنید.', 'woo-telegram-bale-publisher'),
+                $message,
                 true,
                 false,
                 self::preserveStatePatch($state, 'failed')
@@ -708,6 +710,15 @@ final class Publisher
             ];
         }
         if (!empty($send['retryable'])) {
+            $retryPatch = [];
+            if ($prePatch) {
+                // The previous message was already deleted before this send
+                // was rate-limited/deferred. Persist that fact so a retry or
+                // manual reconciliation never points at the deleted message.
+                $retryPatch = array_merge(self::baseStatePatch('pending', $state), $prePatch);
+                $retryPatch['state'] = 'pending';
+                $retryPatch['last_error'] = Crypto::redact((string) ($send['error'] ?? __('محدودیت نرخ API', 'woo-telegram-bale-publisher')), $token);
+            }
             return [
                 'ok' => false,
                 'ambiguous' => false,
@@ -716,7 +727,7 @@ final class Publisher
                 'result_code' => (string) ($send['result_code'] ?? 'rate_limited'),
                 'error' => Crypto::redact((string) ($send['error'] ?? __('محدودیت نرخ API', 'woo-telegram-bale-publisher')), $token),
                 'retry_after' => (int) ($send['retry_after'] ?? 0),
-                'state_patch' => [],
+                'state_patch' => $retryPatch,
             ];
         }
         $error = Crypto::redact((string) ($send['error'] ?? __('ارسال توسط API رد شد.', 'woo-telegram-bale-publisher')), $token);
@@ -752,9 +763,11 @@ final class Publisher
         }
         $token = Destinations::token($destinationId);
         if ($token === '') {
+            $message = __('توکن مقصد در دسترس نیست؛ حذف پیام انجام نشد و توکن باید دوباره وارد شود.', 'woo-telegram-bale-publisher');
+            Destinations::markNeedsReconnect($destinationId, $message);
             return self::failure(
                 'token_unavailable',
-                __('توکن مقصد در دسترس نیست؛ حذف پیام انجام نشد.', 'woo-telegram-bale-publisher'),
+                $message,
                 true,
                 false,
                 self::preserveStatePatch($state, $state ? (string) $state->state : 'failed')

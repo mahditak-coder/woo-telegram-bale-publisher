@@ -6,8 +6,10 @@ namespace WCTBP\Tests\Integration;
 use WCTBP\Crypto;
 use WCTBP\Destinations;
 use WCTBP\Events;
+use WCTBP\Plugin;
 use WCTBP\Publisher;
 use WCTBP\Providers;
+use WCTBP\Queue;
 use WCTBP\States;
 
 final class DestinationTest extends IntegrationTestCase
@@ -156,7 +158,8 @@ final class DestinationTest extends IntegrationTestCase
         $this->assertNull($row->verified_at);
         $this->assertSame('failed', $row->last_test_status);
 
-        // Bale API does not expose getChatMember; the message must say so honestly.
+        // Bale documents getChatMember in its official Bot API docs, so the
+        // real connection test requests it and reports confirmed membership.
         $bale = $this->makeDestination('bale');
         $this->http->reset();
         $this->baleBasics();
@@ -166,12 +169,189 @@ final class DestinationTest extends IntegrationTestCase
         $this->assertTrue($baleResult['ok']);
         $this->assertSame('verified', $baleResult['status']);
         $methods = array_column($this->http->requests, 'method');
-        $this->assertSame(['getMe', 'getChat'], $methods, 'Bale must not call getChatMember');
-        $this->assertStringContainsString('ارائه نمی‌کند', $baleResult['message']);
-        $this->assertStringNotContainsString('تأیید شد', $baleResult['message']);
+        $this->assertSame(['getMe', 'getChat', 'getChatMember'], $methods);
+        $this->assertStringContainsString('bale_phpunit_bot', $baleResult['message']);
+        $this->assertStringContainsString('Bale PHPUnit Channel', $baleResult['message']);
+        $this->assertStringContainsString('تأیید شد', $baleResult['message']);
         foreach ($this->http->requests as $request) {
             $this->assertStringStartsWith('https://tapi.bale.ai/bot' . $bale['token'] . '/', $request['url']);
         }
+    }
+
+    public function testBaleConnectionTestHandlesUnsupportedGetChatMemberGracefully(): void
+    {
+        $bale = $this->makeDestination('bale');
+        $this->http->when('getMe', HttpMock::ok(['id' => 987654321, 'username' => 'bale_phpunit_bot']));
+        $this->http->when('getChat', HttpMock::ok(['id' => 123456789, 'title' => 'Bale PHPUnit Channel']));
+        // Empty 404 body is classified as an unsupported endpoint (no JSON description).
+        $this->http->when('getChatMember', HttpMock::raw(404, ''));
+        $provider = Providers::get('bale');
+        $this->assertNotNull($provider);
+        $result = $provider->test($this->row($bale['id']), $bale['token']);
+        $this->assertTrue($result['ok']);
+        $this->assertSame('verified', $result['status']);
+        $this->assertSame(['getMe', 'getChat', 'getChatMember'], array_column($this->http->requests, 'method'));
+        $this->assertStringContainsString('ارائه نکرد', $result['message']);
+        $this->assertStringNotContainsString('تأیید شد', $result['message']);
+    }
+
+    public function testTamperedTokenRequiresReconnectAndBlocksActivationAndDelivery(): void
+    {
+        global $wpdb;
+        $dest = $this->makeDestination('telegram');
+        $table = Plugin::table('destinations');
+        $originalEnc = (string) Destinations::get($dest['id'])->credentials_enc;
+        $tampered = 'wctbp-enc:v1:' . base64_encode(str_repeat("\x00", 60));
+        $wpdb->update(
+            $table,
+            [
+                'is_active' => 0,
+                'verified_at' => Plugin::nowUtc(),
+                'last_test_status' => 'verified',
+                'credentials_enc' => $tampered,
+            ],
+            ['id' => $dest['id']],
+            ['%d', '%s', '%s', '%s'],
+            ['%d']
+        );
+        $row = $this->row($dest['id']);
+        $this->assertSame('', Destinations::token($dest['id']));
+        $this->assertFalse(Destinations::tokenConfigured($row));
+        $this->assertSame('needs_reconnect', Destinations::connectionStatus($row));
+
+        // Activation is rejected while the stored token cannot be decrypted.
+        $activate = Destinations::setActive($dest['id'], true);
+        $this->assertFalse($activate['ok'] ?? true);
+        $this->assertStringContainsString('قابل رمزگشایی نیست', (string) $activate['error']);
+        $this->assertSame(0, (int) $this->row($dest['id'])->is_active);
+
+        // Saving metadata without supplying a new token is rejected.
+        $saveWithoutToken = Destinations::save([
+            'id' => $dest['id'],
+            'provider' => 'telegram',
+            'label' => 'Changed Label',
+            'chat_id' => $dest['chat_id'],
+            'token' => '',
+            'is_active' => true,
+        ]);
+        $this->assertFalse($saveWithoutToken['ok']);
+        $this->assertSame($tampered, (string) $this->row($dest['id'])->credentials_enc);
+
+        // A stale test result for old credentials must never mark the tampered row verified.
+        $wpdb->update($table, ['last_test_status' => 'needs_reconnect', 'verified_at' => null], ['id' => $dest['id']], ['%s', '%s'], ['%d']);
+        Destinations::recordTest($dest['id'], true, 'verified', 'stale', '', $originalEnc);
+        $this->assertSame('needs_reconnect', $this->row($dest['id'])->last_test_status);
+        $this->assertNull($this->row($dest['id'])->verified_at);
+
+        // Supplying a new token recovers the destination and resets verification.
+        $newToken = '123456789:AA_new_token_for_reconnect_test_12345';
+        $saved = Destinations::save([
+            'id' => $dest['id'],
+            'provider' => 'telegram',
+            'label' => 'Reconnected',
+            'chat_id' => $dest['chat_id'],
+            'token' => $newToken,
+            'is_active' => false,
+        ]);
+        $this->assertTrue($saved['ok'] ?? false, (string) ($saved['error'] ?? ''));
+        $reconnected = $this->row($dest['id']);
+        $this->assertSame($newToken, Destinations::token($dest['id']));
+        $this->assertSame('unverified', $reconnected->last_test_status);
+        $this->assertNull($reconnected->verified_at);
+        $this->assertTrue(Destinations::setActive($dest['id'], true)['ok'] ?? false);
+
+        // A queued job hitting an undecryptable token fails closed and marks the
+        // destination for reconnect without making any API request.
+        $productId = $this->makeProduct(['name' => 'کالای توکن خراب', 'price' => '31000']);
+        $jobId = $this->assertQueued(Publisher::sync($productId, 0, $dest['id'], 'manual', 0, true));
+        $wpdb->update($table, ['credentials_enc' => $tampered], ['id' => $dest['id']], ['%s'], ['%d']);
+        Queue::processJob($jobId);
+        $job = $this->job($jobId);
+        $this->assertSame('failed', $job->status);
+        $this->assertSame('token_unavailable', $job->result_code);
+        $this->assertSame(0, $this->http->count('sendMessage'));
+        $after = $this->row($dest['id']);
+        $this->assertSame('needs_reconnect', Destinations::connectionStatus($after));
+        $this->assertSame('needs_reconnect', $after->last_test_status);
+        $this->assertNull($after->verified_at);
+        $this->assertSame('failed', $this->state($dest['id'], $productId)->state);
+    }
+
+    public function testDestinationMutationLocksBlockConcurrentRequests(): void
+    {
+        $dest = $this->makeDestination('telegram');
+        $conn = $this->secondConnection();
+        $lockName = 'wctbp_dest_' . $dest['id'];
+        add_filter('wctbp_destination_lock_timeout', '__return_zero', 10, 2);
+        try {
+            $this->holdLock($conn, $lockName);
+
+            $save = Destinations::save([
+                'id' => $dest['id'],
+                'provider' => 'telegram',
+                'label' => 'Blocked Rename',
+                'chat_id' => $dest['chat_id'],
+                'token' => '',
+                'is_active' => true,
+            ]);
+            $this->assertFalse($save['ok']);
+            $this->assertStringContainsString('در حال پردازش', (string) $save['error']);
+            $this->assertNotSame('Blocked Rename', $this->row($dest['id'])->label);
+
+            $toggle = Destinations::setActive($dest['id'], false);
+            $this->assertFalse($toggle['ok']);
+            $this->assertStringContainsString('در حال پردازش', (string) $toggle['error']);
+            $this->assertSame(1, (int) $this->row($dest['id'])->is_active);
+
+            $delete = Destinations::delete($dest['id']);
+            $this->assertFalse($delete['ok']);
+            $this->assertStringContainsString('در حال پردازش', (string) $delete['error']);
+            $this->assertNotNull(Destinations::get($dest['id']));
+        } finally {
+            $this->releaseLockOn($conn, $lockName);
+            $conn->close();
+            remove_filter('wctbp_destination_lock_timeout', '__return_zero', 10);
+        }
+
+        // Once the contention clears the same mutations succeed normally.
+        $toggle = Destinations::setActive($dest['id'], false);
+        $this->assertTrue($toggle['ok'] ?? false);
+        $this->assertSame(0, (int) $this->row($dest['id'])->is_active);
+        $delete = Destinations::delete($dest['id']);
+        $this->assertTrue($delete['ok'] ?? false);
+        $this->assertNull(Destinations::get($dest['id']));
+    }
+
+    public function testDeletingDestinationMarksRunningJobUnknownInsteadOfCanceling(): void
+    {
+        global $wpdb;
+        $dest = $this->makeDestination('telegram');
+        $productId = $this->makeProduct(['name' => 'کالای حذف مقصد', 'price' => '33000']);
+        $jobId = $this->assertQueued(Publisher::sync($productId, 0, $dest['id'], 'manual', 0, true));
+        $wpdb->update(
+            Plugin::table('jobs'),
+            [
+                'status' => 'running',
+                'attempts' => 1,
+                'lease_owner' => 'live-worker',
+                'lease_expires_at' => gmdate('Y-m-d H:i:s', time() + 300),
+                'active_dedupe_key' => 'dest:' . $dest['id'] . ':prod:' . $productId . ':var:0',
+            ],
+            ['id' => $jobId],
+            ['%s', '%d', '%s', '%s', '%s'],
+            ['%d']
+        );
+        States::upsert($dest['id'], $productId, 0, ['state' => 'pending']);
+
+        $deleted = Destinations::delete($dest['id']);
+        $this->assertTrue($deleted['ok'] ?? false);
+        $job = $this->job($jobId);
+        $this->assertSame('unknown', $job->status, 'a running job with unknown remote outcome must stay visible for review');
+        $this->assertSame('destination_deleted_ambiguous', $job->result_code);
+        $this->assertNull($job->active_dedupe_key);
+        $this->assertNull($job->next_attempt_at);
+        $this->assertNull($this->state($dest['id'], $productId));
+        $this->assertNull(Destinations::get($dest['id']));
     }
 
     public function testFailedTestAndEventsNeverLeakTokens(): void

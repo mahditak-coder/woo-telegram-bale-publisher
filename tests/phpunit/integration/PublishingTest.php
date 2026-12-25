@@ -388,6 +388,186 @@ final class PublishingTest extends IntegrationTestCase
         }
     }
 
+    public function testProviderPayloadsAreCapabilityGatedForTelegramAndBale(): void
+    {
+        $this->http->when('sendMessage', HttpMock::ok(['message_id' => 11]));
+        $this->http->when('sendMessage', HttpMock::ok(['message_id' => 12]));
+        $this->http->when('sendVideo', HttpMock::ok(['message_id' => 21]));
+        $this->http->when('sendVideo', HttpMock::ok(['message_id' => 22]));
+        $telegram = \WCTBP\Providers::get('telegram');
+        $bale = \WCTBP\Providers::get('bale');
+        $this->assertNotNull($telegram);
+        $this->assertNotNull($bale);
+        $payload = [
+            'text' => 'متن آزمایشی',
+            'button_url' => 'https://shop.example.test/product/1',
+            'video_url' => 'https://shop.example.test/video.mp4',
+        ];
+        $this->assertTrue($telegram->send('tg_tok', '-1001', 'text', $payload)['ok']);
+        $this->assertTrue($bale->send('bale_tok', '@bale', 'text', $payload)['ok']);
+        $this->assertTrue($telegram->send('tg_tok', '-1001', 'video', $payload)['ok']);
+        $this->assertTrue($bale->send('bale_tok', '@bale', 'video', $payload)['ok']);
+
+        $textCalls = $this->http->calls('sendMessage');
+        $this->assertCount(2, $textCalls);
+        $this->assertArrayHasKey('disable_web_page_preview', $textCalls[0]['body']);
+        $this->assertSame('false', $textCalls[0]['body']['disable_web_page_preview']);
+        $this->assertArrayNotHasKey('disable_web_page_preview', $textCalls[1]['body'], 'Bale docs omit disable_web_page_preview');
+        $this->assertArrayHasKey('reply_markup', $textCalls[0]['body']);
+        $this->assertArrayHasKey('reply_markup', $textCalls[1]['body']);
+
+        $videoCalls = $this->http->calls('sendVideo');
+        $this->assertCount(2, $videoCalls);
+        $this->assertSame('true', $videoCalls[0]['body']['supports_streaming']);
+        $this->assertArrayNotHasKey('supports_streaming', $videoCalls[1]['body'], 'Bale docs omit supports_streaming');
+    }
+
+    public function testResyncAmbiguousSendAfterDeleteClearsRemoteIdAndNeverAutoResends(): void
+    {
+        $dest = $this->makeDestination('telegram');
+        $productId = $this->makeProduct(['name' => 'کالای ارسال نامشخص پس از حذف', 'price' => '52000']);
+        $this->http->when('sendMessage', HttpMock::ok(['message_id' => 601]));
+        Queue::processJob($this->assertQueued(Publisher::sync($productId, 0, $dest['id'], 'manual', 0, true)));
+        $this->assertSame('601', $this->state($dest['id'], $productId)->remote_message_id);
+
+        $attachmentId = $this->makeAttachment('image/jpeg', 'ambiguous.jpg');
+        $product = wc_get_product($productId);
+        $product->set_image_id($attachmentId);
+        $product->save();
+
+        $this->http->when('deleteMessage', HttpMock::ok(true));
+        $this->http->when('sendPhoto', HttpMock::timeout());
+        $jobId = $this->assertQueued(Publisher::sync($productId, 0, $dest['id'], 'product_change', 0, true));
+        $this->assertSame('resync', $this->job($jobId)->operation);
+        Queue::processJob($jobId);
+
+        $job = $this->job($jobId);
+        $this->assertSame('unknown', $job->status);
+        $this->assertSame('unknown_transport', $job->result_code);
+        $this->assertSame(1, (int) $job->attempts);
+        $this->assertSame(1, $this->http->count('deleteMessage'));
+        $this->assertSame(1, $this->http->count('sendPhoto'));
+        $state = $this->state($dest['id'], $productId);
+        $this->assertSame('unknown', $state->state);
+        $this->assertSame('', $state->remote_message_id, 'deleted remote id must be cleared before ambiguous resend');
+        $this->assertSame('', $state->remote_kind);
+        $this->assertSame('', $state->remote_media_identity);
+        $this->assertNotEmpty($state->last_error);
+
+        // Re-running the finished unknown job must never trigger another delete or send.
+        Queue::processJob($jobId);
+        $this->assertSame(1, $this->http->count('deleteMessage'));
+        $this->assertSame(1, $this->http->count('sendPhoto'));
+        $this->assertSame('unknown', $this->job($jobId)->status);
+    }
+
+    public function testResyncRetryableSendAfterDeletePersistsClearedRemoteIdAndSendsOnceOnRetry(): void
+    {
+        global $wpdb;
+        $dest = $this->makeDestination('telegram');
+        $productId = $this->makeProduct(['name' => 'کالای تلاش مجدد پس از حذف', 'price' => '53000']);
+        $this->http->when('sendMessage', HttpMock::ok(['message_id' => 602]));
+        Queue::processJob($this->assertQueued(Publisher::sync($productId, 0, $dest['id'], 'manual', 0, true)));
+
+        $attachmentId = $this->makeAttachment('image/jpeg', 'retryable.jpg');
+        $product = wc_get_product($productId);
+        $product->set_image_id($attachmentId);
+        $product->save();
+
+        $this->http->when('deleteMessage', HttpMock::ok(true));
+        $this->http->when('sendPhoto', HttpMock::rateLimited(5));
+        $this->http->when('sendPhoto', HttpMock::ok(['message_id' => 702]));
+        $jobId = $this->assertQueued(Publisher::sync($productId, 0, $dest['id'], 'product_change', 0, true));
+        Queue::processJob($jobId);
+
+        $retry = $this->job($jobId);
+        $this->assertSame('pending', $retry->status);
+        $this->assertSame('rate_limited', $retry->result_code);
+        $this->assertSame(1, (int) $retry->attempts);
+        $this->assertSame(1, $this->http->count('deleteMessage'));
+        $this->assertSame(1, $this->http->count('sendPhoto'));
+        $state = $this->state($dest['id'], $productId);
+        $this->assertSame('pending', $state->state);
+        $this->assertSame('', $state->remote_message_id, 'persisted state must not keep the already deleted id');
+        $this->assertSame('', $state->remote_kind);
+        $this->assertSame('', $state->remote_media_identity);
+
+        $wpdb->update(
+            \WCTBP\Plugin::table('jobs'),
+            ['next_attempt_at' => gmdate('Y-m-d H:i:s', time() - 5)],
+            ['id' => $jobId],
+            ['%s'],
+            ['%d']
+        );
+        Queue::processJob($jobId);
+        $done = $this->job($jobId);
+        $this->assertSame('success', $done->status);
+        $this->assertSame(2, (int) $done->attempts);
+        $this->assertSame(1, $this->http->count('deleteMessage'), 'retry must not delete an already deleted message');
+        $this->assertSame(2, $this->http->count('sendPhoto'), 'one rate-limited attempt + one successful send');
+        $final = $this->state($dest['id'], $productId);
+        $this->assertSame('published', $final->state);
+        $this->assertSame('702', $final->remote_message_id);
+        $this->assertSame('photo', $final->remote_kind);
+        $this->assertStringStartsWith('photo|', $final->remote_media_identity);
+        $this->assertStringNotContainsString('602', (string) wp_json_encode($final));
+    }
+
+    public function testResyncDefinitiveSendFailureAfterDeleteClearsRemoteIdAndMarksFailed(): void
+    {
+        $dest = $this->makeDestination('telegram');
+        $productId = $this->makeProduct(['name' => 'کالای رد ارسال پس از حذف', 'price' => '54000']);
+        $this->http->when('sendMessage', HttpMock::ok(['message_id' => 603]));
+        Queue::processJob($this->assertQueued(Publisher::sync($productId, 0, $dest['id'], 'manual', 0, true)));
+
+        $attachmentId = $this->makeAttachment('image/jpeg', 'rejected.jpg');
+        $product = wc_get_product($productId);
+        $product->set_image_id($attachmentId);
+        $product->save();
+
+        $this->http->when('deleteMessage', HttpMock::ok(true));
+        $this->http->when('sendPhoto', HttpMock::apiError(400, 'Bad Request: wrong file identifier', 200));
+        $jobId = $this->assertQueued(Publisher::sync($productId, 0, $dest['id'], 'product_change', 0, true));
+        Queue::processJob($jobId);
+
+        $job = $this->job($jobId);
+        $this->assertSame('failed', $job->status);
+        $this->assertSame('api_rejected', $job->result_code);
+        $state = $this->state($dest['id'], $productId);
+        $this->assertSame('failed', $state->state);
+        $this->assertSame('', $state->remote_message_id);
+        $this->assertSame('', $state->remote_kind);
+        $this->assertStringContainsString('wrong file identifier', (string) $state->last_error);
+        $this->assertSame(1, $this->http->count('deleteMessage'));
+        $this->assertSame(1, $this->http->count('sendPhoto'));
+    }
+
+    public function testResyncAmbiguousDeleteFailurePreservesRemoteIdAndDoesNotSend(): void
+    {
+        $dest = $this->makeDestination('telegram');
+        $productId = $this->makeProduct(['name' => 'کالای حذف نامشخص', 'price' => '55000']);
+        $this->http->when('sendMessage', HttpMock::ok(['message_id' => 604]));
+        Queue::processJob($this->assertQueued(Publisher::sync($productId, 0, $dest['id'], 'manual', 0, true)));
+
+        $attachmentId = $this->makeAttachment('image/jpeg', 'delete-fail.jpg');
+        $product = wc_get_product($productId);
+        $product->set_image_id($attachmentId);
+        $product->save();
+
+        $this->http->when('deleteMessage', HttpMock::timeout());
+        $jobId = $this->assertQueued(Publisher::sync($productId, 0, $dest['id'], 'product_change', 0, true));
+        Queue::processJob($jobId);
+
+        $job = $this->job($jobId);
+        $this->assertSame('unknown', $job->status);
+        $this->assertSame('unknown_transport', $job->result_code);
+        $this->assertSame('unknown', $this->state($dest['id'], $productId)->state);
+        $this->assertSame('604', $this->state($dest['id'], $productId)->remote_message_id, 'ambiguous delete must keep the last known remote id');
+        $this->assertSame('text', $this->state($dest['id'], $productId)->remote_kind);
+        $this->assertSame(1, $this->http->count('deleteMessage'));
+        $this->assertSame(0, $this->http->count('sendPhoto'), 'must never send a new message while delete outcome is ambiguous');
+    }
+
     private function makeAttachment(string $mime, string $filename): int
     {
         $id = wp_insert_attachment([

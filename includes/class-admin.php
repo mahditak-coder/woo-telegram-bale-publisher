@@ -219,12 +219,16 @@ final class Admin
         $destinations = Destinations::all();
         $active = 0;
         $verified = 0;
+        $reconnect = 0;
         foreach ($destinations as $destination) {
             if ((int) $destination->is_active === 1) {
                 $active++;
             }
-            if (!empty($destination->verified_at)) {
+            $status = Destinations::connectionStatus($destination);
+            if ($status === 'verified') {
                 $verified++;
+            } elseif ($status === 'needs_reconnect') {
+                $reconnect++;
             }
         }
         $states = States::countByState();
@@ -236,8 +240,22 @@ final class Admin
             __('داشبورد انتشار تلگرام و بله', 'woo-telegram-bale-publisher'),
             __('منبع قیمت، محصول و موجودی فقط ووکامرس است؛ این افزونه پیام‌ها را در چند کانال مستقل منتشر و همگام می‌کند.', 'woo-telegram-bale-publisher')
         );
+        if ($reconnect > 0) {
+            echo '<div class="notice notice-error"><p>'
+                . esc_html(sprintf(
+                    /* translators: %d: number of destinations whose stored token cannot be decrypted. */
+                    __('توکن ذخیره‌شده در %d مقصد قابل رمزگشایی نیست (مثلاً پس از تغییر AUTH_KEY). تا ورود مجدد توکن، ارسالی انجام نمی‌شود.', 'woo-telegram-bale-publisher'),
+                    $reconnect
+                ))
+                . ' <a class="button" href="' . esc_url(admin_url('admin.php?page=wctbp-channels')) . '">' . esc_html__('مقصدها', 'woo-telegram-bale-publisher') . '</a></p></div>';
+        }
         echo '<div class="wctbp-cards">';
-        self::statCard(__('مقصدهای فعال', 'woo-telegram-bale-publisher'), $active . ' / ' . count($destinations), __('تأییدشده: ', 'woo-telegram-bale-publisher') . $verified);
+        self::statCard(
+            __('مقصدهای فعال', 'woo-telegram-bale-publisher'),
+            $active . ' / ' . count($destinations),
+            __('تأییدشده: ', 'woo-telegram-bale-publisher') . $verified
+                . ($reconnect > 0 ? ' · ' . __('نیازمند ورود مجدد توکن: ', 'woo-telegram-bale-publisher') . $reconnect : '')
+        );
         self::statCard(__('منتشرشده', 'woo-telegram-bale-publisher'), (string) ($states['published'] ?? 0), __('در همه مقصدها', 'woo-telegram-bale-publisher'));
         self::statCard(__('نیازمند بررسی', 'woo-telegram-bale-publisher'), (string) (($states['unknown'] ?? 0) + ($states['needs_review'] ?? 0)), __('نامشخص یا بازبینی', 'woo-telegram-bale-publisher'));
         self::statCard(__('صف در انتظار/جاری', 'woo-telegram-bale-publisher'), (string) (($jobs['pending'] ?? 0) + ($jobs['running'] ?? 0)), __('ناموفق: ', 'woo-telegram-bale-publisher') . (int) ($jobs['failed'] ?? 0));

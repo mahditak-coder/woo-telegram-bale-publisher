@@ -69,7 +69,7 @@ final class Admin_Templates
     {
         Admin::guardPost(Admin::CAP_MANAGE, 'wctbp_save_template_settings');
         $cta = Templates::sanitizeBody((string) wp_unslash((string) ($_POST['cta'] ?? '')));
-        if (mb_strlen($cta) > 500) {
+        if (Str::length($cta) > 500) {
             Admin::flash('error', __('متن دعوت به خرید نباید بیش از ۵۰۰ کاراکتر باشد.', 'woo-telegram-bale-publisher'));
             Admin::redirect('wctbp-templates');
         }
@@ -183,7 +183,8 @@ final class Admin_Templates
             echo '<td>' . esc_html((string) $template->provider === '' ? __('عمومی', 'woo-telegram-bale-publisher') : Plugin::providerLabel((string) $template->provider)) . '</td>';
             echo '<td>' . wp_kses_post((int) $template->is_system === 1 ? Admin::badge(__('سیستمی', 'woo-telegram-bale-publisher'), 'info') : Admin::badge(__('سفارشی', 'woo-telegram-bale-publisher'), 'neutral')) . '</td>';
             echo '<td>' . wp_kses_post((int) $template->is_active === 1 ? Admin::badge(__('فعال', 'woo-telegram-bale-publisher'), 'success') : Admin::badge(__('غیرفعال', 'woo-telegram-bale-publisher'), 'muted')) . '</td>';
-            echo '<td><small>' . esc_html(mb_substr((string) $template->body, 0, 120)) . (mb_strlen((string) $template->body) > 120 ? '…' : '') . '</small></td>';
+            $bodyPreview = (string) $template->body;
+            echo '<td><small>' . esc_html(Str::truncate($bodyPreview, 120)) . (Str::length($bodyPreview) > 120 ? '…' : '') . '</small></td>';
             echo '<td class="wctbp-actions"><a class="button button-small" href="' . esc_url(admin_url('admin.php?page=wctbp-templates&edit=' . (int) $template->id)) . '">' . esc_html__('ویرایش', 'woo-telegram-bale-publisher') . '</a> ';
             if ((int) $template->is_system !== 1) {
                 echo '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '" class="wctbp-inline-form" data-confirm="' . esc_attr__('این قالب حذف شود؟', 'woo-telegram-bale-publisher') . '">';

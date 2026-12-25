@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace WCTBP\Tests\Unit;
 
 use PHPUnit\Framework\TestCase;
+use WCTBP\Str;
 use WCTBP\Templates;
 
 final class TemplatesTest extends TestCase
@@ -17,7 +18,7 @@ final class TemplatesTest extends TestCase
         foreach ($defaults as $slug => $template) {
             $this->assertNotSame('', $template['name']);
             $this->assertNotSame('', $template['body']);
-            $this->assertLessThanOrEqual(Templates::MAX_BODY, mb_strlen($template['body']), $slug);
+            $this->assertLessThanOrEqual(Templates::MAX_BODY, Str::length($template['body']), $slug);
             $this->assertSame([], Templates::unknownTokens($template['body']), 'default template ' . $slug . ' has unknown variables');
         }
     }

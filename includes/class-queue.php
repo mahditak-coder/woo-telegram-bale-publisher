@@ -370,45 +370,75 @@ final class Queue
             return;
         }
         try {
-            $now = Plugin::nowUtc();
-            $leaseUntil = gmdate('Y-m-d H:i:s', time() + self::LEASE_SECONDS);
-            $owner = self::ownerId();
-            $claimed = $wpdb->query($wpdb->prepare(
-                "UPDATE {$table}
-                 SET status = 'running', attempts = attempts + 1, lease_owner = %s, lease_expires_at = %s, updated_at = %s
-                 WHERE id = %d AND status = 'pending' AND (next_attempt_at IS NULL OR next_attempt_at <= %s)",
-                $owner,
-                $leaseUntil,
-                $now,
-                $id,
-                $now
+            $pre = $wpdb->get_row($wpdb->prepare(
+                "SELECT id, destination_id, status FROM {$table} WHERE id = %d",
+                $id
             ));
-            if ($claimed !== 1) {
+            if (!$pre || (string) $pre->status !== 'pending') {
                 return;
             }
-            $job = $wpdb->get_row($wpdb->prepare("SELECT * FROM {$table} WHERE id = %d", $id));
-            if (!$job) {
-                return;
-            }
-            $destination = Destinations::get((int) $job->destination_id);
-            if (!$destination) {
-                self::applyResult($job, [
-                    'ok' => false,
-                    'ambiguous' => false,
-                    'retryable' => false,
-                    'definitive' => true,
-                    'result_code' => 'destination_missing',
-                    'error' => __('مقصد حذف شده است.', 'woo-telegram-bale-publisher'),
-                    'skip_state' => true,
-                ]);
-                return;
-            }
-            $destLock = 'wctbp_dest_' . (int) $job->destination_id;
-            if (!self::acquireLock($destLock, 10)) {
-                self::deferJob($job, 3);
-                return;
+            $destinationId = (int) $pre->destination_id;
+            $destLock = $destinationId > 0 ? 'wctbp_dest_' . $destinationId : '';
+            $destLocked = false;
+            if ($destLock !== '') {
+                $destTimeout = (int) apply_filters('wctbp_destination_lock_timeout', 10, $destinationId);
+                if (!self::acquireLock($destLock, max(0, $destTimeout))) {
+                    // Destination is busy: leave the job pending (no attempt
+                    // consumed) and retry shortly instead of calling the API.
+                    self::scheduleJob($id, 3);
+                    return;
+                }
+                $destLocked = true;
             }
             try {
+                $now = Plugin::nowUtc();
+                $leaseUntil = gmdate('Y-m-d H:i:s', time() + self::LEASE_SECONDS);
+                $owner = self::ownerId();
+                $claimed = $wpdb->query($wpdb->prepare(
+                    "UPDATE {$table}
+                     SET status = 'running', attempts = attempts + 1, lease_owner = %s, lease_expires_at = %s, updated_at = %s
+                     WHERE id = %d AND status = 'pending' AND (next_attempt_at IS NULL OR next_attempt_at <= %s)",
+                    $owner,
+                    $leaseUntil,
+                    $now,
+                    $id,
+                    $now
+                ));
+                if ($claimed !== 1) {
+                    return;
+                }
+                $job = $wpdb->get_row($wpdb->prepare("SELECT * FROM {$table} WHERE id = %d", $id));
+                if (!$job) {
+                    return;
+                }
+                // Re-read after locks so a just-deleted/deactivated destination
+                // is never delivered to.
+                $destination = Destinations::get((int) $job->destination_id);
+                if (!$destination) {
+                    self::applyResult($job, [
+                        'ok' => false,
+                        'ambiguous' => false,
+                        'retryable' => false,
+                        'definitive' => true,
+                        'result_code' => 'destination_missing',
+                        'error' => __('مقصد حذف شده است.', 'woo-telegram-bale-publisher'),
+                        'skip_state' => true,
+                    ]);
+                    return;
+                }
+                $operation = (string) $job->operation === 'delete' ? 'unpublish' : (string) $job->operation;
+                if ($operation !== 'unpublish' && (int) $destination->is_active !== 1) {
+                    self::applyResult($job, [
+                        'ok' => false,
+                        'ambiguous' => false,
+                        'retryable' => false,
+                        'definitive' => true,
+                        'result_code' => 'destination_inactive',
+                        'error' => __('مقصد غیرفعال است؛ ارسال انجام نشد.', 'woo-telegram-bale-publisher'),
+                        'skip_state' => true,
+                    ]);
+                    return;
+                }
                 $delay = self::rateLimitDelay($destination);
                 if ($delay > 0) {
                     self::deferJob($job, $delay);
@@ -428,7 +458,9 @@ final class Queue
                 }
                 self::applyResult($job, $result);
             } finally {
-                self::releaseLock($destLock);
+                if ($destLocked) {
+                    self::releaseLock($destLock);
+                }
             }
         } finally {
             self::releaseLock($jobLock);
@@ -533,6 +565,19 @@ final class Queue
                 ['%d']
             );
             /* translators: 1: retry delay in seconds, 2: error code or message. */
+            $retryPatch = isset($result['state_patch']) && is_array($result['state_patch']) ? $result['state_patch'] : [];
+            if ($retryPatch && $productId > 0) {
+                if (isset($retryPatch['state']) && !in_array((string) $retryPatch['state'], States::STATES, true)) {
+                    unset($retryPatch['state']);
+                }
+                if (array_key_exists('last_error', $retryPatch) && $retryPatch['last_error'] !== null) {
+                    $retryPatch['last_error'] = Crypto::redact((string) $retryPatch['last_error']);
+                }
+                if ($retryPatch) {
+                    States::upsert($destinationId, $productId, $variationId, $retryPatch);
+                }
+            }
+            /* translators: 1: retry delay in seconds, 2: sanitized error message. */
             Events::log('job_retry', 'warning', sprintf(__('تلاش مجدد کنترل‌شده پس از %1$d ثانیه: %2$s', 'woo-telegram-bale-publisher'), $delay, $error), $eventContext);
             self::scheduleJob($jobId, $delay);
             return;
@@ -668,40 +713,51 @@ final class Queue
             $now
         )) ?: [];
         foreach ($expired as $job) {
-            $message = __('اجرای کار پیش از پایان مهلت Lease قطع شد؛ نتیجه نامشخص است و ارسال مجدد خودکار انجام نمی‌شود.', 'woo-telegram-bale-publisher');
-            $updated = $wpdb->update(
-                $jobs,
-                [
-                    'status' => 'unknown',
-                    'result_code' => 'lease_expired',
-                    'last_error' => $message,
-                    'next_attempt_at' => null,
-                    'active_dedupe_key' => null,
-                    'lease_owner' => '',
-                    'lease_expires_at' => null,
-                    'updated_at' => $now,
-                ],
-                ['id' => (int) $job->id, 'status' => 'running'],
-                ['%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s'],
-                ['%d', '%s']
-            );
-            if ($updated !== 1) {
+            $jobId = (int) $job->id;
+            $jobLock = 'wctbp_job_' . $jobId;
+            // A live worker holds the job lock for its whole execution. Never
+            // classify a still-running worker's job as expired.
+            if (!self::acquireLock($jobLock, 0)) {
                 continue;
             }
-            $productId = (int) $job->product_id;
-            if ($productId > 0) {
-                $patch = ['state' => 'unknown', 'last_error' => $message];
-                if ((string) $job->operation === 'unpublish') {
-                    $patch = ['state' => 'unknown', 'last_error' => $message];
+            try {
+                $message = __('اجرای کار پیش از پایان مهلت Lease قطع شد؛ نتیجه نامشخص است و ارسال مجدد خودکار انجام نمی‌شود.', 'woo-telegram-bale-publisher');
+                $updated = $wpdb->update(
+                    $jobs,
+                    [
+                        'status' => 'unknown',
+                        'result_code' => 'lease_expired',
+                        'last_error' => $message,
+                        'next_attempt_at' => null,
+                        'active_dedupe_key' => null,
+                        'lease_owner' => '',
+                        'lease_expires_at' => null,
+                        'updated_at' => $now,
+                    ],
+                    ['id' => $jobId, 'status' => 'running'],
+                    ['%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s'],
+                    ['%d', '%s']
+                );
+                if ($updated !== 1) {
+                    continue;
                 }
-                States::upsert((int) $job->destination_id, $productId, (int) $job->variation_id, $patch);
+                $productId = (int) $job->product_id;
+                if ($productId > 0) {
+                    $patch = ['state' => 'unknown', 'last_error' => $message];
+                    if ((string) $job->operation === 'unpublish') {
+                        $patch = ['state' => 'unknown', 'last_error' => $message];
+                    }
+                    States::upsert((int) $job->destination_id, $productId, (int) $job->variation_id, $patch);
+                }
+                Events::log('job_lease_expired', 'warning', $message, [
+                    'destination_id' => (int) $job->destination_id,
+                    'job_id' => $jobId,
+                    'product_id' => $productId,
+                    'variation_id' => (int) $job->variation_id,
+                ]);
+            } finally {
+                self::releaseLock($jobLock);
             }
-            Events::log('job_lease_expired', 'warning', $message, [
-                'destination_id' => (int) $job->destination_id,
-                'job_id' => (int) $job->id,
-                'product_id' => $productId,
-                'variation_id' => (int) $job->variation_id,
-            ]);
         }
 
         $due = $wpdb->get_col($wpdb->prepare(
@@ -718,14 +774,22 @@ final class Queue
             $stale
         )) ?: [];
         foreach ($staleTasks as $taskId) {
-            $wpdb->update(
-                $tasks,
-                ['status' => 'pending', 'updated_at' => $now],
-                ['id' => (int) $taskId, 'status' => 'running'],
-                ['%s', '%s'],
-                ['%d', '%s']
-            );
-            self::scheduleTask((int) $taskId, 2);
+            $taskLock = 'wctbp_task_' . (int) $taskId;
+            if (!self::acquireLock($taskLock, 0)) {
+                continue;
+            }
+            try {
+                $wpdb->update(
+                    $tasks,
+                    ['status' => 'pending', 'updated_at' => $now],
+                    ['id' => (int) $taskId, 'status' => 'running'],
+                    ['%s', '%s'],
+                    ['%d', '%s']
+                );
+                self::scheduleTask((int) $taskId, 2);
+            } finally {
+                self::releaseLock($taskLock);
+            }
         }
 
         if (!function_exists('as_schedule_recurring_action') && !wp_next_scheduled('wctbp_recover')) {

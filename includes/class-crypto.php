@@ -151,9 +151,6 @@ final class Crypto
         if ($limit < 1) {
             return '';
         }
-        if (function_exists('mb_substr')) {
-            return mb_substr($value, 0, $limit, 'UTF-8');
-        }
-        return substr($value, 0, $limit);
+        return Str::truncate($value, $limit);
     }
 }
