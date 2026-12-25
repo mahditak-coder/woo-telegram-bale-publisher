@@ -70,10 +70,28 @@ final class HttpMock
         }
         $method = $matches[2];
         $body = $args['body'] ?? [];
+        $files = [];
+        $multipart = false;
         if (is_string($body)) {
-            $parsed = [];
-            parse_str($body, $parsed);
-            $body = $parsed;
+            $contentType = '';
+            $headers = $args['headers'] ?? [];
+            if (is_array($headers)) {
+                foreach ($headers as $headerName => $headerValue) {
+                    if (strtolower((string) $headerName) === 'content-type' && is_scalar($headerValue)) {
+                        $contentType = (string) $headerValue;
+                    }
+                }
+            } elseif (is_scalar($headers)) {
+                $contentType = (string) $headers;
+            }
+            if (stripos($contentType, 'multipart/form-data') !== false) {
+                $multipart = true;
+                [$body, $files] = self::parseMultipart($body, $contentType);
+            } else {
+                $parsed = [];
+                parse_str($body, $parsed);
+                $body = $parsed;
+            }
         }
         if (!is_array($body)) {
             $body = [];
@@ -87,6 +105,8 @@ final class HttpMock
             'url' => $url,
             'method' => $method,
             'body' => $body,
+            'files' => $files,
+            'multipart' => $multipart,
             'query' => $query,
             'args' => $args,
         ];
@@ -99,6 +119,66 @@ final class HttpMock
             return array_shift($this->responses[$method]);
         }
         return new \WP_Error('wctbp_test_unexpected_http', 'Unexpected mocked HTTP call: ' . $method);
+    }
+
+    /**
+     * Parses a multipart/form-data request body into text fields and files.
+     *
+     * @return array{0:array<string,string>, 1:array<string,array{filename:string,mime:string,content:string,size:int}>}
+     */
+    private static function parseMultipart(string $body, string $contentType): array
+    {
+        $fields = [];
+        $files = [];
+        if (!preg_match('/boundary=(?:"([^"]+)"|([^;\s]+))/i', $contentType, $match)) {
+            return [$fields, $files];
+        }
+        $boundary = (string) ($match[1] !== '' ? $match[1] : ($match[2] ?? ''));
+        if ($boundary === '') {
+            return [$fields, $files];
+        }
+        $chunks = explode('--' . $boundary, $body);
+        foreach ($chunks as $chunk) {
+            if ($chunk === '' || str_starts_with($chunk, '--')) {
+                continue;
+            }
+            if (str_starts_with($chunk, "\r\n")) {
+                $chunk = substr($chunk, 2);
+            }
+            $split = strpos($chunk, "\r\n\r\n");
+            if ($split === false) {
+                continue;
+            }
+            $rawHeaders = substr($chunk, 0, $split);
+            $content = substr($chunk, $split + 4);
+            if (str_ends_with($content, "\r\n")) {
+                $content = substr($content, 0, -2);
+            }
+            $headers = [];
+            foreach (explode("\r\n", $rawHeaders) as $line) {
+                $pos = strpos($line, ':');
+                if ($pos === false) {
+                    continue;
+                }
+                $headers[strtolower(trim(substr($line, 0, $pos)))] = trim(substr($line, $pos + 1));
+            }
+            $disposition = $headers['content-disposition'] ?? '';
+            if (!preg_match('/name="([^"]*)"/', $disposition, $nameMatch)) {
+                continue;
+            }
+            $name = (string) $nameMatch[1];
+            if (preg_match('/filename="([^"]*)"/', $disposition, $fileMatch)) {
+                $files[$name] = [
+                    'filename' => (string) $fileMatch[1],
+                    'mime' => (string) ($headers['content-type'] ?? 'application/octet-stream'),
+                    'content' => $content,
+                    'size' => strlen($content),
+                ];
+            } else {
+                $fields[$name] = $content;
+            }
+        }
+        return [$fields, $files];
     }
 
     /** @return array<int, array<string, mixed>> */

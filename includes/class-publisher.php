@@ -227,6 +227,8 @@ final class Publisher
             'in_stock' => $inStock,
             'reason' => $reason,
             'text' => (string) $rendered['text'],
+            'visible_text' => (string) ($rendered['visible_text'] ?? ''),
+            'warnings' => array_values(array_map('strval', (array) ($rendered['warnings'] ?? []))),
             'template_id' => $templateId,
             'restore_on_stock' => false,
         ];
@@ -275,6 +277,8 @@ final class Publisher
             'in_stock' => true,
             'reason' => 'manual_resync',
             'text' => (string) $rendered['text'],
+            'visible_text' => (string) ($rendered['visible_text'] ?? ''),
+            'warnings' => array_values(array_map('strval', (array) ($rendered['warnings'] ?? []))),
             'template_id' => $templateId,
             'restore_on_stock' => false,
         ];
@@ -508,6 +512,15 @@ final class Publisher
         $mediaIdentity = (string) $rendered['media_identity'];
         $fingerprint = (string) $rendered['fingerprint'];
         $text = (string) $rendered['text'];
+        $warnings = array_values(array_map('strval', (array) ($rendered['warnings'] ?? [])));
+        if ($warnings) {
+            Events::log('render_warning', 'warning', implode(' | ', $warnings), [
+                'destination_id' => $destinationId,
+                'job_id' => (int) ($job->id ?? 0),
+                'product_id' => $productId,
+                'variation_id' => $variationId,
+            ]);
+        }
         $link = self::productLink($product, $providerKey);
         $remoteId = $state ? (string) $state->remote_message_id : '';
         $remoteKind = $state ? (string) $state->remote_kind : '';
@@ -563,6 +576,7 @@ final class Publisher
                     'text' => $text,
                     'button_url' => $link,
                     'photo_url' => self::providerMedia(Provider::MEDIA_PHOTO, $mode, $rendered),
+                    'photo_file' => self::providerPhotoFile(Provider::MEDIA_PHOTO, $mode, $rendered),
                     'video_url' => self::providerMedia(Provider::MEDIA_VIDEO, $mode, $rendered),
                 ]);
                 return self::classifySend($send, $state, $statePatchAfterDelete, $mode, $mediaIdentity, $fingerprint, $token, 'resent');
@@ -639,6 +653,7 @@ final class Publisher
             'text' => $text,
             'button_url' => $link,
             'photo_url' => self::providerMedia(Provider::MEDIA_PHOTO, $mode, $rendered),
+            'photo_file' => self::providerPhotoFile(Provider::MEDIA_PHOTO, $mode, $rendered),
             'video_url' => self::providerMedia(Provider::MEDIA_VIDEO, $mode, $rendered),
         ]);
         return self::classifySend($send, $state, [], $mode, $mediaIdentity, $fingerprint, $token, 'sent');
@@ -654,6 +669,35 @@ final class Publisher
             return (string) ($media['video']['url'] ?? '');
         }
         return '';
+    }
+
+    /**
+     * Returns local photo upload data when the rendered media has a validated
+     * Media Library file. Providers upload these bytes via multipart/form-data
+     * instead of asking the API to fetch a possibly non-public URL.
+     *
+     * @param array<string, mixed> $rendered
+     * @return array<string, mixed>
+     */
+    private static function providerPhotoFile(string $const, string $mode, array $rendered): array
+    {
+        $media = is_array($rendered['media'] ?? null) ? $rendered['media'] : [];
+        if ($const !== Provider::MEDIA_PHOTO || $mode !== 'photo') {
+            return [];
+        }
+        $photo = is_array($media['photo'] ?? null) ? $media['photo'] : [];
+        $file = trim((string) ($photo['file'] ?? ''));
+        if ($file === '') {
+            return [];
+        }
+        return [
+            'path' => $file,
+            'filename' => basename($file),
+            'mime' => (string) ($photo['mime'] ?? ''),
+            'size' => (int) ($photo['size'] ?? 0),
+            'width' => (int) ($photo['width'] ?? 0),
+            'height' => (int) ($photo['height'] ?? 0),
+        ];
     }
 
     /**

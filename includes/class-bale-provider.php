@@ -35,7 +35,7 @@ final class Bale_Provider extends Provider
         // Per official Bale Bot API docs (docs.bale.ai), getChatMember is
         // documented. get_chat_member verification is therefore requested,
         // with graceful handling if the endpoint returns unsupported/404.
-        return ['text', 'photo', 'video', 'inline_url', 'get_chat_member', 'test'];
+        return ['text', 'photo', 'video', 'inline_url', 'get_chat_member', 'markdown_links', 'test'];
     }
 
     /**

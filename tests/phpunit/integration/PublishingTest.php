@@ -6,6 +6,7 @@ namespace WCTBP\Tests\Integration;
 use WCTBP\Destinations;
 use WCTBP\Events;
 use WCTBP\Hooks;
+use WCTBP\Message;
 use WCTBP\Publisher;
 use WCTBP\Queue;
 use WCTBP\States;
@@ -64,20 +65,34 @@ final class PublishingTest extends IntegrationTestCase
         $tgRequest = $this->http->requests[0];
         $this->assertStringStartsWith('https://api.telegram.org/bot' . $telegram['token'] . '/sendMessage', $tgRequest['url']);
         $this->assertSame($telegram['chat_id'], $tgRequest['body']['chat_id']);
+        $this->assertSame('HTML', $tgRequest['body']['parse_mode']);
         $this->assertStringContainsString('کالای آزمایشی انتشار', $tgRequest['body']['text']);
         $this->assertStringContainsString('220,000', $tgRequest['body']['text']);
+        $this->assertStringContainsString(Message::anchor((string) $render['link'], 'telegram'), $tgRequest['body']['text']);
+        $tgVisible = Message::visibleText((string) $tgRequest['body']['text'], 'telegram');
+        $this->assertStringNotContainsString('http', $tgVisible);
+        $this->assertStringNotContainsString('utm_source', $tgVisible);
+        $this->assertStringContainsString('مشاهده محصول', $tgVisible);
         $markup = json_decode((string) $tgRequest['body']['reply_markup'], true);
         $this->assertSame(
             $render['link'],
             $markup['inline_keyboard'][0][0]['url']
         );
+        $this->assertSame('مشاهده محصول و ثبت سفارش', $markup['inline_keyboard'][0][0]['text']);
         $baleRequest = $this->http->requests[1];
         $this->assertStringStartsWith('https://tapi.bale.ai/bot' . $bale['token'] . '/sendMessage', $baleRequest['url']);
         $baleRender = Publisher::render($productId, 0, $bale['id']);
         $this->assertTrue($baleRender['ok'] ?? false);
         $this->assertStringContainsString('utm_source=wctbp_bale', (string) $baleRender['link']);
-        $this->assertStringContainsString('utm_source=wctbp_bale', $baleRequest['body']['text']);
+        $this->assertArrayNotHasKey('parse_mode', $baleRequest['body']);
+        $this->assertStringContainsString('[مشاهده محصول](' . $baleRender['link'] . ')', $baleRequest['body']['text']);
+        $baleVisible = Message::visibleText((string) $baleRequest['body']['text'], 'bale');
+        $this->assertStringNotContainsString('http', $baleVisible);
+        $this->assertStringNotContainsString('utm_source', $baleVisible);
         $this->assertStringContainsString('220,000', $baleRequest['body']['text']);
+        $baleMarkup = json_decode((string) $baleRequest['body']['reply_markup'], true);
+        $this->assertSame($baleRender['link'], $baleMarkup['inline_keyboard'][0][0]['url']);
+        $this->assertSame('مشاهده محصول و ثبت سفارش', $baleMarkup['inline_keyboard'][0][0]['text']);
 
         // Second identical sync is a no-op (idempotent, no duplicate send).
         $again = Publisher::sync($productId, 0, $telegram['id'], 'manual', 0, true);
@@ -126,7 +141,10 @@ final class PublishingTest extends IntegrationTestCase
         $edit = $this->http->calls('editMessageText')[0];
         $this->assertSame('501', $edit['body']['message_id']);
         $this->assertSame($dest['chat_id'], $edit['body']['chat_id']);
+        $this->assertSame('HTML', $edit['body']['parse_mode']);
         $this->assertStringContainsString('119,000', $edit['body']['text']);
+        $this->assertStringContainsString('<a href="', $edit['body']['text']);
+        $this->assertStringNotContainsString('http', Message::visibleText((string) $edit['body']['text'], 'telegram'));
 
         $newState = $this->state($dest['id'], $productId);
         $this->assertSame('published', $newState->state);
@@ -164,6 +182,9 @@ final class PublishingTest extends IntegrationTestCase
         $photoBody = $this->http->calls('sendPhoto')[0]['body'];
         $this->assertStringContainsString('/wp-content/uploads/2026/12/product.jpg', $photoBody['photo']);
         $this->assertStringContainsString('کالای دارای عکس', $photoBody['caption']);
+        $this->assertSame('HTML', $photoBody['parse_mode']);
+        $this->assertStringContainsString('<a href="', $photoBody['caption']);
+        $this->assertStringNotContainsString('http', Message::visibleText((string) $photoBody['caption'], 'telegram'));
 
         $state = $this->state($dest['id'], $productId);
         $this->assertSame('published', $state->state);
@@ -179,8 +200,12 @@ final class PublishingTest extends IntegrationTestCase
         $labelJob = $this->assertQueued(Publisher::sync($productId, 0, $dest['id'], 'product_change', 0, true));
         $this->assertSame('edit', $this->job($labelJob)->operation);
         Queue::processJob($labelJob);
-        $caption = $this->http->calls('editMessageCaption')[0]['body']['caption'];
+        $editCaption = $this->http->calls('editMessageCaption')[0]['body'];
+        $caption = $editCaption['caption'];
         $this->assertStringContainsString('ناموجود', $caption);
+        $this->assertSame('HTML', $editCaption['parse_mode']);
+        $this->assertStringContainsString('<a href="', $caption);
+        $this->assertStringNotContainsString('http', Message::visibleText((string) $caption, 'telegram'));
         $this->assertSame('success', $this->job($labelJob)->status);
     }
 
@@ -261,13 +286,19 @@ final class PublishingTest extends IntegrationTestCase
         $render = Publisher::render($productId, 0, $dest['id']);
         $this->assertTrue($render['ok'] ?? false);
         $this->assertStringContainsString('پیشنهاد ویژه این هفته', (string) $render['text']);
-        $this->assertStringContainsString('utm_source=wctbp_telegram', (string) $render['text']);
+        $this->assertStringContainsString(Message::anchor((string) $render['link'], 'telegram'), (string) $render['text']);
         $this->assertStringNotContainsString('{title}', (string) $render['text']);
+        $this->assertStringNotContainsString('http', (string) $render['visible_text']);
+        $this->assertStringNotContainsString('utm_source', (string) $render['visible_text']);
 
         $this->http->when('sendMessage', HttpMock::ok(['message_id' => 1101]));
         Queue::processJob($this->assertQueued(Publisher::sync($productId, 0, $dest['id'], 'manual', 0, true)));
-        $sent = $this->http->calls('sendMessage')[0]['body']['text'];
+        $sentBody = $this->http->calls('sendMessage')[0]['body'];
+        $sent = $sentBody['text'];
         $this->assertStringContainsString('پیشنهاد ویژه این هفته', $sent);
+        $this->assertSame('HTML', $sentBody['parse_mode']);
+        $this->assertStringContainsString(Message::anchor((string) $render['link'], 'telegram'), $sent);
+        $this->assertStringNotContainsString('http', Message::visibleText((string) $sent, 'telegram'));
     }
 
     public function testUnpublishPausesAutoSyncAndCanBeResumedByExplicitSync(): void
@@ -410,6 +441,8 @@ final class PublishingTest extends IntegrationTestCase
 
         $textCalls = $this->http->calls('sendMessage');
         $this->assertCount(2, $textCalls);
+        $this->assertSame('HTML', $textCalls[0]['body']['parse_mode']);
+        $this->assertArrayNotHasKey('parse_mode', $textCalls[1]['body'], 'Bale docs omit parse_mode');
         $this->assertArrayHasKey('disable_web_page_preview', $textCalls[0]['body']);
         $this->assertSame('false', $textCalls[0]['body']['disable_web_page_preview']);
         $this->assertArrayNotHasKey('disable_web_page_preview', $textCalls[1]['body'], 'Bale docs omit disable_web_page_preview');
@@ -420,6 +453,8 @@ final class PublishingTest extends IntegrationTestCase
         $this->assertCount(2, $videoCalls);
         $this->assertSame('true', $videoCalls[0]['body']['supports_streaming']);
         $this->assertArrayNotHasKey('supports_streaming', $videoCalls[1]['body'], 'Bale docs omit supports_streaming');
+        $this->assertSame('HTML', $videoCalls[0]['body']['parse_mode']);
+        $this->assertArrayNotHasKey('parse_mode', $videoCalls[1]['body']);
     }
 
     public function testResyncAmbiguousSendAfterDeleteClearsRemoteIdAndNeverAutoResends(): void

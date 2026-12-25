@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.1.0 — 2026-12-25
+
+* Product link presentation: added `WCTBP\Message` for provider-specific rendering. Telegram sends `parse_mode=HTML` with `<a href="...">مشاهده محصول</a>`; Bale sends `[مشاهده محصول](url)` with its documented Markdown link form and no `parse_mode`. The inline keyboard button «مشاهده محصول و ثبت سفارش» keeps the canonical tracked URL (UTM preserved). Raw product URLs in templates, titles, descriptions and custom captions are replaced by the short link; custom captions without a link get one appended.
+* Escaping and length limits: all template/product text is escaped per provider (`&`, `<`, `>` for Telegram HTML; Markdown delimiters for Bale), raw product URLs can never appear as visible link text, and 1024/4096 limits are checked against the visible text after markup parsing. Provider payload validation uses the same visible-length rule.
+* Real photo upload: `Media::photoAttachment()` resolves the local Media Library file, verifies JPG/PNG/WebP content, MIME match, size (1 byte–10 MB), dimensions (sum ≤ 10000, ratio ≤ 20:1) and sends the bytes via `Transport::multipart()` (`multipart/form-data`) on `sendPhoto`. Invalid, corrupt, empty or oversized local files are rejected without URL fallback and produce a warning plus a `render_warning` event; URL fallback is only used when no local file exists and the URL is publicly reachable.
+* Public-URL warning: `Message::isPublicUrl()` detects localhost, loopback, private/reserved IPs and local/special-use domains; `Templates::renderForProduct()` adds a non-blocking warning that is shown in preview/admin and stored in the job snapshot and render warning events. Canonical URLs are never replaced with a fake public domain.
+* Publisher/queue integration: `photo_file` is passed to providers, job snapshots include `visible_text` and `warnings`, and `deliverJob()` logs `render_warning` events.
+* Admin preview shows the visible text plus a collapsible technical markup box.
+* New tests: `MessageTest` (5), `MediaTest` (+5), `ProviderTest` (+2), `LinkMediaTest` integration (8 tests covering HTML/Markdown links, escaping, multipart bytes, invalid media fallback, visible length, localhost warning, variable products, invalid permalink rejection).
+* Version bumped to `1.1.0` (`WCTBP_DB_VERSION` remains `1.0.0`; schema unchanged).
+
 ## 1.0.1 — 2026-12-25
 
 * Destination lifecycle hardening: per-destination locks for save/activate/deactivate/delete, atomic worker job→destination locking with post-lock re-read, pending jobs deferred without consuming attempts on contention, and deletion preserving ambiguous running jobs as `unknown` instead of canceling them.

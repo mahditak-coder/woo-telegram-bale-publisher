@@ -2,7 +2,7 @@
 # This file is distributed under the same license as the WooCommerce Telegram & Bale Publisher plugin (GPL-2.0-or-later).
 msgid ""
 msgstr ""
-"Project-Id-Version: WooCommerce Telegram & Bale Publisher 1.0.1\n"
+"Project-Id-Version: WooCommerce Telegram & Bale Publisher 1.1.0\n"
 "Report-Msgid-Bugs-To: https://github.com/mahditak-coder/woo-telegram-bale-publisher/issues\n"
 "POT-Creation-Date: 2026-12-25 00:00+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
@@ -30,12 +30,12 @@ msgstr ""
 #: includes/class-destinations.php:376
 #: includes/class-destinations.php:385
 #: includes/class-publisher.php:133
-#: includes/class-publisher.php:310
+#: includes/class-publisher.php:314
 msgid "مقصد پیدا نشد."
 msgstr ""
 
 #: includes/class-admin-destinations.php:66
-#: includes/class-publisher.php:461
+#: includes/class-publisher.php:465
 msgid "پیام‌رسان مقصد پشتیبانی نمی‌شود."
 msgstr ""
 
@@ -65,7 +65,7 @@ msgid "مقصد و وضعیت‌های محلی آن حذف شد؛ تاریخچ�
 msgstr ""
 
 #: includes/class-admin-destinations.php:100
-#: includes/class-admin-products.php:194
+#: includes/class-admin-products.php:201
 msgid "عملیات درخواستی معتبر نیست."
 msgstr ""
 
@@ -226,8 +226,8 @@ msgid "هنوز مقصدی ثبت نشده است."
 msgstr ""
 
 #: includes/class-admin-destinations.php:215
-#: includes/class-admin-products.php:629
-#: includes/class-admin-products.php:786
+#: includes/class-admin-products.php:636
+#: includes/class-admin-products.php:793
 #: includes/class-admin-queue.php:209
 #: includes/class-admin-queue.php:333
 #: includes/class-admin.php:327
@@ -235,8 +235,8 @@ msgid "مقصد"
 msgstr ""
 
 #: includes/class-admin-destinations.php:215
-#: includes/class-admin-products.php:629
-#: includes/class-admin-products.php:786
+#: includes/class-admin-products.php:636
+#: includes/class-admin-products.php:793
 #: includes/class-admin-queue.php:209
 #: includes/class-admin-queue.php:257
 #: includes/class-admin-templates.php:179
@@ -256,7 +256,7 @@ msgid "انتشار خودکار جدید"
 msgstr ""
 
 #: includes/class-admin-destinations.php:215
-#: includes/class-admin-products.php:629
+#: includes/class-admin-products.php:636
 #: includes/class-admin-queue.php:209
 #: includes/class-admin-templates.php:179
 msgid "عملیات"
@@ -310,8 +310,8 @@ msgid "فعال"
 msgstr ""
 
 #: includes/class-admin-destinations.php:235
-#: includes/class-admin-products.php:536
-#: includes/class-admin-products.php:646
+#: includes/class-admin-products.php:543
+#: includes/class-admin-products.php:653
 #: includes/class-admin-queue.php:343
 #: includes/class-admin-templates.php:185
 msgid "غیرفعال"
@@ -373,518 +373,522 @@ msgstr ""
 msgid "دسترسی غیرمجاز"
 msgstr ""
 
-#: includes/class-admin-products.php:78
+#: includes/class-admin-products.php:79
 msgid "پیش‌نمایش پیام (رندر واقعی سمت سرور)"
 msgstr ""
 
-#: includes/class-admin-products.php:82
+#: includes/class-admin-products.php:83
 msgid "مقصد: %1$s · محصول #%2$d · تنوع #%3$d"
 msgstr ""
 
-#: includes/class-admin-products.php:88
+#: includes/class-admin-products.php:89
 msgid "حالت: %s"
 msgstr ""
 
-#: includes/class-admin-products.php:90
+#: includes/class-admin-products.php:91
 msgid "طول: %1$d از %2$d"
 msgstr ""
 
-#: includes/class-admin-products.php:93
+#: includes/class-admin-products.php:94
 msgid "رندر ناموفق بود."
 msgstr ""
 
-#: includes/class-admin-products.php:112
-msgid "مقصد یا محصول معتبر نیست."
+#: includes/class-admin-products.php:101
+msgid "متن فنی ارسال‌شده به API (HTML/Markdown)"
 msgstr ""
 
 #: includes/class-admin-products.php:119
-msgid "همگام‌سازی خودکار این محصول در مقصد متوقف شد."
-msgstr ""
-
-#: includes/class-admin-products.php:120
-msgid "همگام‌سازی خودکار متوقف شد؛ پیام فعلی کانال بدون تغییر ماند."
+msgid "مقصد یا محصول معتبر نیست."
 msgstr ""
 
 #: includes/class-admin-products.php:126
+msgid "همگام‌سازی خودکار این محصول در مقصد متوقف شد."
+msgstr ""
+
+#: includes/class-admin-products.php:127
+msgid "همگام‌سازی خودکار متوقف شد؛ پیام فعلی کانال بدون تغییر ماند."
+msgstr ""
+
+#: includes/class-admin-products.php:133
 msgid "توقف برداشته شد، اما به‌دلیل وضعیت نامشخص/نیازمند بازبینی، همگام‌سازی خودکار انجام نمی‌شود؛ ابتدا تطبیق دستی یا انتشار مجدد را انجام دهید."
 msgstr ""
 
-#: includes/class-admin-products.php:130
+#: includes/class-admin-products.php:137
 msgid "همگام‌سازی ناموفق بود."
 msgstr ""
 
-#: includes/class-admin-products.php:132
+#: includes/class-admin-products.php:139
 msgid "توقف برداشته شد و همگام‌سازی در صف قرار گرفت."
 msgstr ""
 
-#: includes/class-admin-products.php:134
+#: includes/class-admin-products.php:141
 msgid "توقف برداشته شد؛ پیام از قبل به‌روز است."
 msgstr ""
 
-#: includes/class-admin-products.php:141
+#: includes/class-admin-products.php:148
 msgid "انتشار مجدد (حذف پیام قبلی و ارسال تازه) در صف قرار گرفت."
 msgstr ""
 
-#: includes/class-admin-products.php:142
+#: includes/class-admin-products.php:149
 msgid "انتشار مجدد ناموفق بود."
 msgstr ""
 
-#: includes/class-admin-products.php:147
+#: includes/class-admin-products.php:154
 msgid "پیام راه دوری برای حذف وجود نداشت؛ وضعیت محلی متوقف شد."
 msgstr ""
 
-#: includes/class-admin-products.php:147
+#: includes/class-admin-products.php:154
 msgid "توقف انتشار در صف قرار گرفت."
 msgstr ""
 
-#: includes/class-admin-products.php:148
+#: includes/class-admin-products.php:155
 msgid "توقف انتشار ناموفق بود."
 msgstr ""
 
-#: includes/class-admin-products.php:154
+#: includes/class-admin-products.php:161
 msgid "شناسه پیام راه دور معتبر نیست."
 msgstr ""
 
-#: includes/class-admin-products.php:172
+#: includes/class-admin-products.php:179
 msgid "وضعیت به‌صورت دستی «منتشرشده» تأیید شد."
 msgstr ""
 
-#: includes/class-admin-products.php:173
+#: includes/class-admin-products.php:180
 msgid "وضعیت با شناسه پیام واردشده به‌صورت «منتشرشده» ثبت شد."
 msgstr ""
 
-#: includes/class-admin-products.php:186
+#: includes/class-admin-products.php:193
 msgid "وضعیت به‌صورت دستی «حذف‌شده/منتشرنشده» تأیید شد."
 msgstr ""
 
-#: includes/class-admin-products.php:187
+#: includes/class-admin-products.php:194
 msgid "وضعیت محلی «منتشرنشده» ثبت شد؛ برای انتشار مجدد از دکمه همگام‌سازی استفاده کنید."
 msgstr ""
 
-#: includes/class-admin-products.php:191
+#: includes/class-admin-products.php:198
 msgid "متن خطای نمایشی پاک شد (وضعیت تغییری نکرد)."
 msgstr ""
 
-#: includes/class-admin-products.php:206
+#: includes/class-admin-products.php:213
 msgid "محصول یا تنوع انتخاب‌شده معتبر نیست."
 msgstr ""
 
-#: includes/class-admin-products.php:218
+#: includes/class-admin-products.php:225
 msgid "قالب انتخابی معتبر یا فعال نیست."
 msgstr ""
 
-#: includes/class-admin-products.php:226
+#: includes/class-admin-products.php:233
 msgid "پیوست ویدیو معتبر نیست."
 msgstr ""
 
-#: includes/class-admin-products.php:234
+#: includes/class-admin-products.php:241
 msgid "نشانی ویدیو معتبر نیست."
 msgstr ""
 
-#: includes/class-admin-products.php:244
+#: includes/class-admin-products.php:251
 msgid "کپشن %1$s نباید بیش از %2$d کاراکتر باشد."
 msgstr ""
 
-#: includes/class-admin-products.php:272
+#: includes/class-admin-products.php:279
 msgid "شخصی‌سازی محصول ذخیره شد. برای اعمال، پیش‌نمایش بگیرید و همگام‌سازی/انتشار را اجرا کنید."
 msgstr ""
 
-#: includes/class-admin-products.php:281
+#: includes/class-admin-products.php:288
 msgid "عملیات گروهی معتبر نیست."
 msgstr ""
 
-#: includes/class-admin-products.php:302
+#: includes/class-admin-products.php:309
 msgid "محصول انتخاب‌شده معتبر نیست."
 msgstr ""
 
-#: includes/class-admin-products.php:308
+#: includes/class-admin-products.php:315
 msgid "برای محصول متغیر، حداقل یک تنوع انتخاب کنید."
 msgstr ""
 
-#: includes/class-admin-products.php:330
+#: includes/class-admin-products.php:337
 msgid "حداقل یک محصول/تنوع و یک مقصد فعال انتخاب کنید."
 msgstr ""
 
-#: includes/class-admin-products.php:335
+#: includes/class-admin-products.php:342
 msgid "حجم عملیات بیش از سقف ۵۰۰۰ کار است؛ انتخاب را کوچک‌تر کنید."
 msgstr ""
 
-#: includes/class-admin-products.php:346
+#: includes/class-admin-products.php:353
 msgid "ساخت وظیفه گروهی ناموفق بود."
 msgstr ""
 
-#: includes/class-admin-products.php:349
+#: includes/class-admin-products.php:356
 msgid "وظیفه گروهی #%1$d با %2$d کار در صف دسته‌ای ساخته شد و در پس‌زمینه ادامه می‌یابد."
 msgstr ""
 
-#: includes/class-admin-products.php:369
+#: includes/class-admin-products.php:376
 msgid "خطای نامشخص"
 msgstr ""
 
-#: includes/class-admin-products.php:379
+#: includes/class-admin-products.php:386
 msgid "نتیجه عملیات: %1$d در صف، %2$d بدون تغییر، %3$d ناموفق."
 msgstr ""
 
-#: includes/class-admin-products.php:381
+#: includes/class-admin-products.php:388
 msgid "نمونه خطاها: "
 msgstr ""
 
-#: includes/class-admin-products.php:391
+#: includes/class-admin-products.php:398
 msgid "دسترسی مجاز نیست."
 msgstr ""
 
-#: includes/class-admin-products.php:462
+#: includes/class-admin-products.php:469
 msgid "محصولات و انتشار"
 msgstr ""
 
-#: includes/class-admin-products.php:463
+#: includes/class-admin-products.php:470
 msgid "جست‌وجو، پیش‌نمایش واقعی، انتشار/ویرایش/توقف در مقصدهای دلخواه و شخصی‌سازی قالب و رسانه. تغییرات بعدی محصول خودکار در صف قرار می‌گیرند."
 msgstr ""
 
-#: includes/class-admin-products.php:480
+#: includes/class-admin-products.php:487
 msgid "محصول انتخاب‌شده پیدا نشد."
 msgstr ""
 
-#: includes/class-admin-products.php:503
+#: includes/class-admin-products.php:510
 msgid "مدیریت محصول: "
 msgstr ""
 
-#: includes/class-admin-products.php:506
+#: includes/class-admin-products.php:513
 msgid "نوع: %1$s · وضعیت: %2$s · قیمت: %3$s · موجودی: %4$s · SKU: %5$s"
 msgstr ""
 
-#: includes/class-admin-products.php:510
-#: includes/class-admin-products.php:757
-#: includes/class-templates.php:570
+#: includes/class-admin-products.php:517
+#: includes/class-admin-products.php:764
+#: includes/class-templates.php:599
 msgid "موجود"
 msgstr ""
 
-#: includes/class-admin-products.php:510
-#: includes/class-admin-products.php:757
-#: includes/class-templates.php:570
+#: includes/class-admin-products.php:517
+#: includes/class-admin-products.php:764
+#: includes/class-templates.php:599
 msgid "ناموجود"
 msgstr ""
 
-#: includes/class-admin-products.php:514
+#: includes/class-admin-products.php:521
 msgid "ویرایش در ووکامرس"
 msgstr ""
 
-#: includes/class-admin-products.php:516
+#: includes/class-admin-products.php:523
 msgid "مشاهده صفحه محصول"
 msgstr ""
 
-#: includes/class-admin-products.php:518
+#: includes/class-admin-products.php:525
 msgid "این محصول متغیر تنوع فعالی ندارد."
 msgstr ""
 
-#: includes/class-admin-products.php:521
+#: includes/class-admin-products.php:528
 msgid "ابتدا یک مقصد بسازید."
 msgstr ""
 
-#: includes/class-admin-products.php:521
+#: includes/class-admin-products.php:528
 #: includes/class-admin.php:250
 msgid "مقصدها"
 msgstr ""
 
-#: includes/class-admin-products.php:526
+#: includes/class-admin-products.php:533
 msgid "پیش‌نمایش"
 msgstr ""
 
-#: includes/class-admin-products.php:530
+#: includes/class-admin-products.php:537
 msgid "هدف:"
 msgstr ""
 
-#: includes/class-admin-products.php:534
+#: includes/class-admin-products.php:541
 #: includes/class-admin-queue.php:380
 #: includes/class-admin-templates.php:167
 msgid "مقصد:"
 msgstr ""
 
-#: includes/class-admin-products.php:538
-#: includes/class-admin-products.php:553
+#: includes/class-admin-products.php:545
+#: includes/class-admin-products.php:560
 msgid "قالب (اختیاری):"
 msgstr ""
 
-#: includes/class-admin-products.php:538
-#: includes/class-admin-products.php:553
-#: includes/class-admin-products.php:731
+#: includes/class-admin-products.php:545
+#: includes/class-admin-products.php:560
+#: includes/class-admin-products.php:738
 #: includes/class-admin-templates.php:159
 msgid "انتخاب خودکار"
 msgstr ""
 
-#: includes/class-admin-products.php:543
+#: includes/class-admin-products.php:550
 #: includes/class-admin-templates.php:172
 msgid "نمایش پیش‌نمایش"
 msgstr ""
 
-#: includes/class-admin-products.php:546
+#: includes/class-admin-products.php:553
 msgid "انتشار / همگام‌سازی / توقف"
 msgstr ""
 
-#: includes/class-admin-products.php:548
+#: includes/class-admin-products.php:555
 msgid "هیچ مقصد فعالی وجود ندارد."
 msgstr ""
 
-#: includes/class-admin-products.php:558
+#: includes/class-admin-products.php:565
 msgid "هدف‌ها"
 msgstr ""
 
-#: includes/class-admin-products.php:566
+#: includes/class-admin-products.php:573
 #: includes/class-admin.php:254
 msgid "مقصدهای فعال"
 msgstr ""
 
-#: includes/class-admin-products.php:572
+#: includes/class-admin-products.php:579
 msgid "انتشار / همگام‌سازی"
 msgstr ""
 
-#: includes/class-admin-products.php:573
+#: includes/class-admin-products.php:580
 msgid "پیام قبلی حذف و پیام تازه ارسال می‌شود. مطمئن هستید؟"
 msgstr ""
 
-#: includes/class-admin-products.php:573
-#: includes/class-admin-products.php:666
-#: includes/class-admin-products.php:735
+#: includes/class-admin-products.php:580
+#: includes/class-admin-products.php:673
+#: includes/class-admin-products.php:742
 msgid "انتشار مجدد"
 msgstr ""
 
-#: includes/class-admin-products.php:574
+#: includes/class-admin-products.php:581
 msgid "انتشار متوقف و پیام‌های شناخته‌شده حذف می‌شوند. مطمئن هستید؟"
 msgstr ""
 
-#: includes/class-admin-products.php:574
+#: includes/class-admin-products.php:581
 msgid "توقف/حذف پیام‌ها"
 msgstr ""
 
-#: includes/class-admin-products.php:575
+#: includes/class-admin-products.php:582
 msgid "عملیات بیش از ۲۰ کار به‌صورت خودکار به وظیفه گروهی دسته‌ای تبدیل می‌شود."
 msgstr ""
 
-#: includes/class-admin-products.php:585
+#: includes/class-admin-products.php:592
 msgid "شخصی‌سازی قالب، کپشن و ویدیو"
 msgstr ""
 
-#: includes/class-admin-products.php:587
+#: includes/class-admin-products.php:594
 msgid "هدف شخصی‌سازی:"
 msgstr ""
 
-#: includes/class-admin-products.php:588
+#: includes/class-admin-products.php:595
 msgid "کل محصول"
 msgstr ""
 
-#: includes/class-admin-products.php:597
+#: includes/class-admin-products.php:604
 msgid "قالب اختصاصی:"
 msgstr ""
 
-#: includes/class-admin-products.php:597
+#: includes/class-admin-products.php:604
 msgid "استفاده از قالب پیش‌فرض/مقصد"
 msgstr ""
 
-#: includes/class-admin-products.php:606
+#: includes/class-admin-products.php:613
 msgid "کپشن اختصاصی %s (بدون قالب؛ حداکثر ۱۰۲۴ کاراکتر):"
 msgstr ""
 
-#: includes/class-admin-products.php:610
+#: includes/class-admin-products.php:617
 msgid "شناسه پیوست ویدیو:"
 msgstr ""
 
-#: includes/class-admin-products.php:611
+#: includes/class-admin-products.php:618
 msgid "یا نشانی مستقیم ویدیو (mp4/m4v/mov/webm):"
 msgstr ""
 
-#: includes/class-admin-products.php:612
+#: includes/class-admin-products.php:619
 msgid "اگر کپشن اختصاصی را خالی ذخیره کنید، قالب عادی استفاده می‌شود. ویدیو بر عکس اولویت دارد و فقط برای پیام‌رسان‌هایی که حالت ویدیو را پشتیبانی کنند ارسال می‌شود."
 msgstr ""
 
-#: includes/class-admin-products.php:613
+#: includes/class-admin-products.php:620
 msgid "ذخیره شخصی‌سازی"
 msgstr ""
 
-#: includes/class-admin-products.php:627
+#: includes/class-admin-products.php:634
 msgid "وضعیت این محصول در هر مقصد"
 msgstr ""
 
-#: includes/class-admin-products.php:629
+#: includes/class-admin-products.php:636
 msgid "تنوع"
 msgstr ""
 
-#: includes/class-admin-products.php:629
+#: includes/class-admin-products.php:636
 msgid "پیام راه دور"
 msgstr ""
 
-#: includes/class-admin-products.php:629
+#: includes/class-admin-products.php:636
 msgid "خطای آخر / همگام‌سازی"
 msgstr ""
 
-#: includes/class-admin-products.php:645
+#: includes/class-admin-products.php:652
 msgid "کل محصول/ساده"
 msgstr ""
 
-#: includes/class-admin-products.php:647
+#: includes/class-admin-products.php:654
 msgid "بدون سابقه"
 msgstr ""
 
-#: includes/class-admin-products.php:649
+#: includes/class-admin-products.php:656
 msgid "توقف خودکار"
 msgstr ""
 
-#: includes/class-admin-products.php:662
+#: includes/class-admin-products.php:669
 msgid "ادامه همگام‌سازی خودکار"
 msgstr ""
 
-#: includes/class-admin-products.php:662
+#: includes/class-admin-products.php:669
 msgid "ادامه"
 msgstr ""
 
-#: includes/class-admin-products.php:664
+#: includes/class-admin-products.php:671
 msgid "توقف همگام‌سازی خودکار"
 msgstr ""
 
-#: includes/class-admin-products.php:664
-#: includes/class-admin-products.php:792
+#: includes/class-admin-products.php:671
+#: includes/class-admin-products.php:799
 msgid "توقف"
 msgstr ""
 
-#: includes/class-admin-products.php:666
+#: includes/class-admin-products.php:673
 msgid "حذف پیام شناخته‌شده و ارسال پیام تازه؟"
 msgstr ""
 
-#: includes/class-admin-products.php:668
+#: includes/class-admin-products.php:675
 msgid "توقف انتشار و حذف پیام از کانال؟"
 msgstr ""
 
-#: includes/class-admin-products.php:668
-#: includes/class-admin-products.php:735
+#: includes/class-admin-products.php:675
+#: includes/class-admin-products.php:742
 msgid "توقف/حذف"
 msgstr ""
 
-#: includes/class-admin-products.php:678
+#: includes/class-admin-products.php:685
 msgid "شناسه پیام در کانال"
 msgstr ""
 
-#: includes/class-admin-products.php:680
+#: includes/class-admin-products.php:687
 msgid "تأیید منتشرشده"
 msgstr ""
 
-#: includes/class-admin-products.php:681
+#: includes/class-admin-products.php:688
 msgid "تأیید می‌کنید که پیامی در کانال وجود ندارد/حذف شده است؟"
 msgstr ""
 
-#: includes/class-admin-products.php:681
+#: includes/class-admin-products.php:688
 msgid "تأیید حذف/عدم انتشار"
 msgstr ""
 
-#: includes/class-admin-products.php:690
+#: includes/class-admin-products.php:697
 msgid "پاک‌کردن نمایش خطا"
 msgstr ""
 
-#: includes/class-admin-products.php:696
+#: includes/class-admin-products.php:703
 msgid "هنوز وضعیتی برای این محصول ثبت نشده است؛ از بخش بالا منتشر کنید."
 msgstr ""
 
-#: includes/class-admin-products.php:716
+#: includes/class-admin-products.php:723
 msgid "جست‌وجو و انتخاب محصول"
 msgstr ""
 
-#: includes/class-admin-products.php:718
+#: includes/class-admin-products.php:725
 msgid "نام یا شناسه محصول:"
 msgstr ""
 
-#: includes/class-admin-products.php:719
+#: includes/class-admin-products.php:726
 msgid "نام، SKU یا شناسه عددی…"
 msgstr ""
 
-#: includes/class-admin-products.php:720
+#: includes/class-admin-products.php:727
 msgid "جست‌وجو"
 msgstr ""
 
-#: includes/class-admin-products.php:726
+#: includes/class-admin-products.php:733
 msgid "عملیات گروهی روی محصولات انتخاب‌شده (فقط محصولات ساده)"
 msgstr ""
 
-#: includes/class-admin-products.php:727
+#: includes/class-admin-products.php:734
 msgid "مقصدها:"
 msgstr ""
 
-#: includes/class-admin-products.php:731
+#: includes/class-admin-products.php:738
 #: includes/class-admin-templates.php:159
 msgid "قالب:"
 msgstr ""
 
-#: includes/class-admin-products.php:735
+#: includes/class-admin-products.php:742
 msgid "عملیات:"
 msgstr ""
 
-#: includes/class-admin-products.php:735
+#: includes/class-admin-products.php:742
 msgid "انتشار/همگام‌سازی"
 msgstr ""
 
-#: includes/class-admin-products.php:736
+#: includes/class-admin-products.php:743
 msgid "عملیات گروهی روی موارد انتخاب‌شده اجرا شود؟"
 msgstr ""
 
-#: includes/class-admin-products.php:736
+#: includes/class-admin-products.php:743
 msgid "اجرای گروهی"
 msgstr ""
 
-#: includes/class-admin-products.php:740
+#: includes/class-admin-products.php:747
 msgid "انتخاب همه"
 msgstr ""
 
-#: includes/class-admin-products.php:740
+#: includes/class-admin-products.php:747
 msgid "شناسه"
 msgstr ""
 
-#: includes/class-admin-products.php:740
-#: includes/class-admin-products.php:786
+#: includes/class-admin-products.php:747
+#: includes/class-admin-products.php:793
 #: includes/class-admin.php:333
 msgid "محصول"
 msgstr ""
 
-#: includes/class-admin-products.php:740
+#: includes/class-admin-products.php:747
 msgid "نوع/وضعیت"
 msgstr ""
 
-#: includes/class-admin-products.php:740
+#: includes/class-admin-products.php:747
 msgid "قیمت"
 msgstr ""
 
-#: includes/class-admin-products.php:740
+#: includes/class-admin-products.php:747
 msgid "موجودی"
 msgstr ""
 
-#: includes/class-admin-products.php:740
+#: includes/class-admin-products.php:747
 msgid "SKU"
 msgstr ""
 
-#: includes/class-admin-products.php:742
+#: includes/class-admin-products.php:749
 #: includes/class-admin.php:88
 msgid "محصولی پیدا نشد."
 msgstr ""
 
-#: includes/class-admin-products.php:752
+#: includes/class-admin-products.php:759
 msgid "انتخاب محصول"
 msgstr ""
 
-#: includes/class-admin-products.php:752
+#: includes/class-admin-products.php:759
 msgid "برای محصول متغیر وارد صفحه مدیریت شوید و تنوع‌ها را انتخاب کنید."
 msgstr ""
 
-#: includes/class-admin-products.php:785
+#: includes/class-admin-products.php:792
 msgid "آخرین وضعیت‌های ثبت‌شده محصول×مقصد"
 msgstr ""
 
-#: includes/class-admin-products.php:786
+#: includes/class-admin-products.php:793
 #: includes/class-admin-queue.php:209
 #: includes/class-admin-queue.php:257
 msgid "خطای آخر"
 msgstr ""
 
-#: includes/class-admin-products.php:786
+#: includes/class-admin-products.php:793
 msgid "به‌روزرسانی (UTC)"
 msgstr ""
 
-#: includes/class-admin-products.php:791
+#: includes/class-admin-products.php:798
 msgid "مقصد حذف‌شده"
 msgstr ""
 
@@ -1821,72 +1825,120 @@ msgstr ""
 msgid "مقصد هنگام اجرای کار حذف شد؛ نتیجه راه دور نامشخص است و کانال باید دستی بررسی شود."
 msgstr ""
 
-#: includes/class-media.php:88
+#: includes/class-media.php:103
 msgid "ویدیو قابل ارسال نیست: "
 msgstr ""
 
-#: includes/class-media.php:91
+#: includes/class-media.php:106
 msgid "عکس محصول قابل ارسال نیست: "
 msgstr ""
 
-#: includes/class-media.php:113
+#: includes/class-media.php:128
 msgid "تصویر + کپشن"
 msgstr ""
 
-#: includes/class-media.php:114
+#: includes/class-media.php:129
 msgid "ویدیو + کپشن"
 msgstr ""
 
-#: includes/class-media.php:115
+#: includes/class-media.php:130
 msgid "فقط متن"
 msgstr ""
 
-#: includes/class-media.php:124
+#: includes/class-media.php:156
 msgid "عکس محصول ثبت نشده است."
 msgstr ""
 
-#: includes/class-media.php:128
+#: includes/class-media.php:160
 msgid "فایل عکس در کتابخانه رسانه پیدا نشد."
 msgstr ""
 
-#: includes/class-media.php:132
+#: includes/class-media.php:164
 msgid "فقط عکس واقعی JPG، PNG یا WebP قابل ارسال است؛ SVG و فرمت‌های دیگر پذیرفته نمی‌شوند."
 msgstr ""
 
-#: includes/class-media.php:139
+#: includes/class-media.php:171
 msgid "نشانی عمومی عکس محصول معتبر نیست."
 msgstr ""
 
-#: includes/class-media.php:149
+#: includes/class-media.php:194
+msgid "فایل محلی عکس پیدا نشد و نشانی عمومی آن نیز برای ارسال مستقیم در دسترس نیست."
+msgstr ""
+
+#: includes/class-media.php:256
+msgid "فایل محلی عکس پیدا نشد یا خواندنی نیست."
+msgstr ""
+
+#: includes/class-media.php:260
+msgid "فایل عکس خالی یا نامعتبر است."
+msgstr ""
+
+#: includes/class-media.php:263
+msgid "حجم فایل عکس از حد مجاز ۱۰ مگابایت برای ارسال بیشتر است."
+msgstr ""
+
+#: includes/class-media.php:267
+msgid "فایل انتخاب‌شده تصویر معتبر JPG، PNG یا WebP نیست."
+msgstr ""
+
+#: includes/class-media.php:289
+msgid "محتوای فایل با تصویر معتبر JPG، PNG یا WebP مطابقت ندارد."
+msgstr ""
+
+#: includes/class-media.php:293
+msgid "نوع فایل اعلام‌شده با محتوای واقعی عکس مطابقت ندارد."
+msgstr ""
+
+#: includes/class-media.php:296
+msgid "ابعاد عکس معتبر نیست."
+msgstr ""
+
+#: includes/class-media.php:299
+msgid "مجموع عرض و ارتفاع عکس از محدودیت ۱۰۰۰۰ پیکسل برای ارسال بیشتر است."
+msgstr ""
+
+#: includes/class-media.php:303
+msgid "نسبت ابعاد عکس از محدودیت ۲۰ به ۱ برای ارسال بیشتر است."
+msgstr ""
+
+#: includes/class-media.php:330
 msgid "ویدیو انتخاب نشده است."
 msgstr ""
 
-#: includes/class-media.php:153
+#: includes/class-media.php:334
 msgid "فایل ویدیو در کتابخانه رسانه پیدا نشد."
 msgstr ""
 
-#: includes/class-media.php:157
+#: includes/class-media.php:338
 msgid "فقط ویدیوی MP4، M4V، MOV یا WEBM قابل ارسال است."
 msgstr ""
 
-#: includes/class-media.php:161
+#: includes/class-media.php:342
 msgid "نشانی عمومی ویدیو معتبر نیست."
 msgstr ""
 
-#: includes/class-media.php:171
+#: includes/class-media.php:352
 msgid "لینک ویدیو خالی است."
 msgstr ""
 
-#: includes/class-media.php:176
+#: includes/class-media.php:357
 msgid "لینک ویدیو باید با http یا https شروع شود."
 msgstr ""
 
-#: includes/class-media.php:179
+#: includes/class-media.php:360
 msgid "لینک ویدیو نباید نام کاربری یا رمز داشته باشد."
 msgstr ""
 
-#: includes/class-media.php:183
+#: includes/class-media.php:364
 msgid "لینک ویدیو باید مستقیم به فایل MP4، M4V، MOV یا WEBM ختم شود."
+msgstr ""
+
+#: includes/class-message.php:28
+msgid "مشاهده محصول"
+msgstr ""
+
+#: includes/class-message.php:250
+msgid "هشدار: نشانی لینک محصول عمومی یا قابل‌دسترس از اینترنت نیست (برای نمونه localhost یا دامنه محلی)؛ لینک و دکمه شیشه‌ای برای کاربران بیرونی باز نمی‌شود و باید دامنه عمومی سایت در وردپرس/ووکامرس تنظیم شود."
 msgstr ""
 
 #: includes/class-migration.php:162
@@ -1975,7 +2027,7 @@ msgid "تلگرام"
 msgstr ""
 
 #: includes/class-price.php:28
-#: includes/class-templates.php:349
+#: includes/class-templates.php:351
 msgid "محصول موجود نیست."
 msgstr ""
 
@@ -2035,63 +2087,63 @@ msgstr ""
 msgid "این حالت رسانه در API این پیام‌رسان پشتیبانی نمی‌شود."
 msgstr ""
 
-#: includes/class-provider.php:139
+#: includes/class-provider.php:140
 msgid "متن پیام خالی یا بیش از محدودیت مجاز است."
 msgstr ""
 
-#: includes/class-provider.php:147
+#: includes/class-provider.php:166
 msgid "نشانی عکس برای ارسال معتبر نیست."
 msgstr ""
 
-#: includes/class-provider.php:155
+#: includes/class-provider.php:179
 msgid "نشانی ویدیو برای ارسال معتبر نیست."
 msgstr ""
 
-#: includes/class-provider.php:194
+#: includes/class-provider.php:237
 msgid "رسانه پیام منتشرشده با رسانه فعلی محصول یکی نیست. ویرایش، عکس یا ویدیو را تغییر نمی‌دهد؛ ابتدا پیام قبلی را از کانال بردارید و سپس دوباره منتشر کنید."
 msgstr ""
 
-#: includes/class-provider.php:197
+#: includes/class-provider.php:240
 msgid "نوع پیام منتشرشده نامشخص است؛ حذف و انتشار مجدد لازم است."
 msgstr ""
 
-#: includes/class-provider.php:201
+#: includes/class-provider.php:245
 msgid "متن ویرایش خالی یا بیش از محدودیت مجاز است."
 msgstr ""
 
-#: includes/class-provider.php:265
+#: includes/class-provider.php:312
 msgid "مشاهده محصول و ثبت سفارش"
 msgstr ""
 
-#: includes/class-provider.php:285
+#: includes/class-provider.php:332
 msgid "ارتباط با API قطع یا نامشخص شد؛ نتیجه ارسال معلوم نیست و ارسال مجدد خودکار انجام نمی‌شود: "
 msgstr ""
 
-#: includes/class-provider.php:326
+#: includes/class-provider.php:373
 msgid "محدودیت نرخ API؛ تلاش مجدد کنترل‌شده"
 msgstr ""
 
-#: includes/class-provider.php:337
+#: includes/class-provider.php:384
 msgid "API درخواست را رد کرد."
 msgstr ""
 
-#: includes/class-provider.php:348
+#: includes/class-provider.php:395
 msgid "پاسخ API خالی یا JSON نامعتبر بود؛ نتیجه ارسال نامشخص است و ارسال مجدد خودکار انجام نمی‌شود."
 msgstr ""
 
-#: includes/class-provider.php:371
+#: includes/class-provider.php:418
 msgid "محدودیت نرخ API (HTTP 429)"
 msgstr ""
 
-#: includes/class-provider.php:382
+#: includes/class-provider.php:429
 msgid "خطای موقت/نامشخص HTTP "
 msgstr ""
 
-#: includes/class-provider.php:382
+#: includes/class-provider.php:429
 msgid "نتیجه ارسال نامشخص است؛ برای جلوگیری از ارسال تکراری Retry خودکار انجام نشد."
 msgstr ""
 
-#: includes/class-provider.php:393
+#: includes/class-provider.php:440
 msgid "API با HTTP %d درخواست را رد کرد."
 msgstr ""
 
@@ -2112,77 +2164,77 @@ msgid "محصول پیدا نشد."
 msgstr ""
 
 #: includes/class-publisher.php:176
-#: includes/class-publisher.php:268
-#: includes/class-publisher.php:501
+#: includes/class-publisher.php:270
+#: includes/class-publisher.php:505
 msgid "رندر پیام ناموفق بود."
 msgstr ""
 
-#: includes/class-publisher.php:244
-#: includes/class-publisher.php:283
-#: includes/class-publisher.php:349
+#: includes/class-publisher.php:246
+#: includes/class-publisher.php:287
+#: includes/class-publisher.php:353
 msgid "ساخت کار صف ناموفق بود."
 msgstr ""
 
-#: includes/class-publisher.php:264
+#: includes/class-publisher.php:266
 msgid "مقصد فعال پیدا نشد."
 msgstr ""
 
-#: includes/class-publisher.php:319
+#: includes/class-publisher.php:323
 msgid "شناسه پیام راه دور نامشخص است؛ حذف خودکار ممکن نیست. کانال را دستی بررسی کنید."
 msgstr ""
 
-#: includes/class-publisher.php:456
+#: includes/class-publisher.php:460
 #: includes/class-queue.php:424
 msgid "مقصد حذف شده است."
 msgstr ""
 
-#: includes/class-publisher.php:470
+#: includes/class-publisher.php:474
 #: includes/class-queue.php:437
 msgid "مقصد غیرفعال است؛ ارسال انجام نشد."
 msgstr ""
 
-#: includes/class-publisher.php:473
+#: includes/class-publisher.php:477
 msgid "عملیات صف ناشناخته است."
 msgstr ""
 
-#: includes/class-publisher.php:478
+#: includes/class-publisher.php:482
 msgid "محصول یا تنوع حذف شده است."
 msgstr ""
 
-#: includes/class-publisher.php:483
+#: includes/class-publisher.php:487
 msgid "توکن مقصد در دسترس نیست یا قابل رمزگشایی نیست؛ توکن را دوباره وارد و تست کنید."
 msgstr ""
 
-#: includes/class-publisher.php:595
+#: includes/class-publisher.php:609
 msgid "نتیجه ویرایش نامشخص است."
 msgstr ""
 
-#: includes/class-publisher.php:611
+#: includes/class-publisher.php:625
 msgid "ویرایش پیام توسط API رد شد."
 msgstr ""
 
-#: includes/class-publisher.php:701
+#: includes/class-publisher.php:745
 msgid "نتیجه ارسال نامشخص است."
 msgstr ""
 
-#: includes/class-publisher.php:708
+#: includes/class-publisher.php:752
 msgid "نتیجه ارسال نامشخص است؛ ارسال مجدد خودکار انجام نمی‌شود."
 msgstr ""
 
-#: includes/class-publisher.php:720
-#: includes/class-publisher.php:728
+#: includes/class-publisher.php:764
+#: includes/class-publisher.php:772
 msgid "محدودیت نرخ API"
 msgstr ""
 
-#: includes/class-publisher.php:733
+#: includes/class-publisher.php:777
 msgid "ارسال توسط API رد شد."
 msgstr ""
 
-#: includes/class-publisher.php:766
+#: includes/class-publisher.php:810
 msgid "توکن مقصد در دسترس نیست؛ حذف پیام انجام نشد و توکن باید دوباره وارد شود."
 msgstr ""
 
-#: includes/class-publisher.php:810
+#: includes/class-publisher.php:854
 msgid "حذف پیام راه دور ناموفق بود."
 msgstr ""
 
@@ -2263,7 +2315,7 @@ msgid "متن قالب نباید بیش از %d کاراکتر باشد."
 msgstr ""
 
 #: includes/class-templates.php:142
-#: includes/class-templates.php:422
+#: includes/class-templates.php:450
 msgid "متغیرهای ناشناخته در قالب: "
 msgstr ""
 
@@ -2296,34 +2348,55 @@ msgstr ""
 msgid "هیچ قالب فعالی پیدا نشد."
 msgstr ""
 
-#: includes/class-templates.php:346
+#: includes/class-templates.php:348
 msgid "پیام‌رسان مقصد معتبر نیست."
 msgstr ""
 
-#: includes/class-templates.php:357
+#: includes/class-templates.php:359
 msgid "قیمت معتبر محصول پیدا نشد."
 msgstr ""
 
-#: includes/class-templates.php:362
+#: includes/class-templates.php:365
+msgid "نشانی محصول برای ساخت لینک معتبر نیست."
+msgstr ""
+
+#: includes/class-templates.php:373
 msgid "⛔ ناموجود"
 msgstr ""
 
-#: includes/class-templates.php:391
+#: includes/class-templates.php:396
+#: includes/class-templates.php:417
 msgid "متن شخصی‌سازی‌شده یا لینک محصول معتبر نیست."
 msgstr ""
 
-#: includes/class-templates.php:395
+#: includes/class-templates.php:422
 msgid "متن پیام از محدودیت %d کاراکتری این حالت رسانه بیشتر است."
 msgstr ""
 
-#: includes/class-templates.php:417
+#: includes/class-templates.php:445
 msgid "قالب فعالی برای انتشار پیدا نشد."
 msgstr ""
 
-#: includes/class-templates.php:440
+#: includes/class-templates.php:468
 msgid "قالب پس از حذف داده‌های خالی متنی برای انتشار ندارد."
 msgstr ""
 
-#: includes/class-templates.php:461
+#: includes/class-templates.php:491
 msgid "متن پیام از محدودیت %d کاراکتری این حالت رسانه بیشتر است؛ قالب را کوتاه‌تر کنید."
+msgstr ""
+
+#: includes/class-transport.php:55
+msgid "فایل محلی رسانه برای ارسال پیدا نشد یا خواندنی نیست."
+msgstr ""
+
+#: includes/class-transport.php:59
+msgid "فایل رسانه خالی یا نامعتبر است."
+msgstr ""
+
+#: includes/class-transport.php:62
+msgid "حجم فایل رسانه از حد مجاز ۱۰ مگابایت برای ارسال بیشتر است."
+msgstr ""
+
+#: includes/class-transport.php:66
+msgid "خواندن فایل رسانه برای ارسال ناموفق بود."
 msgstr ""

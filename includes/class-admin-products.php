@@ -50,6 +50,7 @@ final class Admin_Products
             'ok' => !empty($rendered['ok']),
             'error' => Crypto::redact((string) ($rendered['error'] ?? '')),
             'text' => (string) ($rendered['text'] ?? ''),
+            'visible_text' => (string) ($rendered['visible_text'] ?? ''),
             'mode' => (string) ($rendered['mode'] ?? 'text'),
             'length' => (int) ($rendered['length'] ?? 0),
             'limit' => (int) ($rendered['limit'] ?? 0),
@@ -92,7 +93,13 @@ final class Admin_Products
         if (!$ok) {
             echo '<div class="notice notice-error inline"><p>' . esc_html((string) ($preview['error'] ?? __('رندر ناموفق بود.', 'woo-telegram-bale-publisher'))) . '</p></div>';
         } else {
-            echo '<pre class="wctbp-preview-text" dir="auto">' . esc_html((string) ($preview['text'] ?? '')) . '</pre>';
+            $visible = (string) ($preview['visible_text'] ?? '');
+            if ($visible === '') {
+                $visible = (string) ($preview['text'] ?? '');
+            }
+            echo '<pre class="wctbp-preview-text" dir="auto">' . esc_html($visible) . '</pre>';
+            echo '<details class="wctbp-markup"><summary>' . esc_html__('متن فنی ارسال‌شده به API (HTML/Markdown)', 'woo-telegram-bale-publisher') . '</summary>';
+            echo '<pre class="wctbp-preview-markup" dir="ltr">' . esc_html((string) ($preview['text'] ?? '')) . '</pre></details>';
         }
         foreach ((array) ($preview['warnings'] ?? []) as $warning) {
             echo '<p class="wctbp-warning">⚠ ' . esc_html((string) $warning) . '</p>';

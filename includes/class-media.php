@@ -19,6 +19,10 @@ final class Media
     public const META_VIDEO_URL = '_wctbp_video_url';
     public const META_CAPTION = '_wctbp_caption';
 
+    public const MAX_PHOTO_BYTES = 10485760;
+    public const MAX_DIMENSION_SUM = 10000;
+    public const MAX_ASPECT_RATIO = 20;
+
     private const PHOTO_MIMES = ['image/jpeg', 'image/png', 'image/webp'];
     private const VIDEO_MIMES = ['video/mp4', 'video/quicktime', 'video/webm'];
     private const VIDEO_EXTENSIONS = ['mp4', 'm4v', 'mov', 'webm'];
@@ -29,7 +33,18 @@ final class Media
      */
     public static function forProduct($product): array
     {
-        $failed = static fn (string $error = ''): array => ['ok' => false, 'id' => 0, 'url' => '', 'present' => false, 'error' => $error];
+        $failed = static fn (string $error = ''): array => [
+            'ok' => false,
+            'id' => 0,
+            'url' => '',
+            'file' => '',
+            'size' => 0,
+            'width' => 0,
+            'height' => 0,
+            'mime' => '',
+            'present' => false,
+            'error' => $error,
+        ];
         $photo = $failed();
         $video = $failed();
         if (!$product instanceof \WC_Product) {
@@ -116,10 +131,27 @@ final class Media
         };
     }
 
-    /** @return array{ok:bool, id:int, url:string, error:string} */
+    /**
+     * Resolves a product photo. When the local attachment file exists it is
+     * validated (MIME/size/dimensions) for multipart upload to the Bot API;
+     * otherwise a public HTTP URL fallback is allowed. Local/private URLs are
+     * never relied upon by the external API.
+     *
+     * @return array{ok:bool, id:int, url:string, file:string, size:int, width:int, height:int, mime:string, error:string}
+     */
     public static function photoAttachment(int $attachmentId): array
     {
-        $fail = static fn (string $error): array => ['ok' => false, 'id' => $attachmentId, 'url' => '', 'error' => $error];
+        $fail = static fn (string $error, string $url = ''): array => [
+            'ok' => false,
+            'id' => $attachmentId,
+            'url' => $url,
+            'file' => '',
+            'size' => 0,
+            'width' => 0,
+            'height' => 0,
+            'mime' => '',
+            'error' => $error,
+        ];
         if ($attachmentId < 1) {
             return $fail(__('عکس محصول ثبت نشده است.', 'woo-telegram-bale-publisher'));
         }
@@ -138,7 +170,156 @@ final class Media
         if (!self::isHttpUrl($url)) {
             return $fail(__('نشانی عمومی عکس محصول معتبر نیست.', 'woo-telegram-bale-publisher'));
         }
-        return ['ok' => true, 'id' => $attachmentId, 'url' => $url, 'error' => ''];
+
+        $path = self::attachmentFilePath($attachmentId);
+        if ($path !== '') {
+            $checked = self::validatePhotoFile($path, $mime);
+            if (empty($checked['ok'])) {
+                return $fail((string) $checked['error'], $url);
+            }
+            return [
+                'ok' => true,
+                'id' => $attachmentId,
+                'url' => $url,
+                'file' => $path,
+                'size' => (int) $checked['size'],
+                'width' => (int) $checked['width'],
+                'height' => (int) $checked['height'],
+                'mime' => (string) $checked['mime'],
+                'error' => '',
+            ];
+        }
+
+        if (!Message::isPublicUrl($url)) {
+            return $fail(__('فایل محلی عکس پیدا نشد و نشانی عمومی آن نیز برای ارسال مستقیم در دسترس نیست.', 'woo-telegram-bale-publisher'), $url);
+        }
+        return [
+            'ok' => true,
+            'id' => $attachmentId,
+            'url' => $url,
+            'file' => '',
+            'size' => 0,
+            'width' => 0,
+            'height' => 0,
+            'mime' => $mime,
+            'error' => '',
+        ];
+    }
+
+    /**
+     * Resolves the local filesystem path of a Media Library attachment.
+     */
+    public static function attachmentFilePath(int $attachmentId): string
+    {
+        if ($attachmentId < 1) {
+            return '';
+        }
+        $path = '';
+        if (function_exists('get_attached_file')) {
+            $maybe = get_attached_file($attachmentId);
+            if (is_string($maybe)) {
+                $path = trim($maybe);
+            }
+        }
+        if ($path === '') {
+            $relative = trim((string) get_post_meta($attachmentId, '_wp_attached_file', true));
+            if ($relative !== '' && function_exists('wp_get_upload_dir')) {
+                $uploads = wp_get_upload_dir();
+                $basedir = is_array($uploads) ? (string) ($uploads['basedir'] ?? '') : '';
+                if ($basedir !== '') {
+                    $path = rtrim($basedir, '/\\') . '/' . ltrim($relative, '/\\');
+                }
+            }
+        }
+        if ($path !== '' && is_file($path) && is_readable($path)) {
+            return $path;
+        }
+        return '';
+    }
+
+    /**
+     * Validates a local photo file for Bot API upload.
+     *
+     * @return array{ok:bool, size:int, width:int, height:int, mime:string, error:string}
+     */
+    public static function validatePhotoFile(string $path, string $expectedMime = ''): array
+    {
+        $fail = static fn (string $error): array => [
+            'ok' => false,
+            'size' => 0,
+            'width' => 0,
+            'height' => 0,
+            'mime' => '',
+            'error' => $error,
+        ];
+        if ($path === '' || !is_file($path) || !is_readable($path)) {
+            return $fail(__('فایل محلی عکس پیدا نشد یا خواندنی نیست.', 'woo-telegram-bale-publisher'));
+        }
+        $size = filesize($path);
+        if ($size === false || $size < 1) {
+            return $fail(__('فایل عکس خالی یا نامعتبر است.', 'woo-telegram-bale-publisher'));
+        }
+        if ($size > self::MAX_PHOTO_BYTES) {
+            return $fail(__('حجم فایل عکس از حد مجاز ۱۰ مگابایت برای ارسال بیشتر است.', 'woo-telegram-bale-publisher'));
+        }
+        $dimensions = function_exists('getimagesize') ? getimagesize($path) : false;
+        if (!is_array($dimensions)) {
+            return $fail(__('فایل انتخاب‌شده تصویر معتبر JPG، PNG یا WebP نیست.', 'woo-telegram-bale-publisher'));
+        }
+        $width = (int) ($dimensions[0] ?? 0);
+        $height = (int) ($dimensions[1] ?? 0);
+        $mime = self::normalizePhotoMime((string) ($dimensions['mime'] ?? ''));
+        if ($mime === '' && function_exists('wp_get_image_mime')) {
+            $maybe = wp_get_image_mime($path);
+            if (is_string($maybe)) {
+                $mime = self::normalizePhotoMime($maybe);
+            }
+        }
+        if ($mime === '' && function_exists('finfo_open')) {
+            $finfo = finfo_open(FILEINFO_MIME_TYPE);
+            if ($finfo !== false) {
+                $maybe = finfo_file($finfo, $path);
+                finfo_close($finfo);
+                if (is_string($maybe)) {
+                    $mime = self::normalizePhotoMime($maybe);
+                }
+            }
+        }
+        if (!in_array($mime, self::PHOTO_MIMES, true)) {
+            return $fail(__('محتوای فایل با تصویر معتبر JPG، PNG یا WebP مطابقت ندارد.', 'woo-telegram-bale-publisher'));
+        }
+        $expected = self::normalizePhotoMime($expectedMime);
+        if ($expected !== '' && $expected !== $mime) {
+            return $fail(__('نوع فایل اعلام‌شده با محتوای واقعی عکس مطابقت ندارد.', 'woo-telegram-bale-publisher'));
+        }
+        if ($width < 1 || $height < 1) {
+            return $fail(__('ابعاد عکس معتبر نیست.', 'woo-telegram-bale-publisher'));
+        }
+        if ($width + $height > self::MAX_DIMENSION_SUM) {
+            return $fail(__('مجموع عرض و ارتفاع عکس از محدودیت ۱۰۰۰۰ پیکسل برای ارسال بیشتر است.', 'woo-telegram-bale-publisher'));
+        }
+        $ratio = max($width, $height) / max(1, min($width, $height));
+        if ($ratio > self::MAX_ASPECT_RATIO) {
+            return $fail(__('نسبت ابعاد عکس از محدودیت ۲۰ به ۱ برای ارسال بیشتر است.', 'woo-telegram-bale-publisher'));
+        }
+        return [
+            'ok' => true,
+            'size' => (int) $size,
+            'width' => $width,
+            'height' => $height,
+            'mime' => $mime,
+            'error' => '',
+        ];
+    }
+
+    private static function normalizePhotoMime(string $mime): string
+    {
+        $mime = strtolower(trim($mime));
+        return match ($mime) {
+            'image/jpg', 'image/pjpeg' => 'image/jpeg',
+            'image/x-png' => 'image/png',
+            default => $mime,
+        };
     }
 
     /** @return array{ok:bool, id:int, url:string, error:string} */
