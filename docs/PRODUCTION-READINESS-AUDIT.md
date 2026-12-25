@@ -1,175 +1,151 @@
-# Production Readiness Audit — WooCommerce Telegram & Bale Publisher v1.0.1
+# Production Readiness Audit — WooCommerce Telegram & Bale Publisher v1.1.0
 
 Date: 2026-12-25  
-Audited base: `v1.0.0` (`09184e3ac91772ff1c9456873529e2278649f431`)  
-Target release: `v1.0.1` — branch `fix/v1.0.1-production-hardening`
+Audited base: `v1.0.1` (`8c932fb` — merge of `fix/v1.0.1-production-hardening`)  
+Target release: `v1.1.0` — branch `fix/v1.1.0-telegram-links-media`  
+Previous audit: `docs/PRODUCTION-READINESS-AUDIT.md` at v1.0.1 (11 findings: P0=0, P1=5, P2=4, P3=2 — all fixed in 1.0.1).
 
 ## 1. Scope and method
 
-Full repository audit of runtime PHP (`woo-telegram-bale-publisher.php`, `uninstall.php`, `includes/*.php`), admin JavaScript/CSS (`assets/`), SQL/schema (`Install`, migrations), PHPUnit unit/integration/stateful suites, test bootstrap/mocks, Composer/PHPCS config, build/POT scripts, GitHub Actions workflows, readme/docs and release metadata.
+Full re-audit of the repository after implementing the product-link and media-delivery changes: runtime PHP (`woo-telegram-bale-publisher.php`, `uninstall.php`, `includes/*.php`), admin JavaScript/CSS (`assets/`), SQL/schema (`Install`, migrations), PHPUnit unit/integration/stateful suites, test bootstrap/mocks, Composer/PHPCS config, build/POT scripts, GitHub Actions workflows, readme/docs and release metadata.
 
-Manual review was combined with executable checks on PHP 8.5.14 CLI, WordPress 7.2, WooCommerce 11.3.2, MariaDB 13.1.2, PHPUnit 10.5.67, using a disposable WordPress + database installation. Provider behavior was checked against the official Telegram Bot API documentation and the official Bale Bot API documentation (`https://docs.bale.ai/`) separately; Telegram behavior was never assumed for Bale.
+Manual review was combined with executable checks on PHP 8.5.14 CLI, WordPress 7.2, WooCommerce 11.3.2, MariaDB 13.1.2, PHPUnit 10.5.67, using disposable WordPress + database installations. Provider behavior was checked against the official Telegram Bot API documentation and the official Bale documentation (`https://docs.bale.ai/`, `https://docs.bale.ai/markdown-formatting`, `https://docs.bale.ai/links`) separately; Telegram behavior was never assumed for Bale.
+
+The audit also covered the mission requirements: no visible raw long product URL, provider-specific link syntax, real Bot API parameters, canonical product URLs with UTM preserved, inline keyboard button «مشاهده محصول و ثبت سفارش», real image bytes uploaded from the Media Library, size/dimension/MIME checks, error recording, non-blocking public-URL warning for local-only sites, visible caption/text limits, preview/audit snapshots, and complete capability/security regression coverage.
 
 ### Severity scale
 
 * **P0** — Critical: exploitable security issue, unrecoverable data loss, or remote compromise.
-* **P1** — High: core correctness/data-integrity/security failure in publishing, locking, credentials or recovery.
-* **P2** — Medium: compatibility failure, provider-contract mismatch, token/PII disclosure risk, or release-process gap.
-* **P3** — Low: documentation drift, concurrency hardening for low-frequency admin flow, clarity.
+* **P1** — High: core correctness/data-integrity/security failure in publishing, media, links, credentials or recovery.
+* **P2** — Medium: compatibility failure, provider-contract mismatch, markup/escaping failure, disclosure risk, or release-process gap.
+* **P3** — Low: documentation drift, observability/UX clarity, low-frequency hardening.
 
 ## 2. Findings summary
 
 | Severity | Found | Fixed | Accepted / residual |
 |---|---:|---:|---:|
 | P0 | 0 | 0 | 0 |
-| P1 | 5 | 5 | 0 |
-| P2 | 4 | 4 | 0 |
+| P1 | 2 | 2 | 0 |
+| P2 | 3 | 3 | 0 |
 | P3 | 2 | 2 | 0 |
-| **Total** | **11** | **11** | **0** |
+| **Total** | **7** | **7** | **0** |
 
-All 11 findings were fixed in `v1.0.1` and covered by automated tests. Live provider delivery and browser/E2E checks remain **NOT TESTED** (see §7); these are verification limitations, not open code findings.
+All 7 findings are fixed in `v1.1.0` and covered by automated tests. Live Bale delivery, external reachability of the local test site's product link and browser E2E checks remain **NOT TESTED** (see §8); these are verification limitations, not open code findings.
 
 ## 3. Findings and fixes
 
-### F-01 — P1 — Destination deletion hid ambiguous in-flight deliveries
+### F-01 — P1 — Product links rendered as long raw URLs; visible length measured raw markup
 
-* **Where:** `includes/class-destinations.php` — `Destinations::delete()`.
-* **Behavior/risk:** deletion bulk-canceled all `pending` **and** `running` jobs with result `destination_deleted`. A running job may already have sent a request whose remote outcome is unknown; canceling it silently violates the queue invariant that ambiguous outcomes stay `unknown`/`needs_review` and invites a blind resend.
-* **Scenario:** admin deletes a destination while a worker is mid-request (timeout after send). Job would be shown as canceled, not needs-review.
-* **Fix:** only `pending` jobs are canceled; `running` jobs become `unknown` with `result_code = destination_deleted_ambiguous`, lease/next-attempt cleared and active dedupe released. Local state rows are still removed as part of deletion; history is preserved.
-* **Test:** `DestinationTest::testDeletingDestinationMarksRunningJobUnknownInsteadOfCanceling`.
+* **Where:** `includes/class-templates.php` — `Templates::values()`, `renderForProduct()`, old `renderBody()`.
+* **Behavior/risk:** every template `{link}` was replaced with the full tracked URL, and Telegram/Bale posts showed the long raw product URL in the message body. Custom captions appended `🔗 <raw URL>` when no link was present, and captions containing a raw URL kept it visible. Length checks counted the raw URL/HTML markup rather than visible characters, so the 1024/4096 limits did not match what users see and long URLs could push valid content over the limit.
+* **Scenario:** publishing any product produced a message body such as `🔗 http://127.0.0.1:8098/?product=123&utm_source=wctbp_telegram&utm_medium=channel` in Telegram/Bale.
+* **Fix:** new `WCTBP\Message` helper renders provider-specific anchors. Telegram sends `parse_mode=HTML` with `<a href="canonical-tracked-url">مشاهده محصول</a>`; Bale sends `[مشاهده محصول](canonical-tracked-url)` with no `parse_mode`. Any literal product URL (tracked and untracked permalink) in template text, product values or custom captions is replaced by the short anchor; custom captions without a link get `\n\n🔗 ` + anchor. Length checks use `Message::visibleLength()` (visible text after markup/URL removal). The inline keyboard button «مشاهده محصول و ثبت سفارش» keeps the same canonical URL (UTM preserved). A product without a valid http(s) permalink fails render with a clear error and is never queued without its link/button.
+* **Tests:** `MessageTest` (5 tests), `LinkMediaTest::testTelegramAndBaleRenderShortClickableLinksWithoutVisibleRawUrlOrWarnings`, `testProviderPayloadsUseTelegramHtmlAndBaleMarkdownWithParseModeGates`, `testVisibleLengthLimitUsesRenderedTextNotRawHtml`, `testProductWithoutValidPermalinkFailsRenderWithClearError`, updated `PublishingTest` link assertions.
 
-### F-02 — P1 — Worker/destination mutation races and unguarded `save()`
+### F-02 — P1 — Product photos were URL-only; no file validation or multipart upload
 
-* **Where:** `includes/class-queue.php` — `Queue::processJob()`; `includes/class-destinations.php` — `save()`, `setActive()`, `delete()`; `includes/class-admin-destinations.php` — activate/deactivate handler.
-* **Behavior/risk:** `processJob()` claimed the lease before locking the destination and did not re-read the destination after acquiring locks; `save()` did not take the destination lock at all; `setActive()` returned void and the admin handler ignored failures. Races could deliver to a just-deleted or just-disabled destination, overwrite concurrent edits, or report success when the status change failed. Destination lock contention on a worker also called `deferJob()` after incrementing attempts, consuming retry budget.
-* **Scenario:** two workers/admin requests mutate the same destination or a deactivation races job execution.
-* **Fix:** unified `lockDestination()` (filterable timeout for deterministic tests, production blocking); `lockDestination()` applied in `save()` (existing destinations), `setActive()` and `delete()`, with fresh re-reads inside the lock; `setActive()` returns `{ok,error,canceled}` and the admin handler surfaces errors. `processJob()` now acquires job lock then destination lock (fixed order, no cycle), claims the lease inside both locks, re-reads the destination, and fails with `destination_missing`/`destination_inactive` (`skip_state`) instead of calling the API. Lock contention leaves the job `pending` with no attempt consumed and schedules a short retry. `save()` also cancels pending jobs if it deactivates a destination.
-* **Tests:** `QueueTest::testDestinationLockContentionLeavesJobPendingWithoutAttemptOrApiCall`, `QueueTest::testDestinationInactiveOrDeletedRaceFailsJobWithoutApiAndPreservesState`, `DestinationTest::testDestinationMutationLocksBlockConcurrentRequests` (real second `wpdb` connection holding MySQL `GET_LOCK`).
+* **Where:** `includes/class-media.php` — `Media::photoAttachment()`; `includes/class-provider.php` — `Provider::send()`; `includes/class-transport.php` — new `Transport::multipart()`; `includes/class-publisher.php` — `deliverJob()`/`providerPhotoFile()`.
+* **Behavior/risk:** the plugin only sent `photo=<URL>` to the Bot API. A site reachable only on localhost/private network (like the test Jungle site) could never deliver its product image because Telegram/Bale could not fetch the URL, and the local file was never checked for actual image content, MIME mismatch, size or dimensions. Nothing recorded a media error before queueing beyond attachment MIME/URL checks.
+* **Scenario:** publishing a product with a Media Library JPG on a localhost site → API fails to download the photo or the message falls back to text without a clear media validation path.
+* **Fix:** `Media::photoAttachment()` resolves the local file via `get_attached_file()` (fallback `wp_get_upload_dir()` + `_wp_attached_file`), validates `validatePhotoFile()` (readable, 1 byte–10 MB, real JPG/PNG/WebP via `getimagesize`/`wp_get_image_mime`/finfo, content MIME must match declared attachment MIME, width/height > 0, width+height ≤ 10000, aspect ratio ≤ 20:1) and returns `file`, `size`, `width`, `height`, `mime` plus existing keys. `Publisher` passes `photo_file` in the provider payload. `Provider::send()` revalidates the file and `Transport::multipart()` uploads the bytes as `multipart/form-data` with the `photo` part, caption, parse_mode (Telegram only) and reply_markup. Invalid/oversized/corrupt local files are rejected with no URL bypass; URL-only fallback is allowed only when no local file exists and `Message::isPublicUrl($url)` is true. Media rejections produce a render warning and a `render_warning` event; text fallback preserves publishing.
+* **Tests:** `MediaTest` (+5 tests), `ProviderTest::testSendRejectsInvalidLocalPhotoFileBeforeAnyNetworkCall`, `LinkMediaTest::testRealProductPublishesMultipartImageAndFullDetailsToTelegramAndBale`, `testInvalidLocalPhotoIsRejectedWithoutUrlBypassAndFallsBackToTextWithWarning`, `testVariableProductVariationInheritsParentImageAndPublishesOwnPrice`; `HttpMock` parses multipart fields/files and asserts exact uploaded bytes, filename, MIME and headers.
 
-### F-03 — P1 — Recovery could reclassify jobs/tasks held by live workers
+### F-03 — P2 — Bale markup was not provider-separated (`parse_mode`/HTML risk)
 
-* **Where:** `includes/class-queue.php` — `Queue::recover()`.
-* **Behavior/risk:** expired-lease jobs were converted to `unknown` and stale running tasks reset to `pending` without checking whether a live worker still held the job/task lock. A long-running worker could lose its job to recovery and have a task run concurrently.
-* **Scenario:** recovery cron fires just after the lease timestamp while the original worker is still executing.
-* **Fix:** recovery now tries non-blocking `wctbp_job_<id>` / `wctbp_task_<id>` locks and skips anything held by a live worker; state mutation/event logging occurs inside the lock; reclaim still happens only for truly abandoned work.
-* **Test:** `QueueTest::testRecoverySkipsRunningJobAndStaleTaskHeldByLiveWorkers` (second DB connection holds job/task locks).
+* **Where:** `includes/class-provider.php`, `includes/class-telegram-provider.php`, `includes/class-bale-provider.php`.
+* **Behavior/risk:** after adding HTML links for Telegram, sharing the same payload with Bale would send `parse_mode=HTML` and/or HTML tags, which are absent from Bale's official API docs. Bale's official documentation says messages are formatted as Markdown and describes `[text](url)` links, `*bold*`, `_italic_`, code fences and no `parse_mode` parameter.
+* **Scenario:** Bale receives `parse_mode=HTML` or `<a href>` markup it does not document.
+* **Fix:** added `parse_mode_html` capability to `Telegram_Provider` only (plus `markdown_links` on both). `Provider::send()` and `Provider::edit()` add `parse_mode=HTML` only for providers with `parse_mode_html`; Bale keeps Markdown links and never receives `parse_mode`, `disable_web_page_preview` or `supports_streaming`.
+* **Tests:** `ProviderTest::testProviderCapabilitiesMatchOfficialApiContracts`, `LinkMediaTest::testProviderPayloadsUseTelegramHtmlAndBaleMarkdownWithParseModeGates`, updated `PublishingTest::testProviderPayloadsAreCapabilityGatedForTelegramAndBale`.
 
-### F-04 — P1 — AUTH_KEY change / undecryptable token not enforced end-to-end
+### F-04 — P2 — Unescaped product/template text could break or inject provider markup
 
-* **Where:** `includes/class-destinations.php` — `connectionStatus()`, `markNeedsReconnect()`, `save()`, `setActive()`, `recordTest()`; `includes/class-publisher.php` — `deliverJob()`, `deliverUnpublish()`; `includes/class-admin.php`, `includes/class-admin-destinations.php`.
-* **Behavior/risk:** after `AUTH_KEY` rotation or ciphertext corruption, a destination could remain active/verified, `save()` accepted metadata edits without a new token, `setActive(true)` succeeded, the UI/dashboard showed stale “verified”, and a slow connection test started with old credentials could record a result against new credentials. Queued delivery failed with `token_unavailable` without marking the destination for reconnect.
-* **Scenario:** site changes `AUTH_KEY`; old rows keep `is_active=1` and `verified_at`; a worker keeps failing with no visible policy; admin edits label and believes credentials are still valid.
-* **Fix:** `connectionStatus()` derives effective status from token decryptability; `save()` refuses to keep an undecryptable token (requires re-entry), resets verification on token/chat change; `setActive(true)` refuses without decryptable token; `recordTest()` accepts the credentials snapshot (`expectedCredentials`) and ignores stale results if credentials changed/deleted, and takes the known token for redaction; `markNeedsReconnect()` is invoked on delivery `token_unavailable`; dashboard and destinations page show reconnect warnings; queued jobs fail closed with no API call. Re-entering a valid token recovers the destination and resets status to `unverified`.
-* **Test:** `DestinationTest::testTamperedTokenRequiresReconnectAndBlocksActivationAndDelivery`.
+* **Where:** `includes/class-message.php` — `escapeText`, `escapeHtmlText`, `escapeHtml`, `escapeMarkdown`, `escapeWithLinks`, `visibleText`.
+* **Behavior/risk:** product titles/descriptions could contain `&`, `<`, `>` (breaking Telegram HTML parsing once `parse_mode=HTML` is enabled) or Markdown delimiters (`*`, `_`, `[`, `]`, backticks) that alter Bale formatting or create unintended links. A title/description could also contain the raw product URL.
+* **Scenario:** product title `کالای <ویژه> & تست` or `[x](https://evil.example)` would break entities or create formatting/links in the rendered message.
+* **Fix:** Telegram text is escaped for `&`, `<`, `>` (text nodes) and attribute-escaped in `href`; Bale Markdown delimiters (`\\`, `` ` ``, `*`, `[`, `]`, and phrase-boundary `_`) are backslash-escaped; link URLs percent-encode spaces/brackets/parentheses. Raw product URLs are replaced by the fixed short anchor. `visibleText()` decodes the provider markup so the visible length and preview match the recipient's view.
+* **Tests:** `MessageTest::testMarkupIsEscapedPerProviderSoContentCannotInjectMarkup`, `testRawProductUrlsAreReplacedByAnchorsInBodyText`, `testVisibleLengthIgnoresAnchorHrefAndMarkup`; `LinkMediaTest` uses a product title containing `&`, quotes, brackets and asterisks for both providers.
 
-### F-05 — P1 — Resync retryable send after delete lost cleared remote state
+### F-05 — P2 — Local-only site/product URLs produced no warning
 
-* **Where:** `includes/class-publisher.php` — `classifySend()`; `includes/class-queue.php` — `applyResult()`.
-* **Behavior/risk:** when a media/type-change resync deleted the old message and the following send returned a retryable outcome, the pre-send state patch clearing the deleted remote ID was not returned/persisted. A retry or reconciliation could keep pointing at the deleted message, risking a duplicate send or wrong edit target.
-* **Scenario:** resync deletes message 602, new `sendPhoto` returns HTTP 429; retry later runs with stale state.
-* **Fix:** retryable send after a delete returns the cleared remote identity/state (`pending`) in `state_patch`, and `Queue::applyResult()` persists and sanitizes retry patches. Retry then skips the already-completed delete, sends once, and stores the new message ID. Ambiguous send after delete keeps state `unknown` with remote fields cleared and never auto-resends; ambiguous delete preserves remote ID and does not send; definitive send failure clears remote ID and marks failed.
-* **Tests:** `PublishingTest::testResyncAmbiguousSendAfterDeleteClearsRemoteIdAndNeverAutoResends`, `testResyncRetryableSendAfterDeletePersistsClearedRemoteIdAndSendsOnceOnRetry`, `testResyncDefinitiveSendFailureAfterDeleteClearsRemoteIdAndMarksFailed`, `testResyncAmbiguousDeleteFailurePreservesRemoteIdAndDoesNotSend`.
+* **Where:** `includes/class-message.php` — `isPublicUrl()`, `publicUrlWarning()`; `includes/class-templates.php` — `publicLinkWarning()`.
+* **Behavior/risk:** the plugin allowed publishing when WordPress `home_url` or the product permalink was `localhost`/private IP, without telling the operator that external users could not open the link. Conversely, faking a public domain would violate the requirement that the canonical real product URL is preserved.
+* **Scenario:** the Jungle test site has `WP_HOME`/`WP_SITEURL` = `http://127.0.0.1:8098`; a published link is only reachable locally.
+* **Fix:** `Message::isPublicUrl()` rejects empty/invalid URLs, non-http(s) schemes, `localhost`, `0.0.0.0`, loopback/private/reserved IPs and `.localhost`/`.local`/`.internal`/`.lan`/`.home`/`.test`/`.invalid`/`.example` hosts. `Templates::renderForProduct()` adds a non-blocking Persian warning when either the product link or site `home_url` is not public. The warning is shown in admin preview, included in `render` results and job snapshots (`warnings`), and logged as a `render_warning` event on delivery. The canonical URL is never replaced with a fake domain.
+* **Tests:** `MessageTest::testPublicUrlDetectionRejectsLocalPrivateAndSpecialUseHosts`, `LinkMediaTest::testLocalHostLinkProducesNonBlockingPublicUrlWarningInPreviewRenderAndDelivery`.
 
-### F-06 — P2 — Hard `mbstring` dependency and byte truncation fallback
+### F-06 — P3 — Preview/audit snapshots lacked visible text and warnings
 
-* **Where:** `includes/class-str.php` (new), `includes/class-crypto.php`, `class-provider.php`, `class-templates.php`, `class-destinations.php`, `class-admin-products.php`, `class-admin-queue.php`, `class-admin-templates.php`, `class-migration.php`.
-* **Behavior/risk:** runtime called `mb_strlen`/`mb_substr` directly even though `mbstring` is not a declared requirement for every WordPress host; without the extension these paths fatal. The only fallback (`Crypto::truncate()`) used byte `substr()`, which can split a Persian/emoji code point and produce invalid UTF-8.
-* **Scenario:** host without `mbstring` opens products/templates/destinations or renders messages.
-* **Fix:** new `WCTBP\Str` helper (`length`, `substr`, `truncate`) prefers `mbstring` when available and otherwise uses UTF-8 regex/code-point-safe fallback; all direct calls replaced; `Crypto::truncate()` delegates to `Str::truncate()`.
-* **Tests:** `StrTest` (4 tests: character counting, emoji/mixed scripts, fallback parity with mbstring, never splitting bytes), plus existing unit/Templates/Provider/Migration/Integration coverage.
+* **Where:** `includes/class-admin-products.php` — `handlePreview()`, `renderPreviewBox()`; `includes/class-publisher.php` — `sync()`, `resync()` snapshots.
+* **Behavior/risk:** admin preview only displayed the raw provider markup string, and job snapshots did not record visible text or render warnings, making it hard to audit what was actually shown/delivered.
+* **Fix:** render results include `visible_text`; preview stores and shows the visible text plus a collapsible `<details>` block with the technical markup (`dir="ltr"`); `sync()`/`resync()` store `visible_text` and `warnings` in `snapshot_json`; delivery logs `render_warning` events when warnings are present.
+* **Tests:** `LinkMediaTest::testLocalHostLinkProducesNonBlockingPublicUrlWarningInPreviewRenderAndDelivery`, `testRealProductPublishesMultipartImageAndFullDetailsToTelegramAndBale` (snapshot assertions), `testInvalidLocalPhotoIsRejectedWithoutUrlBypassAndFallsBackToTextWithWarning` (warning event).
 
-### F-07 — P2 — Bale capability/parameter/rate-limit contract diverged from official docs
+### F-07 — P3 — Version, changelog, docs and POT not updated for the new behavior
 
-* **Where:** `includes/class-bale-provider.php`, `includes/class-telegram-provider.php`, `includes/class-provider.php`.
-* **Behavior/risk:** Bale was marked as not supporting `getChatMember` although `docs.bale.ai` documents it; Telegram-only `disable_web_page_preview` and `supports_streaming` parameters were sent to Bale; Bale rate limits were documented in code as “2 messages/sec, 120/min” although official docs describe dynamic/interactive limits without those numeric values.
-* **Scenario:** real Bale requests carry parameters absent from its docs; Bale membership checks never happen; operators rely on invented limits.
-* **Fix:** capabilities updated (`Bale` includes `get_chat_member`; Telegram-only `disable_web_page_preview`/`supports_streaming` are capability-gated in `send()`/`edit()`); Bale connection test requests `getChatMember` and handles unsupported/empty-404 gracefully with an honest message; Bale limits set to conservative plugin-side throttles `1000 ms` / `20 per minute` (not claimed as provider limits); unknown membership statuses are reported honestly. See §6 for documented Bale gaps.
-* **Tests:** `ProviderTest::testProviderCapabilitiesMatchOfficialApiContracts`, `PublishingTest::testProviderPayloadsAreCapabilityGatedForTelegramAndBale`, `DestinationTest::testTelegramConnectionTestUsesAllChecksAndHonestBaleBehavior`, `DestinationTest::testBaleConnectionTestHandlesUnsupportedGetChatMemberGracefully`.
-
-### F-08 — P2 — Connection-test redaction did not pass known token
-
-* **Where:** `includes/class-admin-destinations.php`, `includes/class-destinations.php` — `recordTest()`.
-* **Behavior/risk:** test messages were redacted with no known token, so a provider/transport error echoing the request URL containing `bot<token>` could persist/display the token.
-* **Scenario:** `getMe` transport error includes URL `https://api.telegram.org/bot<token>/getMe` and is written to `last_test_message`/events.
-* **Fix:** pass the in-memory token to `recordTest()` for `Crypto::redact($message, $knownToken)`; job/state/event transport errors are also redacted via the existing `Crypto::redact` path.
-* **Tests:** `DestinationTest::testFailedTestAndEventsNeverLeakTokens`, `QueueTest::testTransportTimeoutContainingTokenIsRedactedFromJobStateAndEvents`, `AdminTest::testAdminPagesNeverLeakTokensCiphertextOrRawHtml`.
-
-### F-09 — P2 — Release workflow omitted integration/stateful gate
-
-* **Where:** `.github/workflows/release.yml`.
-* **Behavior/risk:** tag-triggered release ran only `composer check` (lint, POT, unit, build). Integration and stateful tests ran in CI on `main`, but a tag could be pushed from a commit without them, and the release job had no dependency on them.
-* **Scenario:** tag created on a commit/branch where integration or migration tests were not executed before publishing assets.
-* **Fix:** release workflow now has a `Release gate – WordPress integration and stateful tests` job (MySQL 8.0, WP 7.2, WooCommerce 11.3.2, PHP 8.3) running `composer test:integration` and `composer test:stateful`, and the `release` job has `needs: integration`. Existing version/tag check, quality/unit/build check, archive verification and release publish steps are preserved.
-* **Verification:** workflow YAML lint/implicit validation via GitHub Actions on the v1.0.1 tag run (see release record).
-
-### F-10 — P3 — Stale docs/test counts and version metadata
-
-* **Where:** `docs/TESTING.md`, `README.md`, `CHANGELOG.md`, `readme.txt`, main plugin header/`WCTBP_VERSION`, `languages/woo-telegram-bale-publisher.pot`.
-* **Behavior/risk:** docs reported outdated executed counts (42/34/4 tests, 27 files, 542 strings) and version metadata did not identify the hardened release.
-* **Fix:** updated executed results/counts, documented new tests and limitations, added 1.0.1 changelog release notes, bumped header/constant/readme stable tag/POT project version to 1.0.1, regenerated POT.
-* **Verification:** final quality matrix and `bin/build-pot.php --check`.
-
-### F-11 — P3 — Migration batches could run concurrently
-
-* **Where:** `includes/class-migration.php` — `Migration::run()`.
-* **Behavior/risk:** two simultaneous admin POSTs (double-click/two admins) could read the same cursor and import the same legacy rows concurrently. Unique `legacy_id` keys prevented duplicate rows, but wasted work/races on state/cursor notes were possible.
-* **Fix:** non-blocking MySQL advisory lock `wctbp_migration_run` around a full migration batch, released in `finally`; returns a clear Persian “migration is already running” error without changing state. Admin handler already surfaces `ok=false` errors and redirects.
-* **Test:** `MigrationTest::testMigrationRunRefusesConcurrentExecution` (second DB connection holds lock; state remains `idle`).
+* **Where:** `woo-telegram-bale-publisher.php`, `readme.txt`, `README.md`, `CHANGELOG.md`, `docs/*.md`, `languages/woo-telegram-bale-publisher.pot`.
+* **Behavior/risk:** version metadata, user documentation and translation catalog would not describe the new link/media behavior; new translatable strings would be missing from the POT file.
+* **Fix:** bumped plugin header/`WCTBP_VERSION` to `1.1.0` (`WCTBP_DB_VERSION` stays `1.0.0` — schema unchanged), updated readme/changelog/docs, regenerated POT with `bin/build-pot.php` (572 strings, project version 1.1.0).
+* **Verification:** `php bin/build-pot.php --check`, `composer lint`, build script and test suites.
 
 ## 4. Focus-area audit results (verified controls)
 
 | Focus area | Verified behavior / test evidence |
 |---|---|
-| Destination lock logic in activate/deactivate/save/delete | All four paths take `wctbp_dest_<id>` via `lockDestination()`; worker uses job→destination lock order; contention leaves job pending with 0 attempts and no API call; delete converts running to unknown. `DestinationTest::testDestinationMutationLocksBlockConcurrentRequests`, `testDeletingDestinationMarksRunningJobUnknownInsteadOfCanceling`, `QueueTest::testDestinationLockContentionLeavesJobPendingWithoutAttemptOrApiCall`, `testDestinationInactiveOrDeletedRaceFailsJobWithoutApiAndPreservesState`. |
-| `mb_strlen` / `mb_substr` dependence | No remaining direct calls in runtime code; `Str` helper and fallback tested. `StrTest` 4 tests. |
-| Token leakage via Telegram/Bale URLs, logs, debug | Encryption `wctbp-enc:v1:`, redaction of API/transport errors with known token, `Crypto::scrub` context, UI never renders token/ciphertext, admin pages tested; events/jobs/state tested. `CryptoTest`, `ProviderTest::testClassifyRedactsTokenFromApiDescription`, `DestinationTest::testFailedTestAndEventsNeverLeakTokens`, `QueueTest::testTransportTimeoutContainingTokenIsRedactedFromJobStateAndEvents`, `AdminTest::testAdminPagesNeverLeakTokensCiphertextOrRawHtml`. |
-| AUTH_KEY change / reconnect policy | Effective status detects undecryptable token; blocks activation/save-without-token; stale test ignored; queued delivery marks `needs_reconnect` and fails with no API call; UI warning and recovery after re-entry. `DestinationTest::testTamperedTokenRequiresReconnectAndBlocksActivationAndDelivery`. |
-| Lease / lock / recovery / idempotency | Idempotency keys + active dedupe, lease claim under locks, retry only 429/temporary, ambiguous/timeouts/5xx/unreadable → `unknown` no auto-resend, lease expiry recovery respects live worker locks, destination deletion ambiguity preserved, task chunk cursor resume. `QueueTest` (14 tests), `PublishingTest` resync tests. |
-| Media type-change edit/resync | Fingerprint/media identity triggers resync; photo/video capability and URL checks; four resync failure branches tested. `PublishingTest::testMediaChangeTriggersSafeResyncDeleteThenSendAndOutOfStockLabel` + 4 resync failure tests; `MediaTest`. |
-| Real provider tests vs Mock separation | All HTTP tests use `HttpMock` restricted to `api.telegram.org` / `tapi.bale.ai` with dummy tokens and never hit the network. Live API tests are labeled **NOT TESTED** in §7; no fabricated tokens or public messages. |
-| Integration/stateful completeness in CI/release | CI runs lint/POT/unit/build on PHP 8.1 & 8.3 plus integration & stateful on WordPress 7.2 + WooCommerce 11.3.2/MySQL 8.0; release workflow now gates release on integration+stateful (F-09). |
-| Admin security | Capability + nonce guards on every POST/AJAX path, escaped output, safe redirects, no token rendering, XSS payload escaping; `AdminTest` 9 tests. |
-| Migration and uninstall isolation | Legacy `osh_*` only SELECTed; legacy plugin active blocks run; unfinished legacy jobs/tasks imported `needs_review` never scheduled; concurrent run lock; uninstall keep/delete modes preserve legacy data. `MigrationTest` 3 tests, `UninstallTest` 2 tests. |
+| Telegram link presentation | `parse_mode=HTML`; `<a href="canonical URL with UTM">مشاهده محصول</a>`; no visible raw URL (`Message::visibleText`); inline keyboard button «مشاهده محصول و ثبت سفارش» with same URL. `LinkMediaTest::testProviderPayloadsUseTelegramHtmlAndBaleMarkdownWithParseModeGates`, `PublishingTest::testPublishSimpleProductToTelegramAndBaleCreatesStatePerDestination`. |
+| Bale link presentation | Markdown `[مشاهده محصول](canonical URL with UTM)`; no `parse_mode`; no `disable_web_page_preview`/`supports_streaming`. Same tests plus `ProviderTest::testProviderCapabilitiesMatchOfficialApiContracts`. |
+| No long raw URL / canonical URL + UTM | Literal URLs replaced in template values and custom captions; UTM `utm_source=wctbp_<provider>&utm_medium=channel` preserved in anchor target and button. `MessageTest::testRawProductUrlsAreReplacedByAnchorsInBodyText`, `LinkMediaTest::testTelegramAndBaleRenderShortClickableLinksWithoutVisibleRawUrlOrWarnings`. |
+| Escaping / markup injection | `&`, `<`, `>` escaped for Telegram; Markdown delimiters escaped for Bale; `MessageTest::testMarkupIsEscapedPerProviderSoContentCannotInjectMarkup`; XSS payload tests in `AdminTest`. |
+| Real image upload + validation | Multipart upload with exact PNG bytes, filename, MIME and header; rejection of corrupt/oversized local file without URL bypass; public-URL-only fallback; 10000 dimension sum and 20:1 ratio rejection; invalid media falls back to text with warning/event. `MediaTest` (+5), `ProviderTest` (+2), `LinkMediaTest` (8 tests). |
+| Caption/text limits | Visible length after markup/URL stripping enforced at render and provider layers (1024 media / 4096 text). `LinkMediaTest::testVisibleLengthLimitUsesRenderedTextNotRawHtml`, `ProviderTest::testTelegramSendRejectsVisibleTextOverLimitDespiteShortHtmlMarkup`. |
+| Public URL warning | Non-blocking warning in render/preview/snapshot/events for localhost/private/special-use URLs; publishing still succeeds; canonical URL preserved. `LinkMediaTest::testLocalHostLinkProducesNonBlockingPublicUrlWarningInPreviewRenderAndDelivery`, `MessageTest`. |
+| Variable products | Variation inherits parent image; own price; multipart upload; caption edit keeps photo. `LinkMediaTest::testVariableProductVariationInheritsParentImageAndPublishesOwnPrice`. |
+| Destination lock logic / credentials | Unchanged from v1.0.1 and re-run: `DestinationTest` (9 tests) incl. mutation locks, tampered token reconnect, Bale unsupported `getChatMember`, token redaction. |
+| Queue integrity / idempotency / retry | Unchanged from v1.0.1 and re-run: `QueueTest` (14 tests) for 429 retry/backoff, max attempts, timeout/5xx/unreadable → unknown/no auto-retry, lease recovery, dedupe/force, needs_review, rate limit deferral, bulk chunk cursor, destination lock/races, token redaction in transport. |
+| Admin security | Capability + nonce guards, preview visible text + warnings, no token leakage: `AdminTest` (9 tests), `LinkMediaTest` preview test. |
+| Migration / uninstall isolation | `MigrationTest` (3 stateful tests), `UninstallTest` (2 stateful tests), unchanged and re-run. |
+| Mail/HTTP host allowlist | Only `api.telegram.org` and `tapi.bale.ai` in `Provider` subclasses; `HttpMock` blocks all non-provider URLs in tests. |
 
 ## 5. Changed files
 
 Runtime:
-* `includes/class-str.php` (new UTF-8 helper).
-* `includes/class-destinations.php`, `includes/class-queue.php`, `includes/class-publisher.php`, `includes/class-provider.php`, `includes/class-bale-provider.php`, `includes/class-telegram-provider.php`, `includes/class-crypto.php`, `includes/class-templates.php`, `includes/class-migration.php`, `includes/class-admin.php`, `includes/class-admin-destinations.php`, `includes/class-admin-products.php`, `includes/class-admin-queue.php`, `includes/class-admin-templates.php`.
-* `woo-telegram-bale-publisher.php` (version 1.0.1 header/constant).
-* `languages/woo-telegram-bale-publisher.pot` (regenerated, 554 strings, project version 1.0.1).
-* `readme.txt` (stable tag 1.0.1).
+* `includes/class-message.php` (new) — provider-specific links, escaping, visible text/length, public URL detection.
+* `includes/class-media.php` — local photo file resolution/validation and public-URL fallback rule; constants for 10 MB / 10000 / 20:1.
+* `includes/class-templates.php` — provider-specific rendering (`renderSource`), raw URL replacement, visible length, public-URL warning, `visible_text` result.
+* `includes/class-transport.php` — `multipart()` upload helper; shared response parsing/redaction.
+* `includes/class-provider.php` — visible-length validation, Telegram `parse_mode=HTML` gating, multipart photo upload with revalidation, edit parse_mode gating.
+* `includes/class-telegram-provider.php` — `parse_mode_html`/`markdown_links` capabilities.
+* `includes/class-bale-provider.php` — `markdown_links` capability (no `parse_mode_html`).
+* `includes/class-publisher.php` — passes `photo_file`, stores `visible_text`/`warnings` in snapshots, logs `render_warning`.
+* `includes/class-admin-products.php` — preview stores/renders visible text + technical markup.
+* `woo-telegram-bale-publisher.php` — version `1.1.0`.
+* `languages/woo-telegram-bale-publisher.pot` — regenerated (572 strings, project version 1.1.0).
+* `readme.txt` — stable tag 1.1.0, feature list, changelog, upgrade notice.
 
-Tooling/tests:
-* `.github/workflows/release.yml` (integration + stateful release gate).
-* `tests/phpunit/bootstrap-unit.php`, `tests/phpunit/unit/StrTest.php` (new), `ProviderTest.php`, `TemplatesTest.php`, `tests/phpunit/integration/IntegrationTestCase.php`, `DestinationTest.php`, `PublishingTest.php`, `QueueTest.php`, `tests/phpunit/stateful/MigrationTest.php`.
-
-Docs:
-* `docs/PRODUCTION-READINESS-AUDIT.md` (this file), `README.md`, `CHANGELOG.md`, `docs/ARCHITECTURE.md`, `docs/SECURITY.md`, `docs/TESTING.md`, `docs/USER-GUIDE.md`, `docs/MIGRATION.md`.
+Tooling/tests/docs:
+* `tests/phpunit/bootstrap-unit.php` — stubs for `get_attached_file`, `wp_get_upload_dir`, `wp_get_image_mime`, `home_url`; includes `class-message.php`.
+* `tests/phpunit/integration/HttpMock.php` — multipart parsing into fields + files (filename, MIME, bytes, size).
+* `tests/phpunit/unit/MessageTest.php` (new), `MediaTest.php`, `ProviderTest.php`.
+* `tests/phpunit/integration/LinkMediaTest.php` (new), `PublishingTest.php`.
+* `README.md`, `CHANGELOG.md`, `docs/ARCHITECTURE.md`, `docs/USER-GUIDE.md`, `docs/SECURITY.md`, `docs/TESTING.md`, `docs/PRODUCTION-READINESS-AUDIT.md`.
 
 ## 6. Provider documentation review — separate Telegram vs Bale
 
 ### Telegram (official Bot API)
 
-* Endpoints used: `getMe`, `getChat`, `getChatMember`, `sendMessage`, `sendPhoto`, `sendVideo`, `editMessageText`, `editMessageCaption`, `deleteMessage`; base `https://api.telegram.org/bot<token>/<method>`.
-* `getChatMember` checks bot membership (`creator`/`administrator`/`member`/`restricted` pass; `left`/`kicked` fail).
-* `sendMessage` carries `disable_web_page_preview`; `sendVideo` carries `supports_streaming`; `editMessageText` carries `disable_web_page_preview` when editing text. All gated through capabilities.
+* Endpoints used (unchanged): `getMe`, `getChat`, `getChatMember`, `sendMessage`, `sendPhoto`, `sendVideo`, `editMessageText`, `editMessageCaption`, `deleteMessage`; base `https://api.telegram.org/bot<token>/<method>`.
+* HTML formatting: supported tags include `<a href="...">`, and `&`, `<`, `>` must be escaped in text. Plugin escapes text and attributes and passes `parse_mode=HTML` on `sendMessage`, `sendPhoto`, `sendVideo`, `editMessageText` and `editMessageCaption`.
+* `disable_web_page_preview` and `supports_streaming` remain Telegram-only capabilities; `reply_markup` JSON inline keyboard is unchanged («مشاهده محصول و ثبت سفارش»).
+* Photo upload: `sendPhoto` accepts `multipart/form-data` with a `photo` file part; the plugin uploads local Media Library bytes and keeps URL-only payloads for public-URL fallback. Limits enforced: max 10 MB, width+height ≤ 10000, aspect ratio ≤ 20:1, JPG/PNG/WebP.
+* Captions: 0–1024 characters after entities parsing — the plugin counts visible text.
 
 ### Bale (official docs at docs.bale.ai)
 
-* Base `https://tapi.bale.ai/bot<token>/<method>`; methods are case-insensitive and support GET/POST with query/form/json/multipart.
-* Documented methods include `getMe`, `sendMessage`, `sendPhoto`, `sendVideo`, `getChat`, `getChatMember`, `editMessageText`, `editMessageCaption`, `editMessageReplyMarkup`, `deleteMessage`.
-* `getChatMember` is documented (bot must be group/channel admin; statuses listed creator/administrator/member/restricted). Implementation requests it and gracefully accepts unsupported/empty-404 as “cannot verify membership; first real send will confirm”.
-* `sendMessage` docs omit `disable_web_page_preview`; `sendVideo` docs omit `supports_streaming` → these parameters are now Telegram-only.
-* **Documented gaps/ambiguities in Bale docs:**
-  * Rate limits are described as dynamic/interactive based on private-chat engagement (paid Business API has a higher quota); no numeric messages/sec or messages/min is published. Plugin defaults (1000 ms min interval, 20/min) are conservative local safety throttles, not Bale limits.
-  * `sendPhoto` parameter table anomalously lists `from_chat_id` as required; the plugin does not send it (standard photo payload: `chat_id`, `photo`, optional `caption`/`reply_markup`).
-  * `getChatMember` response statuses list `creator`/`administrator`/`member`/`restricted` without `left`/`kicked` in the docs; plugin treats `left`/`kicked` as failures if returned, and unknown statuses honestly as unconfirmed.
-  * `deleteMessage` documents a 48-hour deletion window; definitive failures are surfaced (no retry); ambiguous deletes become `unknown`.
-  * Text/caption limits documented up to 4096; plugin keeps the shared conservative 1024-character media caption cap for both providers.
-
-No live Bale or Telegram calls were made during this audit; all behavior above is based on official docs + mocked tests.
+* Base `https://tapi.bale.ai/bot<token>/<method>`; docs state GET/POST with query, urlencoded, JSON and multipart/form-data.
+* Formatting page (`docs.bale.ai/markdown-formatting`): message text is Markdown; bold `*text*`, italic `_text_`, links `[text](url)`, code backticks/fences, short text ```` ```[title]content``` ````; no `parse_mode` parameter is documented. Plugin emits `[مشاهده محصول](url)` and never sends `parse_mode`.
+* `sendPhoto` docs list photo as file_id, HTTP URL or multipart upload, `caption` 0–4096; plugin uses the shared conservative 1024-character media caption cap and uploads local files as multipart form-data.
+* `sendMessage`/`sendVideo` docs omit `disable_web_page_preview` and `supports_streaming`; those parameters are capability-gated to Telegram only.
+* **Documented gaps/ambiguities:** rate limits are dynamic/interactive without numeric values (plugin defaults 1000 ms / 20 per minute are conservative local throttles); `sendPhoto` parameter table anomalously lists `from_chat_id` as required (not sent); `getChatMember` is documented but live availability was not verified without Bale credentials; Bale's Markdown escape behavior is not documented and live Bale rendering is **NOT TESTED**.
 
 ## 7. Executed verification (2026-12-25)
 
@@ -177,45 +153,37 @@ Environment: PHP 8.5.14 CLI, WordPress 7.2, WooCommerce 11.3.2, MariaDB 13.1.2, 
 
 | Check | Result | Details |
 |---|---|---|
-| PHP syntax (`php -l`) + focused PHPCS | PASS | 28 PHP files; 0 errors, 0 warnings |
-| JS syntax (`node --check`) | PASS (or skipped if node absent — see run log) | assets + tests JS |
-| Unit (`phpunit.xml.dist`) | OK | 46 tests, 280 assertions |
-| Integration (`phpunit-integration.xml.dist`) | OK | 47 tests, 978 assertions |
+| PHP syntax (`php -l`) + focused PHPCS | PASS | 29 PHP files; 0 errors, 0 warnings |
+| JS syntax (`node --check`) | PASS | assets + tests JS |
+| Unit (`phpunit.xml.dist`) | OK | 58 tests, 382 assertions |
+| Integration (`phpunit-integration.xml.dist`) | OK | 55 tests, 1304 assertions |
 | Stateful (`phpunit-stateful.xml.dist`) | OK | 5 tests, 359 assertions |
-| POT freshness (`bin/build-pot.php --check`) | PASS | 554 strings |
-| Deterministic runtime ZIP (`bin/build-plugin.sh`) | PASS | 33 runtime files, see release artifact |
-
-### New/updated test additions in 1.0.1
-
-* `DestinationTest`: Bale `getChatMember` graceful unsupported; tampered token/reconnect policy; destination mutation lock contention (save/setActive/delete with second DB connection); delete-destination running job → `unknown`.
-* `QueueTest`: destination lock contention leaves pending/no attempt/no API; recovery skips live-worker job/task locks; inactive/deleted destination race fails without API and preserves state; transport timeout containing token redacted from job/state/events.
-* `PublishingTest`: Telegram/Bale capability-gated payloads; four media resync failure branches (ambiguous send, retryable send+retry, definitive send failure, ambiguous delete).
-* `StrTest`: 4 tests for UTF-8 helper and fallback parity.
-* `MigrationTest`: migration concurrent-run lock refusal.
-* `ProviderTest`/`TemplatesTest`/`IntegrationTestCase`: updated capability contracts and Bale mock.
+| POT freshness (`bin/build-pot.php --check`) | PASS | 572 strings |
+| Deterministic runtime ZIP (`bin/build-plugin.sh`) | PASS | 34 runtime files, ZIP integrity + SHA-256 verified |
+| Live Telegram test on Jungle | See mission final report | one clearly labeled test product post to the authorized destination; actual result recorded there |
+| Live Bale test | NOT TESTED | no valid Bale credentials/private destination available |
 
 ## 8. Explicitly untested / limitations
 
-1. **Live Telegram and Bale API delivery: NOT TESTED.** No valid real bot tokens and isolated test channels/groups were available in the environment. No token was fabricated, no network request was sent to Telegram/Bale, and no message was sent to any public channel. All provider tests use `HttpMock` with dummy tokens restricted to provider hosts. Before production, run connection tests and publish to a private test channel for both providers using real credentials.
-2. **Bale live endpoint differences:** `getChatMember` availability, possible `sendPhoto` doc anomaly, and actual dynamic rate-limit thresholds could only be verified with a real Bale bot/private channel (NOT TESTED). Unsupported membership endpoint is handled gracefully but not proven against live Bale.
-3. **Browser/E2E UI:** no Playwright/browser automation or visual regression was executed. Admin UI is exercised via PHPUnit render/output assertions and admin-post/AJAX handlers, not a real browser session.
-4. **Compatibility matrix:** locally executed on PHP 8.5.14, WordPress 7.2, WooCommerce 11.3.2, MariaDB 13.1.2. PHP 8.1 is covered by GitHub CI matrix (`quality` job) but not local. Minimum declared bounds (WP 7.2, WC 11.3, PHP 8.1) are not exhausted across older WP/WC versions.
-5. **Concurrency scope:** lock contention and live-worker recovery were tested with a real second `wpdb` connection holding MySQL `GET_LOCK`, not a multi-process/load stress test. Single DB server assumed; advisory locks are MySQL/MariaDB-specific (WordPress standard).
-6. **Multisite:** uninstall multisite loop exists in code; automated stateful tests run single-site only. Site transient cleanup (`_site_transient_wctbp_*`) is not exercised because the plugin currently uses only per-user transients.
-7. **Action Scheduler async execution:** scheduling, dedupe, cursor chunking, lease recovery and handler logic are tested synchronously; long-running real Action Scheduler queue runners were not load-tested.
-8. **Media private-host URLs:** plugin validates http/https, no user/pass and direct video extension; it does not fetch URLs locally (provider fetches), so private-host URL filtering is not applied. Only Administrators/Shop Managers can set media meta; accepted deployment risk.
-9. **Migration concurrency:** advisory lock and contention refusal are tested; high-load concurrent migration stress is not.
-10. **Migration source schema:** tested against legacy fixtures built to the documented `osh_*` shape in the test suite, not against a live OmniSeller Hub database (legacy plugin intentionally not loaded).
+1. **Live Bale delivery: NOT TESTED.** No valid Bale bot token/private destination was available; no token was fabricated. All Bale behavior is verified against official docs + mocked HTTP tests (`HttpMock`). Bale Markdown rendering/escape handling and Bale `sendPhoto` multipart behavior remain unverified live.
+2. **Public product link on the local Jungle test site: NOT VERIFIED externally.** Jungle is configured with `WP_HOME`/`WP_SITEURL` = `http://127.0.0.1:8098` (DB values `http://127.0.0.1:8099` are overridden, `permalink_structure` is empty → plain `?product=` URLs). The plugin correctly emits a non-blocking public-URL warning and keeps the canonical URL; clicking the link from outside the machine cannot be verified until a real public domain is configured. No domain was faked.
+3. **Live Telegram delivery scope:** the manual live check is a single clearly labeled test product post to the authorized destination; it is not a load test or production content campaign.
+4. **Browser/E2E UI:** no Playwright/browser automation or visual regression was executed; admin UI is exercised via PHPUnit render/output assertions and admin-post/AJAX handlers. Preview visible text/warnings are covered by integration output assertions.
+5. **Compatibility matrix:** locally executed on PHP 8.5.14, WordPress 7.2, WooCommerce 11.3.2, MariaDB 13.1.2. PHP 8.1 is covered by GitHub CI matrix (`quality` job) but not local. Minimum declared bounds (WP 7.2, WC 11.3, PHP 8.1) are not exhausted across older WP/WC versions.
+6. **Concurrency scope:** lock contention and live-worker recovery are tested with a real second `wpdb` connection holding MySQL `GET_LOCK`, not a multi-process/load stress test.
+7. **Multisite:** uninstall multisite loop exists in code; automated stateful tests run single-site only.
+8. **Action Scheduler async execution:** scheduling, dedupe, cursor chunking, lease recovery and handler logic are tested synchronously; long-running real Action Scheduler queue runners were not load-tested.
+9. **Migration source schema:** tested against legacy fixtures matching the documented `osh_*` shape, not against a live OmniSeller Hub database.
 
 ## 9. Security, performance and compatibility notes
 
-* **Security:** tokens encrypted with libsodium secretbox keyed from `AUTH_KEY`; AUTH_KEY rotation now forces explicit reconnect; no token/ciphertext in HTML/logs/events/tests; all admin POST/AJAX paths guarded by capability + nonce; output escaped; SQL prepared; provider HTTP restricted to allowlisted hosts with redirects disabled and TLS verification left to WordPress; uninstall delete is opt-in and scope-limited (`wctbp_*`, `_wctbp_*`, group `wctbp`).
-* **Performance:** bounded queue work (10-item task chunks, 40-row pagination, bounded migration batches with 4-second budget); rate-limit deferrals avoid API bursts; no heavy work on WooCommerce save hooks (only queueing); lock acquisition non-blocking only in recovery so stale-worker checks never stall; worker destination lock uses blocking timeout with short defer on contention.
-* **Compatibility:** PHP 8.1+ (CI matrix 8.1/8.3, local 8.5.14); WordPress 7.2, WooCommerce 11.3.2 (HPOS compatibility declared). `mbstring` no longer required thanks to `Str` fallback. MySQL/MariaDB `GET_LOCK` is WordPress-supported; MariaDB 13.1 and MySQL 8.0 CI exercised.
-* **Data integrity:** destination lock + job→destination lock order avoids deadlock cycle; retry only for 429/transient; ambiguous outcomes stay `unknown`; resync failure branches tested; migration idempotent with unique `legacy_id` and now serialized by lock.
+* **Security:** Telegram HTML text/attributes escaped; Bale Markdown delimiters escaped; only http(s) links pass `Media::isHttpUrl`; raw URLs replaced by fixed short anchors; local file validation prevents MIME/size/dimension abuse and URL bypass; multipart field names/filenames sanitized; tokens still encrypted with libsodium secretbox, redacted from transport/API/event errors, never rendered; every admin POST/AJAX path guarded by capability + nonce; SQL prepared; provider hosts allowlisted; redirects disabled; uninstall delete remains opt-in and scope-limited.
+* **Performance:** message rendering is linear in text length; local image validation is limited to one attachment per product/variation; multipart upload is bounded by 10 MB; queue work remains bounded (10-item task chunks, 40-row pagination, bounded migration batches).
+* **Compatibility:** PHP 8.1+ (CI 8.1/8.3, local 8.5.14), WordPress 7.2, WooCommerce 11.3.2 (HPOS compatibility declared), MariaDB 13.1 / MySQL 8.0 CI. Uses existing WordPress HTTP API (`wp_remote_post`) with explicit multipart body/header; `getimagesize`/finfo are core PHP.
+* **Data integrity:** schema unchanged (`WCTBP_DB_VERSION` remains `1.0.0`); existing templates and DB data require no migration; job snapshots remain JSON with added `visible_text`/`warnings` keys; historical jobs are never modified or deleted.
 
 ## 10. Readiness verdict
 
 **READY WITH LIMITATIONS.**
 
-All audited P0–P3 code findings found in this cycle (0 P0, 5 P1, 4 P2, 2 P3 = 11) are fixed and covered by passing unit/integration/stateful tests (98 tests, 1,617 assertions), lint/PHPCS, POT check, deterministic ZIP build, CI and release-gate workflows. The plugin is safe for production deployment to sites with real Telegram/Bale credentials under the documented operational controls. Limitations preventing an unconditional **READY** are: live Telegram/Bale API delivery and Bale endpoint/rate behavior are **NOT TESTED** (no real credentials/channels), browser E2E and full historical WP/WC matrix are not executed locally, and concurrency evidence is lock-contention/live-worker simulation rather than multi-process load testing.
+All audited P0–P3 code findings in this cycle (0 P0, 2 P1, 3 P2, 2 P3 = 7) are fixed and covered by passing unit/integration/stateful tests (118 tests, 2045 assertions), lint/PHPCS, POT check and deterministic ZIP build. The plugin implements short clickable Telegram/Bale links without visible raw URLs, real multipart image upload with validation, and non-blocking public-URL warnings, while preserving the v1.0.1 queue/idempotency/security guarantees. Limitations preventing an unconditional **READY** are: live Bale delivery is **NOT TESTED** (no credentials); the local test site's product link cannot be externally verified because the site is configured on localhost (no fake domain used); browser E2E and the full historical WP/WC matrix are not executed locally; concurrency evidence is lock-contention/live-worker simulation rather than multi-process load testing.

@@ -34,7 +34,7 @@ final class Telegram_Provider extends Provider
     {
         // disable_web_page_preview/supports_streaming are Telegram parameters;
         // Bale's official sendMessage/sendVideo docs omit them.
-        return ['text', 'photo', 'video', 'inline_url', 'get_chat_member', 'disable_web_page_preview', 'supports_streaming', 'test'];
+        return ['text', 'photo', 'video', 'inline_url', 'get_chat_member', 'disable_web_page_preview', 'supports_streaming', 'parse_mode_html', 'markdown_links', 'test'];
     }
 
     /** Conservative per-destination limits; configurable by filter. */

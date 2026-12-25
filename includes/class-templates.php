@@ -333,11 +333,13 @@ final class Templates
     }
 
     /**
-     * Renders the exact text that would be sent for one product/destination.
+     * Renders the exact provider-ready text for one product/destination.
+     * User-visible links use a short label (Telegram HTML / Bale Markdown)
+     * while canonical URLs with UTM tracking stay in link targets.
      *
      * @param mixed $product
      * @param array<string, mixed> $destination
-     * @return array{ok:bool, text:string, error:string, warnings:string[], mode:string, media:array, media_identity:string, template_id:int, limit:int, length:int, price:float}
+     * @return array{ok:bool, text:string, visible_text:string, error:string, warnings:string[], mode:string, media:array, media_identity:string, template_id:int, limit:int, length:int, price:float, link:string}
      */
     public static function renderForProduct($product, array $destination, int $templateId = 0, string $override = ''): array
     {
@@ -357,6 +359,15 @@ final class Templates
             return self::fail((string) ($price['error'] ?? __('قیمت معتبر محصول پیدا نشد.', 'woo-telegram-bale-publisher')), $media, $limit);
         }
         $values = self::values($product, $provider, $price, $media);
+        $link = (string) ($values['link'] ?? '');
+        $rawUrls = self::rawProductUrls($product, $provider);
+        if ($link === '' || !Media::isHttpUrl($link)) {
+            return self::fail(__('نشانی محصول برای ساخت لینک معتبر نیست.', 'woo-telegram-bale-publisher'), $media, $limit, $warnings, (float) $price['price']);
+        }
+        $linkWarning = self::publicLinkWarning($link);
+        if ($linkWarning !== '') {
+            $warnings[] = $linkWarning;
+        }
         $outOfStock = !$product->is_in_stock();
         $action = (string) ($destination['settings']['out_of_stock_action'] ?? 'label');
         $outNote = ($outOfStock && $action === 'label') ? __('⛔ ناموجود', 'woo-telegram-bale-publisher') : '';
@@ -380,23 +391,40 @@ final class Templates
             }
         }
         if ($caption !== '') {
-            $text = self::sanitizeBody($caption);
-            if ($values['link'] !== '' && !str_contains($text, $values['link'])) {
-                $text .= "\n\n🔗 " . $values['link'];
-            }
-            if ($outNote !== '' && !str_contains($text, $outNote)) {
-                $text = $outNote . "\n" . $text;
-            }
-            if ($text === '' || $values['link'] === '') {
+            $rawCaption = self::sanitizeBody($caption);
+            if ($rawCaption === '' || $link === '') {
                 return self::fail(__('متن شخصی‌سازی‌شده یا لینک محصول معتبر نیست.', 'woo-telegram-bale-publisher'), $media, $limit, $warnings, (float) $price['price']);
             }
-            if (Str::length($text) > $limit) {
+            $text = self::renderSource($rawCaption, [], $provider, $link, $rawUrls);
+            $hasLink = str_contains($rawCaption, '{link}');
+            if (!$hasLink) {
+                foreach (array_merge([$link], $rawUrls) as $candidate) {
+                    if ($candidate !== '' && str_contains($rawCaption, $candidate)) {
+                        $hasLink = true;
+                        break;
+                    }
+                }
+            }
+            $anchor = Message::anchor($link, $provider);
+            if (!$hasLink && $anchor !== '') {
+                $text .= "\n\n🔗 " . $anchor;
+            }
+            if ($outNote !== '' && !str_contains(Message::visibleText($text, $provider), $outNote)) {
+                $text = Message::escapeText($outNote, $provider) . "\n" . $text;
+            }
+            $visible = Message::visibleText($text, $provider);
+            if (trim($visible) === '' || $link === '') {
+                return self::fail(__('متن شخصی‌سازی‌شده یا لینک محصول معتبر نیست.', 'woo-telegram-bale-publisher'), $media, $limit, $warnings, (float) $price['price']);
+            }
+            $length = Message::visibleLength($text, $provider);
+            if ($length > $limit) {
                 /* translators: %d: media caption character limit. */
                 return self::fail(sprintf(__('متن پیام از محدودیت %d کاراکتری این حالت رسانه بیشتر است.', 'woo-telegram-bale-publisher'), $limit), $media, $limit, $warnings, $price['price']);
             }
             return [
                 'ok' => true,
                 'text' => $text,
+                'visible_text' => $visible,
                 'error' => '',
                 'warnings' => $warnings,
                 'mode' => $mode,
@@ -404,9 +432,9 @@ final class Templates
                 'media_identity' => (string) $media['identity'],
                 'template_id' => 0,
                 'limit' => $limit,
-                'length' => Str::length($text),
+                'length' => $length,
                 'price' => (float) $price['price'],
-                'link' => $values['link'],
+                'link' => $link,
             ];
         }
 
@@ -416,7 +444,7 @@ final class Templates
         if (!$template) {
             return self::fail(__('قالب فعالی برای انتشار پیدا نشد.', 'woo-telegram-bale-publisher'), $media, $limit, $warnings, $price['price']);
         }
-        $body = (string) $template->body;
+        $body = self::sanitizeBody((string) $template->body);
         $unknown = self::unknownTokens($body);
         if ($unknown) {
             return self::fail(__('متغیرهای ناشناخته در قالب: ', 'woo-telegram-bale-publisher') . implode('، ', $unknown), $media, $limit, $warnings, $price['price']);
@@ -428,22 +456,24 @@ final class Templates
             ['description', 'attributes', 'short_description'],
             ['description', 'attributes', 'short_description', 'hashtags'],
         ];
-        $lastText = '';
+        $lastLength = 0;
         foreach ($attempts as $omit) {
             $attemptValues = self::values($product, $provider, $price, $media, $omit);
-            $text = self::renderBody($body, $attemptValues);
-            if ($outNote !== '' && !str_contains($text, $outNote)) {
-                $text = $outNote . "\n" . $text;
+            $text = self::renderSource($body, $attemptValues, $provider, $link, $rawUrls);
+            if ($outNote !== '' && !str_contains(Message::visibleText($text, $provider), $outNote)) {
+                $text = Message::escapeText($outNote, $provider) . "\n" . $text;
             }
-            $text = self::sanitizeBody($text);
-            if ($text === '') {
+            $visible = Message::visibleText($text, $provider);
+            if (trim($visible) === '') {
                 return self::fail(__('قالب پس از حذف داده‌های خالی متنی برای انتشار ندارد.', 'woo-telegram-bale-publisher'), $media, $limit, $warnings, $price['price']);
             }
-            $lastText = $text;
-            if (Str::length($text) <= $limit) {
+            $length = Message::visibleLength($text, $provider);
+            $lastLength = $length;
+            if ($length <= $limit) {
                 return [
                     'ok' => true,
                     'text' => $text,
+                    'visible_text' => $visible,
                     'error' => '',
                     'warnings' => $warnings,
                     'mode' => $mode,
@@ -451,14 +481,14 @@ final class Templates
                     'media_identity' => (string) $media['identity'],
                     'template_id' => (int) $template->id,
                     'limit' => $limit,
-                    'length' => Str::length($text),
+                    'length' => $length,
                     'price' => (float) $price['price'],
-                    'link' => $values['link'],
+                    'link' => $link,
                 ];
             }
         }
         /* translators: %d: media caption character limit. */
-        return self::fail(sprintf(__('متن پیام از محدودیت %d کاراکتری این حالت رسانه بیشتر است؛ قالب را کوتاه‌تر کنید.', 'woo-telegram-bale-publisher'), $limit) . ' (' . Str::length($lastText) . ')', $media, $limit, $warnings, $price['price']);
+        return self::fail(sprintf(__('متن پیام از محدودیت %d کاراکتری این حالت رسانه بیشتر است؛ قالب را کوتاه‌تر کنید.', 'woo-telegram-bale-publisher'), $limit) . ' (' . $lastLength . ')', $media, $limit, $warnings, $price['price']);
     }
 
     private static function parentProductId(int $productId): int
@@ -478,6 +508,7 @@ final class Templates
         return [
             'ok' => false,
             'text' => '',
+            'visible_text' => '',
             'error' => $error,
             'warnings' => array_merge($warnings, (array) ($media['warnings'] ?? [])),
             'mode' => (string) ($media['mode'] ?? 'text'),
@@ -550,10 +581,8 @@ final class Templates
             $attributeTokens[$name] = $joined;
             $attributes[] = '• ' . $label . ': ' . $joined;
         }
-        $link = (string) $product->get_permalink();
-        if ($link !== '') {
-            $link = add_query_arg(['utm_source' => 'wctbp_' . $provider, 'utm_medium' => 'channel'], $link);
-        }
+        $urls = self::rawProductUrls($product, $provider);
+        $link = $urls[0] ?? '';
         $hashtags = [];
         foreach (array_merge($categoryNames, [(string) get_bloginfo('name')]) as $tag) {
             $clean = preg_replace('/[^\p{L}\p{N}_]+/u', '_', $tag) ?? '';
@@ -589,11 +618,71 @@ final class Templates
         return $values;
     }
 
-    private static function renderBody(string $body, array $values): string
+    /**
+     * Returns the tracked canonical product URL first and the untracked
+     * permalink second (both used to replace literal URLs safely).
+     *
+     * @param mixed $product
+     * @return array<int, string>
+     */
+    private static function rawProductUrls($product, string $provider): array
     {
-        return preg_replace_callback('/\{([a-zA-Z0-9_:.-]+)\}/', static function (array $match) use ($values): string {
-            $key = $match[1];
-            return array_key_exists($key, $values) ? (string) $values[$key] : $match[0];
-        }, $body) ?? '';
+        if (!$product instanceof \WC_Product) {
+            return [];
+        }
+        $base = trim((string) $product->get_permalink());
+        if ($base === '') {
+            return [];
+        }
+        $tracked = (string) add_query_arg(
+            ['utm_source' => 'wctbp_' . $provider, 'utm_medium' => 'channel'],
+            $base
+        );
+        return array_values(array_unique(array_filter([$tracked, $base])));
+    }
+
+    private static function publicLinkWarning(string $link): string
+    {
+        if ($link === '') {
+            return '';
+        }
+        $site = function_exists('home_url') ? trim((string) home_url('/')) : '';
+        if (Message::isPublicUrl($link) && ($site === '' || Message::isPublicUrl($site))) {
+            return '';
+        }
+        return Message::publicUrlWarning($link);
+    }
+
+    /**
+     * Renders template/caption source with provider-safe escaping. Known
+     * placeholders are substituted; `{link}` and literal product URLs always
+     * become a short clickable anchor, never a visible raw URL.
+     *
+     * @param array<string, string> $values
+     * @param array<int, string> $rawUrls
+     */
+    private static function renderSource(string $source, array $values, string $provider, string $link, array $rawUrls): string
+    {
+        $anchor = Message::anchor($link, $provider);
+        $parts = preg_split('/(\{[a-zA-Z0-9_:.-]+\})/', $source, -1, PREG_SPLIT_DELIM_CAPTURE);
+        if (!is_array($parts)) {
+            return Message::escapeWithLinks($source, $provider, $link, $rawUrls);
+        }
+        $out = '';
+        foreach ($parts as $part) {
+            if (preg_match('/^\{([a-zA-Z0-9_:.-]+)\}$/', $part, $match)) {
+                $key = $match[1];
+                if ($key === 'link') {
+                    $out .= $anchor;
+                    continue;
+                }
+                if (array_key_exists($key, $values)) {
+                    $out .= Message::escapeWithLinks((string) $values[$key], $provider, $link, $rawUrls);
+                    continue;
+                }
+            }
+            $out .= Message::escapeWithLinks($part, $provider, $link, $rawUrls);
+        }
+        return $out;
     }
 }

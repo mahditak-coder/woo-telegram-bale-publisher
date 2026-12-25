@@ -125,7 +125,7 @@ abstract class Provider
     }
 
     /**
-     * @param array{chat_id:string, text:string, button_url:string, photo_url:string, video_url:string} $payload
+     * @param array{chat_id?:string, text:string, button_url:string, photo_url?:string, photo_file?:array, video_url?:string} $payload
      * @return array<string, mixed>
      */
     public function send(string $token, string $chatId, string $mode, array $payload): array
@@ -135,18 +135,42 @@ abstract class Provider
         }
         $text = (string) ($payload['text'] ?? '');
         $limit = $mode === 'text' ? self::TEXT_LIMIT : self::CAPTION_LIMIT;
-        if ($text === '' || Str::length($text) > $limit) {
+        $visible = Message::visibleText($text, $this->key());
+        if ($text === '' || trim($visible) === '' || Str::length($visible) > $limit) {
             return $this->fail('invalid_text', __('متن پیام خالی یا بیش از محدودیت مجاز است.', 'woo-telegram-bale-publisher'));
         }
         $markup = $this->replyMarkup((string) ($payload['button_url'] ?? ''));
         $body = ['chat_id' => $chatId];
         $timeout = 20;
+        $multipartFile = [];
+        $parseMode = $this->supports('parse_mode_html');
         if ($mode === 'photo') {
-            $url = (string) ($payload['photo_url'] ?? '');
-            if (!Media::isHttpUrl($url)) {
-                return $this->fail('missing_media', __('نشانی عکس برای ارسال معتبر نیست.', 'woo-telegram-bale-publisher'));
+            $file = is_array($payload['photo_file'] ?? null) ? $payload['photo_file'] : [];
+            $path = trim((string) ($file['path'] ?? ''));
+            if ($path !== '') {
+                // Local Media Library files are uploaded as multipart bytes;
+                // an invalid or unreadable local file is rejected rather than
+                // silently bypassed through a possibly private URL.
+                $checked = Media::validatePhotoFile($path, (string) ($file['mime'] ?? ''));
+                if (empty($checked['ok'])) {
+                    return $this->fail('invalid_media', (string) $checked['error']);
+                }
+                $multipartFile = [
+                    'path' => $path,
+                    'filename' => (string) ($file['filename'] ?? basename($path)),
+                    'mime' => (string) $checked['mime'],
+                ];
+            } else {
+                $url = (string) ($payload['photo_url'] ?? '');
+                if (!Media::isHttpUrl($url)) {
+                    return $this->fail('missing_media', __('نشانی عکس برای ارسال معتبر نیست.', 'woo-telegram-bale-publisher'));
+                }
+                $body['photo'] = $url;
             }
-            $body += ['photo' => $url, 'caption' => $text];
+            $body['caption'] = $text;
+            if ($parseMode) {
+                $body['parse_mode'] = 'HTML';
+            }
             $method = 'sendPhoto';
             $timeout = 30;
         } elseif ($mode === 'video') {
@@ -155,6 +179,9 @@ abstract class Provider
                 return $this->fail('missing_media', __('نشانی ویدیو برای ارسال معتبر نیست.', 'woo-telegram-bale-publisher'));
             }
             $body += ['video' => $url, 'caption' => $text];
+            if ($parseMode) {
+                $body['parse_mode'] = 'HTML';
+            }
             if ($this->supports('supports_streaming')) {
                 $body['supports_streaming'] = 'true';
             }
@@ -162,6 +189,9 @@ abstract class Provider
             $timeout = 45;
         } else {
             $body += ['text' => $text];
+            if ($parseMode) {
+                $body['parse_mode'] = 'HTML';
+            }
             if ($this->supports('disable_web_page_preview')) {
                 $body['disable_web_page_preview'] = 'false';
             }
@@ -170,10 +200,23 @@ abstract class Provider
         if ($markup !== '') {
             $body['reply_markup'] = $markup;
         }
-        $result = $this->classify(Transport::request('POST', $this->endpoint($token, $method), $body, $timeout, $token), false, $token);
+        $transmit = function (array $fields) use ($token, $method, $timeout, $multipartFile): array {
+            if ($multipartFile !== []) {
+                return Transport::multipart(
+                    $this->endpoint($token, $method),
+                    $fields,
+                    'photo',
+                    $multipartFile,
+                    $timeout,
+                    $token
+                );
+            }
+            return Transport::request('POST', $this->endpoint($token, $method), $fields, $timeout, $token);
+        };
+        $result = $this->classify($transmit($body), false, $token);
         if (empty($result['ok']) && $markup !== '' && $this->definitiveButtonFailure($result)) {
             unset($body['reply_markup']);
-            $retry = $this->classify(Transport::request('POST', $this->endpoint($token, $method), $body, $timeout, $token), false, $token);
+            $retry = $this->classify($transmit($body), false, $token);
             if (!empty($retry['ok'])) {
                 $retry['button_fallback'] = true;
             }
@@ -197,12 +240,16 @@ abstract class Provider
             return $this->fail('invalid_remote_kind', __('نوع پیام منتشرشده نامشخص است؛ حذف و انتشار مجدد لازم است.', 'woo-telegram-bale-publisher'));
         }
         $limit = $remoteKind === 'text' ? self::TEXT_LIMIT : self::CAPTION_LIMIT;
-        if ($text === '' || Str::length($text) > $limit) {
+        $visible = Message::visibleText($text, $this->key());
+        if ($text === '' || trim($visible) === '' || Str::length($visible) > $limit) {
             return $this->fail('invalid_text', __('متن ویرایش خالی یا بیش از محدودیت مجاز است.', 'woo-telegram-bale-publisher'));
         }
         $method = $remoteKind === 'text' ? 'editMessageText' : 'editMessageCaption';
         $markup = $this->replyMarkup($buttonUrl);
         $body = ['chat_id' => $chatId, 'message_id' => $remoteId];
+        if ($this->supports('parse_mode_html')) {
+            $body['parse_mode'] = 'HTML';
+        }
         if ($remoteKind === 'text') {
             $body['text'] = $text;
             if ($this->supports('disable_web_page_preview')) {

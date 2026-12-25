@@ -1,6 +1,6 @@
 # WooCommerce Telegram & Bale Publisher
 
-Independent WordPress/WooCommerce plugin (`woo-telegram-bale-publisher`, v1.0.1) for publishing and keeping product messages in sync across multiple Telegram and Bale channels with a durable, crash-safe queue.
+Independent WordPress/WooCommerce plugin (`woo-telegram-bale-publisher`, v1.1.0) for publishing and keeping product messages in sync across multiple Telegram and Bale channels with a durable, crash-safe queue.
 
 ## Highlights
 
@@ -8,6 +8,9 @@ Independent WordPress/WooCommerce plugin (`woo-telegram-bale-publisher`, v1.0.1)
 * Safe publishing queue: idempotency, leases, controlled retry only for 429/temporary errors, and explicit **Unknown** state (no automatic resend) for timeouts, 5xx, ambiguous or unreadable responses.
 * Automatic edit when price, stock or rendered content changes; unavailable product policy (label/delete/keep); pause/resume, republish, permanent unpublish and manual reconciliation.
 * Per-provider templates, safe placeholders, per-product caption personalization, photo/video media.
+* Short clickable product links (Telegram HTML `parse_mode=HTML` + inline button; Bale Markdown `[label](url)` without `parse_mode`), provider-specific escaping, visible-length limits and no visible raw product URLs.
+* Real Media Library photo upload through `multipart/form-data` with MIME/size/dimension validation; invalid local images are rejected with recorded warnings instead of URL bypass.
+* Non-blocking public-URL warning when the site/product link is local-only (localhost/private IP).
 * Dedicated capabilities + nonces on every action, sanitized inputs, escaped output, redacted logs, no secrets rendered.
 * Read-only, chunked, idempotent migration wizard for legacy `osh_*` data; legacy unfinished work is never resumed.
 * Isolated uninstall: keep data by default; opt-in delete removes only this plugin's own data.
@@ -37,7 +40,7 @@ composer test:stateful      # requires a second disposable test DB
 composer build
 ```
 
-See [docs/TESTING.md](docs/TESTING.md) for executed results and explicit limitations (including that live Telegram/Bale API delivery was not tested without real credentials/channels).
+See [docs/TESTING.md](docs/TESTING.md) for executed results and explicit limitations (including that live Bale delivery was not tested without real credentials/channels).
 
 ## License
 

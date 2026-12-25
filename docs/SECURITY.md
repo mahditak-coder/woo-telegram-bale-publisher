@@ -21,6 +21,14 @@
 * Output escaped by context (`esc_html`, `esc_attr`, `esc_url`, `esc_textarea`, `wp_kses_post` for trusted badge/label markup). No raw token ever rendered; token inputs are always empty with masked placeholder and "leave blank to keep".
 * Errors from providers are redacted (`Crypto::redact`) before persistence/display so bot tokens cannot leak via API error messages or request URLs.
 
+## Message markup and media safety
+
+* Telegram HTML: product/template text is escaped (`&`, `<`, `>`), `href` attributes are attribute-escaped, and only `https/http` URLs pass `Media::isHttpUrl`. Product data cannot inject tags or attributes into `parse_mode=HTML` messages.
+* Bale Markdown: delimiters (`\`, `*`, `[`, `]`, backtick and boundary `_`) are backslash-escaped and link targets percent-encode spaces/brackets/parentheses. Bale requests never include `parse_mode`; `disable_web_page_preview`/`supports_streaming` remain Telegram-only capabilities.
+* Raw URL disclosure: literal product URLs (with or without UTM) in template text, product values or custom captions are replaced with the short anchor, and visible-length checks operate on the rendered visible text — the URL never appears as visible message text.
+* Local photo files: only Media Library attachments whose declared MIME matches detected JPG/PNG/WebP content, size 1 byte–10 MB, width+height ≤ 10000 and ratio ≤ 20:1 are uploaded. Invalid local files are rejected (no URL bypass); URL-only fallback requires a public `http(s)` host. Filenames are sanitized and the multipart field name is restricted to `[A-Za-z0-9_.-]`.
+* Public-URL warning: localhost/loopback/private/reserved hosts are detected and warned about (non-blocking) in preview, snapshots and events; the plugin never fabricates a public domain.
+
 ## Secrets & cryptography
 
 * Tokens encrypted using libsodium `sodium_crypto_secretbox` with a 32-byte key derived via SHA-256 from `AUTH_KEY` (and prefix `wctbp|`), stored as `wctbp-enc:v1:` + base64(nonce || ciphertext).

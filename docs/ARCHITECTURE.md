@@ -15,11 +15,13 @@ All classes live in `includes/` and are loaded by the PSR-4-like autoloader in t
 | `Uninstall` | Uninstall data policy (keep vs delete), removes only own tables/options/transients/meta/schedules/capabilities. |
 | `Crypto` | libsodium secretbox encryption envelope (`wctbp-enc:v1:`), decryption, key derivation from WP salts, token redaction; truncation delegates to `Str`. |
 | `Str` | UTF-8 character length/substring/truncate helper: uses `mbstring` when available, otherwise a code-point-safe regex fallback (no hard mbstring requirement). |
-| `Provider` (abstract) + `Telegram_Provider` + `Bale_Provider` + `Providers` | HTTP client with strict host allowlist, endpoint mapping, capability-gated parameters (Telegram-only `disable_web_page_preview`/`supports_streaming`), response classification (success/retryable/ambiguous/definitive), connection test with honest unsupported-membership handling. |
+| `Provider` (abstract) + `Telegram_Provider` + `Bale_Provider` + `Providers` | HTTP client with strict host allowlist, endpoint mapping, capability-gated parameters (Telegram-only `parse_mode_html`, `disable_web_page_preview`, `supports_streaming`; both `markdown_links`), visible-length payload validation, multipart file upload for local photos, response classification (success/retryable/ambiguous/definitive), connection test with honest unsupported-membership handling. |
+| `Message` | Provider-specific message formatting: short clickable link anchors (Telegram HTML `<a href>`; Bale Markdown `[label](url)`), HTML/Markdown escaping, replacement of literal product URLs with anchors, visible-text extraction/length, public-URL detection and warning text. |
+| `Transport` | Bounded `wp_remote_*` transport for JSON/form requests and explicit `multipart/form-data` POST with file revalidation, response decoding and token redaction. |
 | `Price` | WooCommerce price/regular/sale/currency formatting and stock/availability helpers. |
-| `Media` | Resolves product/variation image or video attachment into a sendable media URL/caption mode. |
-| `Templates` | Template validation, placeholder parsing/rendering, sanitization, per-provider defaults, caption limits, personalization. |
-| `Publisher` | Builds renders and fingerprints, enqueues publish/edit/unpublish/resync, decides edit vs skip based on fingerprint. |
+| `Media` | Resolves product/variation image or video attachment into a sendable media URL/caption mode; validates local Media Library photo files (JPG/PNG/WebP, MIME match, 1 byte–10 MB, width+height ≤ 10000, aspect ratio ≤ 20:1) for multipart upload, requiring a publicly reachable URL when no local file exists. |
+| `Templates` | Template validation, placeholder parsing/rendering, sanitization, per-provider defaults, provider-specific link rendering, visible-length limits, public-URL warnings, personalization. |
+| `Publisher` | Builds renders and fingerprints, enqueues publish/edit/unpublish/resync, decides edit vs skip based on fingerprint, passes `photo_file`/warnings/visible text into job snapshots and events. |
 | `Hooks` | WooCommerce lifecycle hooks (`woocommerce_new_product`, `woocommerce_update_product`, `woocommerce_new_product_variation`, `woocommerce_update_product_variation`, `woocommerce_product_set_stock_status`, `woocommerce_variation_set_stock_status`, `wp_trash_post`, `before_delete_post`) that request queue sync/unpublish. |
 | `Queue` | Durable job queue: idempotent enqueue, lease claim, execution dispatch, result classification, bounded retry/backoff, task runner (chunked bulk), lease recovery. |
 | `States` | Per-destination × product/variation state table access and transitions. |
@@ -37,7 +39,15 @@ All classes live in `includes/` and are loaded by the PSR-4-like autoloader in t
 * `{$wpdb->prefix}wctbp_tasks` — type, status, payload_json, `cursor`, total, processed, failed, last_error, created_by/at, updated_at, legacy_id.
 * `{$wpdb->prefix}wctbp_events` — destination_id, job_id, product_id, event, severity, message, context_json, created_at.
 
-Schema version is stored in option `wctbp_db_version`; `Install::maybeUpgrade()` runs schema/default/capability setup only when the stored version differs (and never downgrades). `WCTBP_DB_VERSION` remains `1.0.0` in v1.0.1 because the schema is unchanged; plugin version metadata is `1.0.1`.
+Schema version is stored in option `wctbp_db_version`; `Install::maybeUpgrade()` runs schema/default/capability setup only when the stored version differs (and never downgrades). `WCTBP_DB_VERSION` remains `1.0.0` in v1.1.0 because the schema is unchanged; plugin version metadata is `1.1.0`.
+
+## Message rendering and media delivery
+
+* **Telegram:** `Provider::send()` and `Provider::edit()` send `parse_mode=HTML`. `{link}` and any literal product URL (tracked or untracked permalink) render as `<a href="canonical-tracked-url">مشاهده محصول</a>`; text is escaped (`&`, `<`, `>`) so product data can never inject HTML. The inline keyboard button is «مشاهده محصول و ثبت سفارش» with the same canonical tracked URL (UTM `utm_source=wctbp_telegram`, `utm_medium=channel`).
+* **Bale:** no `parse_mode` is sent. Links render as `[مشاهده محصول](canonical-tracked-url)` using Bale's documented Markdown link syntax; Markdown delimiters in text are escaped; parentheses in URLs are percent-encoded.
+* **Visible length:** `Message::visibleText()` strips markup/URLs before counting, so 1024 (media caption) and 4096 (text) limits match what users see. Template rendering and `Provider` validation share this rule.
+* **Photos:** when a Media Library attachment has a readable local file, `Media::photoAttachment()` validates it and `Publisher` passes `photo_file`; `Provider` revalidates and `Transport::multipart()` uploads the bytes as `photo` with `multipart/form-data`. When no local file exists, the attachment URL is used only if it is publicly reachable (`Message::isPublicUrl`); otherwise the photo is rejected with a warning and text mode is used. Corrupt/oversized/invalid local files are never bypassed via URL.
+* **Public URL warning:** if the product link or site `home_url` is not publicly reachable (localhost, loopback/private/reserved IP, `.local`/`.internal`/`.test`/`.example` etc.), a non-blocking warning is added to the render result, shown in preview, stored in the job snapshot (`warnings`) and logged as a `render_warning` event on delivery. The canonical URL is preserved unchanged (no fake public domain).
 
 ## Queue behavior
 

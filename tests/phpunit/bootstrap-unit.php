@@ -111,12 +111,40 @@ if (!function_exists('wp_get_attachment_url')) {
         return (string) ($GLOBALS['wctbp_unit']['posts'][$attachmentId]['url'] ?? '');
     }
 }
+if (!function_exists('get_attached_file')) {
+    function get_attached_file(int $attachmentId): string
+    {
+        return (string) ($GLOBALS['wctbp_unit']['posts'][$attachmentId]['file'] ?? '');
+    }
+}
+if (!function_exists('wp_get_upload_dir')) {
+    function wp_get_upload_dir(): array
+    {
+        $base = (string) ($GLOBALS['wctbp_unit']['upload_basedir'] ?? sys_get_temp_dir());
+        return ['basedir' => $base, 'baseurl' => 'https://cdn.example.com/wp-content/uploads'];
+    }
+}
+if (!function_exists('wp_get_image_mime')) {
+    function wp_get_image_mime(string $path)
+    {
+        $info = function_exists('getimagesize') ? @getimagesize($path) : false;
+        return is_array($info) && isset($info['mime']) ? (string) $info['mime'] : false;
+    }
+}
+if (!function_exists('home_url')) {
+    function home_url(string $path = ''): string
+    {
+        $home = rtrim((string) ($GLOBALS['wctbp_unit']['home_url'] ?? 'https://shop.example.com'), '/');
+        return $home . ($path === '' ? '' : '/' . ltrim($path, '/'));
+    }
+}
 
 require_once __DIR__ . '/stubs/class-wc-product-stub.php';
 require_once $root . '/includes/class-str.php';
 require_once $root . '/includes/class-crypto.php';
 require_once $root . '/includes/class-price.php';
 require_once $root . '/includes/class-media.php';
+require_once $root . '/includes/class-message.php';
 require_once $root . '/includes/class-templates.php';
 require_once $root . '/includes/class-provider.php';
 require_once $root . '/includes/class-telegram-provider.php';

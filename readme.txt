@@ -4,7 +4,7 @@ Tags: woocommerce, telegram, bale, publisher, product sync
 Requires at least: 7.2
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 1.0.1
+Stable tag: 1.1.0
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -16,6 +16,9 @@ WooCommerce Telegram & Bale Publisher is a standalone plugin for sending WooComm
 
 Key features:
 
+* Short clickable product links instead of long raw URLs: Telegram messages use the official Bot API HTML parse mode (`<a href="...">مشاهده محصول</a>` plus the «مشاهده محصول و ثبت سفارش» inline button), while Bale receives its documented Markdown link form (`[مشاهده محصول](url)`) without unsupported parameters.
+* Real photo upload: product images from the Media Library are validated (JPG/PNG/WebP, max 10 MB, width+height ≤ 10000, aspect ratio ≤ 20:1) and uploaded as multipart/form-data bytes to the Bot API; invalid local files are rejected with a recorded warning instead of being bypassed by URL.
+* Public-URL safety warning in preview/render/delivery when the site or product permalink is local-only (for example localhost or a private IP); publishing stays possible and the canonical URL keeps its UTM parameters.
 * Independent Telegram and Bale destinations per store, each with its own encrypted bot token, chat/channel ID and connection test.
 * Safe publishing queue with idempotency keys, atomic leases, controlled retry only for rate-limit/temporary transient failures, and an explicit Unknown state for timeouts, ambiguous responses and unreadable responses — never automatically resent.
 * Automatic edit of a previously published product message when price, stock or rendered content changes; unavailable products follow the configured label/delete/keep policy.
@@ -65,6 +68,15 @@ By default (Uninstall setting = keep data) uninstalling removes only this plugin
 
 == Changelog ==
 
+= 1.1.0 =
+* Telegram product links now use official HTML `<a href="...">` links with `parse_mode=HTML` and keep the «مشاهده محصول و ثبت سفارش» inline keyboard button; long raw URLs are never shown in the message body.
+* Bale product links use Bale's documented Markdown link syntax `[مشاهده محصول](url)` and never receive `parse_mode`, `disable_web_page_preview` or `supports_streaming`.
+* Template text and product values are escaped per provider; literal product URLs in titles, descriptions or custom captions are replaced by the short link, and custom captions without a link get one appended.
+* Media Library photos are validated and uploaded as multipart bytes (`sendPhoto`) instead of relying on the provider fetching a URL; invalid/oversized/corrupt local files are rejected with a warning and fall back to text.
+* Visible-length counting (after markup parsing) is used for 1024/4096 limits; preview shows the visible text plus the technical markup, and job snapshots/events store visible text, warnings and render warnings.
+* Non-blocking public-URL warning in preview/render/delivery when the site or product link is localhost/private/reserved.
+* New unit/integration coverage for link presentation, escaping, visible limits, multipart upload, invalid media handling, localhost warnings and variable products.
+
 = 1.0.1 =
 * Destination locks for save/activate/deactivate/delete; worker job→destination locks with safe deferral and race re-checks.
 * Recovery skips live-worker jobs/tasks; destination deletion preserves ambiguous running jobs as Unknown.
@@ -81,6 +93,9 @@ By default (Uninstall setting = keep data) uninstalling removes only this plugin
 * Focused PHPCS ruleset, POT generation, deterministic release ZIP.
 
 == Upgrade Notice ==
+
+= 1.1.0 =
+Link and media delivery update: Telegram/Bale product posts show a short clickable link instead of the raw URL, and photos are uploaded from the Media Library as real image bytes. Check your preview (including any localhost public-URL warning) before publishing.
 
 = 1.0.1 =
 Hardening release: destination locking, recovery safety, reconnect policy and resync idempotency improvements. If AUTH_KEY changed, re-enter bot tokens and retest destination connections.

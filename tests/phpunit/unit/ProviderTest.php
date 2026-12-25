@@ -61,6 +61,10 @@ final class ProviderTest extends TestCase
         $this->assertTrue($telegram->supports('supports_streaming'));
         $this->assertFalse($bale->supports('disable_web_page_preview'), 'Bale sendMessage docs omit disable_web_page_preview');
         $this->assertFalse($bale->supports('supports_streaming'), 'Bale sendVideo docs omit supports_streaming');
+        $this->assertTrue($telegram->supports('parse_mode_html'));
+        $this->assertTrue($telegram->supports('markdown_links'));
+        $this->assertTrue($bale->supports('markdown_links'));
+        $this->assertFalse($bale->supports('parse_mode_html'), 'Bale docs do not define parse_mode');
         $this->assertSame(['text', 'photo', 'video'], $telegram->mediaModes());
         $this->assertSame(['text', 'photo', 'video'], $bale->mediaModes());
         $this->assertGreaterThan(0, $telegram->rateLimits()['max_per_minute']);
@@ -222,5 +226,46 @@ final class ProviderTest extends TestCase
         $result = $this->harness()->delete('tok', '123', '');
         $this->assertTrue($result['ok']);
         $this->assertSame('already_deleted', $result['result_code']);
+    }
+
+    public function testTelegramSendRejectsVisibleTextOverLimitDespiteShortHtmlMarkup(): void
+    {
+        $telegram = new Telegram_Provider();
+        $tooLong = '<a href="https://shop.example.com/p">' . str_repeat('a', Provider::TEXT_LIMIT + 1) . '</a>';
+        $result = $telegram->send('tok', '123', 'text', ['text' => $tooLong]);
+        $this->assertFalse($result['ok']);
+        $this->assertSame('invalid_text', $result['result_code']);
+        $this->assertTrue($result['definitive']);
+
+        $whitespace = $telegram->send('tok', '123', 'text', ['text' => "   \n  "]);
+        $this->assertFalse($whitespace['ok']);
+        $this->assertSame('invalid_text', $whitespace['result_code']);
+    }
+
+    public function testSendRejectsInvalidLocalPhotoFileBeforeAnyNetworkCall(): void
+    {
+        $telegram = new Telegram_Provider();
+        $missing = $telegram->send('tok', '123', 'photo', [
+            'text' => 'hi',
+            'photo_file' => ['path' => '/nonexistent/wctbp-photo.jpg', 'mime' => 'image/jpeg', 'filename' => 'photo.jpg'],
+        ]);
+        $this->assertFalse($missing['ok']);
+        $this->assertSame('invalid_media', $missing['result_code']);
+        $this->assertTrue($missing['definitive']);
+        $this->assertNotSame('', $missing['error']);
+
+        $path = (string) tempnam(sys_get_temp_dir(), 'wctbp-provider-');
+        file_put_contents($path, 'not an image');
+        try {
+            $corrupt = $telegram->send('tok', '123', 'photo', [
+                'text' => 'hi',
+                'photo_file' => ['path' => $path, 'mime' => 'image/jpeg', 'filename' => 'photo.jpg'],
+            ]);
+            $this->assertFalse($corrupt['ok']);
+            $this->assertSame('invalid_media', $corrupt['result_code']);
+            $this->assertStringContainsString('تصویر', $corrupt['error']);
+        } finally {
+            @unlink($path);
+        }
     }
 }

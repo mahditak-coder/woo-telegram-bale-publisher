@@ -26,15 +26,18 @@ Provider-specific behavior: Telegram-only parameters (`disable_web_page_preview`
 
 * System default templates exist per provider (text and media) and cannot be deleted. Editing a system template is allowed; **بازنشانی پیش‌فرض‌ها** recreates missing defaults.
 * Supported placeholders include product title, price, sale price, stock status, link, brand, short description, attributes and provider-specific CTAs. Unknown placeholders are rejected with a clear error.
+* **Link presentation:** `{link}` (and any literal product URL in the rendered text) becomes a short clickable link — Telegram sends `parse_mode=HTML` with `<a href="...">مشاهده محصول</a>`; Bale sends `[مشاهده محصول](url)` (Bale's documented Markdown) with no `parse_mode`. The canonical product URL with `utm_source=wctbp_<provider>&utm_medium=channel` is always kept in the link target and in the «مشاهده محصول و ثبت سفارش» inline button. Custom per-product captions without a link get `🔗 مشاهده محصول` appended automatically.
+* Text is escaped per provider, and length limits are measured on the visible text (after markup/URL removal): 1024 characters for media captions and 4096 for text messages. If the full template is too long, the renderer progressively omits description/attributes/short description/hashtags before failing.
 * Custom templates can be assigned per provider and priority. Template output is sanitized and stripped of unsupported formatting before sending.
-* Maximum body length is enforced; caption limits for media messages are validated before queuing.
+* **Public-URL warning:** if the product link or site address is local-only (localhost, private IP, `.local`/`.internal`/`.test` and similar), preview and the render result show a non-blocking warning; the message can still be queued (useful for tests), but external users cannot open the link until a public domain is configured in WordPress/WooCommerce. The canonical URL is never replaced with a made-up domain.
+* **Photo upload:** Media Library images (JPG/PNG/WebP) are validated (MIME matches content, 1 byte–10 MB, width+height ≤ 10000, aspect ratio ≤ 20:1) and uploaded as multipart bytes instead of asking Telegram/Bale to download a URL. If the local file is missing/corrupt/oversized/invalid, the photo is skipped with a warning (and a recorded `render_warning` event) and the post falls back to text. If there is no local file, the image URL is used only when it is publicly reachable.
 
 ## 3. Products (`محصولات`)
 
 Requires `wctbp_publish_products` (Administrator and Shop Manager by default).
 
 * Search products with the AJAX picker (nonce + capability checked server-side).
-* Preview renders the exact message and media mode for a selected destination, template and optional caption override.
+* Preview renders the exact message and media mode for a selected destination, template and optional caption override. It shows the visible text the recipient will see, the visible character count, any public-URL/media warnings, and a collapsible box with the technical markup sent to the API (`parse_mode=HTML` for Telegram, Markdown link for Bale).
 * Publish now queues jobs for the selected destinations (and variations). Bulk operations create a chunked task that processes a bounded number of items per run.
 * Per-destination state is shown for each product/variation: pending, published, unpublished, failed, unknown, needs_review or not synced.
 * **توقف** pauses automatic sync for that product/destination; **ادامه** resumes it.
@@ -51,7 +54,7 @@ Requires `wctbp_publish_products`.
 * Running jobs use a lease. A crashed/expired lease is recovered as `unknown` (`lease_expired`) instead of being resent.
 * Retryable outcomes: HTTP 429 and clearly temporary transient failures (bounded attempts). Timeouts, 5xx/ambiguous responses and unreadable responses become `unknown` and are never auto-retried.
 * `cancel` is available for pending jobs; `retry` only for definitive failures (requires confirmation in UI); `recover` expires stale leases.
-* Event log records actions, results, errors (with token redaction) and links to destination/job/product.
+* Event log records actions, results, errors (with token redaction), `render_warning` events for public-URL/media warnings, and links to destination/job/product. Job snapshots keep the rendered `text`, `visible_text` and `warnings`.
 
 ## 5. History (`تاریخچه`)
 
