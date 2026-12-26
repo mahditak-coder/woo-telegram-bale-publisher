@@ -1,7 +1,7 @@
 <?php
 /**
  * Explicit, one-time, read-only migration wizard from the legacy
- * OmniSeller Hub (`osh_*`) tables. Legacy rows are only SELECTed, never
+ * Legacy (`osh_*`) tables. Legacy rows are only SELECTed, never
  * modified or deleted. Every imported row carries a unique legacy_id so the
  * wizard is safe to repeat and safe to run alongside the other product.
  *
@@ -159,7 +159,7 @@ final class Migration
     public static function begin(): array
     {
         if (self::legacyPluginActive()) {
-            return ['ok' => false, 'error' => __('افزونه قدیمی OmniSeller Hub فعال است. پیش از مهاجرت آن را غیرفعال کنید (نه حذف) و سپس دوباره تلاش کنید.', 'woo-telegram-bale-publisher')];
+            return ['ok' => false, 'error' => __('افزونه قدیمی سازگار فعال است. پیش از مهاجرت آن را غیرفعال کنید (نه حذف) و سپس دوباره تلاش کنید.', 'woo-telegram-bale-publisher')];
         }
         $state = self::state();
         if ((string) $state['status'] === 'completed') {
@@ -826,6 +826,7 @@ final class Migration
                 'product_id' => $productId,
                 'variation_id' => max(0, (int) ($payload['variation_id'] ?? 0)),
                 'operation' => $opMap[$action],
+                'operation_id' => 'op_' . substr(hash('sha256', 'legacy_osh_job:' . $id), 0, 32),
                 'status' => 'needs_review',
                 'idempotency_key' => 'legacy_osh_job_' . $id,
                 'active_dedupe_key' => null,
@@ -845,7 +846,7 @@ final class Migration
                 'created_at' => $now,
                 'updated_at' => $now,
                 'legacy_id' => $legacyId,
-            ], ['%d', '%d', '%d', '%s', '%s', '%s', '%s', '%d', '%d', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%d', '%s', '%d', '%s', '%s', '%s']);
+            ], ['%d', '%d', '%d', '%s', '%s', '%s', '%s', '%s', '%d', '%d', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%d', '%s', '%d', '%s', '%s', '%s']);
             if ($inserted) {
                 $step['imported']++;
             } else {

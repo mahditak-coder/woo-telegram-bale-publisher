@@ -85,7 +85,7 @@ final class Admin_Settings
             [__('نسخه PHP', 'woo-telegram-bale-publisher'), PHP_VERSION, 'ok'],
             [__('رمزنگاری Sodium برای توکن‌ها', 'woo-telegram-bale-publisher'), Crypto::available() ? __('در دسترس', 'woo-telegram-bale-publisher') : __('در دسترس نیست — ذخیره توکن ناممکن است', 'woo-telegram-bale-publisher'), Crypto::available() ? 'ok' : 'error'],
             [__('Action Scheduler (زمان‌بندی پس‌زمینه)', 'woo-telegram-bale-publisher'), $cronOk ? __('در دسترس (گروه wctbp)', 'woo-telegram-bale-publisher') : __('در دسترس نیست؛ WP-Cron جایگزین می‌شود', 'woo-telegram-bale-publisher'), $cronOk ? 'ok' : 'warning'],
-            [__('افزونه قدیمی OmniSeller Hub', 'woo-telegram-bale-publisher'), !empty($preflight['legacy_plugin_active']) ? __('فعال — پیش از مهاجرت غیرفعال شود', 'woo-telegram-bale-publisher') : __('غیرفعال/نصب‌نشده', 'woo-telegram-bale-publisher'), !empty($preflight['legacy_plugin_active']) ? 'warning' : 'ok'],
+            [__('افزونه قدیمی سازگار (osh_*)', 'woo-telegram-bale-publisher'), !empty($preflight['legacy_plugin_active']) ? __('فعال — پیش از مهاجرت غیرفعال شود', 'woo-telegram-bale-publisher') : __('غیرفعال/نصب‌نشده', 'woo-telegram-bale-publisher'), !empty($preflight['legacy_plugin_active']) ? 'warning' : 'ok'],
         ];
     }
 
@@ -114,7 +114,7 @@ final class Admin_Settings
         echo '<section class="wctbp-panel"><h2>' . esc_html__('وضعیت محیط و امنیت', 'woo-telegram-bale-publisher') . '</h2>';
         self::renderEnvironmentTable();
         echo '<p class="wctbp-muted">' . esc_html__('توکن ربات‌ها با کلید مشتق‌شده از AUTH_KEY و کتابخانه Sodium رمزنگاری می‌شود و در هیچ صفحه، گزارش، لاگ یا URL نمایش داده نمی‌شود. متن خطاهای API پیش از ذخیره/نمایش پاک‌سازی می‌شوند.', 'woo-telegram-bale-publisher') . '</p>';
-        echo '<h3>' . esc_html__('دامنه قابلیت‌های نسخه ۱', 'woo-telegram-bale-publisher') . '</h3><ul class="wctbp-list">';
+        echo '<h3>' . esc_html__('دامنه قابلیت‌های افزونه', 'woo-telegram-bale-publisher') . '</h3><ul class="wctbp-list">';
         foreach ([
             __('منبع قیمت/محصول/موجودی فقط ووکامرس (بدون قیمت کانال یا کمپین)', 'woo-telegram-bale-publisher'),
             __('چند کانال مستقل تلگرام و بله با توکن رمزنگاری‌شده و تست واقعی اتصال', 'woo-telegram-bale-publisher'),
@@ -141,14 +141,14 @@ final class Admin_Settings
 
         echo '<section class="wctbp-panel"><h2>' . esc_html__('پشتیبان‌گیری و بازگردانی', 'woo-telegram-bale-publisher') . '</h2><ul class="wctbp-list">';
         echo '<li>' . esc_html__('پیش از هر به‌روزرسانی از پایگاه‌داده و پوشه wp-content پشتیبان کامل بگیرید.', 'woo-telegram-bale-publisher') . '</li>';
-        echo '<li>' . esc_html__('در نسخه ۱.۲.۰ ارتقای اسکیما فقط قالب‌های سیستمیِ ویرایش‌نشده را به قالب تازه تبدیل می‌کند؛ مقصدها، توکن‌ها، وضعیت‌ها، صف، تاریخچه و قالب‌های سفارشی دست‌نخورده می‌مانند.', 'woo-telegram-bale-publisher') . '</li>';
+        echo '<li>' . esc_html__('ارتقای اسکیما در نسخه ۱.۳.۰ داده‌های موجود را حفظ می‌کند: مقصدها، توکن‌های رمزنگاری‌شده، وضعیت‌ها، صف، تاریخچه و قالب‌های سفارشی دست‌نخورده می‌مانند و ستون‌های تازه با مقادیر امن افزوده می‌شوند.', 'woo-telegram-bale-publisher') . '</li>';
         echo '<li>' . esc_html__('برای بازگردانی به نسخه قبلی: افزونه را غیرفعال کنید، فایل‌های افزونه و پایگاه‌داده را از پشتیبان جایگزین کنید و کش را پاک کنید. گزینه داده‌های مستقل wctbp_* در این افزونه با پیشوند جدا ذخیره می‌شود.', 'woo-telegram-bale-publisher') . '</li>';
         echo '<li>' . esc_html__('برای مهاجرت از داده‌های قدیمی osh_* یا عیب‌یابی، به صفحه «مهاجرت و عیب‌یابی» بروید.', 'woo-telegram-bale-publisher') . ' <a href="' . esc_url(Admin::pageUrl('wctbp-migration')) . '">' . esc_html__('مهاجرت و عیب‌یابی', 'woo-telegram-bale-publisher') . '</a></li>';
         echo '</ul></section>';
 
-        echo '<section class="wctpb-panel"><h2>' . esc_html__('راهنمای کوتاه Cutover', 'woo-telegram-bale-publisher') . '</h2><ol class="wctbp-steps">';
+        echo '<section class="wctbp-panel"><h2>' . esc_html__('راهنمای کوتاه Cutover', 'woo-telegram-bale-publisher') . '</h2><ol class="wctbp-steps">';
         echo '<li>' . esc_html__('از پایگاه‌داده و فایل‌ها پشتیبان کامل بگیرید.', 'woo-telegram-bale-publisher') . '</li>';
-        echo '<li>' . esc_html__('افزونه قدیمی OmniSeller Hub را غیرفعال کنید (نه حذف) و مطمئن شوید گزینه حذف داده آن خیر است.', 'woo-telegram-bale-publisher') . '</li>';
+        echo '<li>' . esc_html__('افزونه قدیمی سازگار را غیرفعال کنید (نه حذف) و مطمئن شوید گزینه حذف داده آن خیر است.', 'woo-telegram-bale-publisher') . '</li>';
         echo '<li>' . esc_html__('مهاجرت خواندنی یک‌باره این افزونه را اجرا کنید؛ پیش‌نیاز سخت غیرفعال بودن افزونه قدیمی است.', 'woo-telegram-bale-publisher') . '</li>';
         echo '<li>' . esc_html__('کانال‌ها را تست اتصال کنید؛ وضعیت Verified قدیمی عمداً منتقل نمی‌شود.', 'woo-telegram-bale-publisher') . '</li>';
         echo '<li>' . esc_html__('صف‌ها/وظیفه‌های قدیمی ناتمام فقط به‌عنوان تاریخچه/نیازمند بررسی منتقل می‌شوند و هرگز ادامه نمی‌یابند.', 'woo-telegram-bale-publisher') . '</li>';
@@ -182,8 +182,8 @@ final class Admin_Settings
                 __('کانال غیرفعال در صفحه محصولات مشخص است و انتشار/انتشار مجدد در آن مسدود است. از صفحه «کانال‌ها» کانال را فعال کنید. پیش‌نمایش با هشدار همچنان ممکن است.', 'woo-telegram-bale-publisher'),
             ],
             [
-                __('کار صف «نیازمند بررسی» است', 'woo-telegram-bale-publisher'),
-                __('نتیجه ارسال نامشخص است و هرگز خودکار تکرار نمی‌شود. ابتدا پیام کانال را دستی بررسی کنید؛ اگر پیام هست، در صفحه محصولات «تأیید منتشرشده» را با شناسه پیام ثبت کنید؛ اگر نیست، «تأیید حذف/عدم انتشار» را بزنید یا از صفحه صف با تأیید صریح انتشار مجدد کنید.', 'woo-telegram-bale-publisher'),
+                __('کار صف «نیازمند بررسی» یا «نامشخص» است', 'woo-telegram-bale-publisher'),
+                __('نتیجه ارسال نامشخص است و هرگز خودکار تکرار نمی‌شود. ابتدا پیام کانال را دستی بررسی کنید؛ اگر پیام هست، در صفحه محصولات «تأیید منتشرشده» را با شناسه پیام ثبت کنید؛ اگر نیست، «تأیید حذف/عدم انتشار» را بزنید یا از صفحه صف با تأیید صریح انتشار مجدد کنید. برای موارد «نیازمند اقدام دستی» پیام قبلی حفظ شده و می‌توانید از صفحه صف «تلاش مجدد امن» را اجرا کنید.', 'woo-telegram-bale-publisher'),
             ],
             [
                 __('پیام جدید در کانال منتشر نمی‌شود', 'woo-telegram-bale-publisher'),
@@ -202,7 +202,7 @@ final class Admin_Settings
         echo '<section class="wctbp-panel" id="wctbp-migration"><h2>' . esc_html__('Wizard مهاجرت یک‌باره از داده قدیمی (فقط خواندنی)', 'woo-telegram-bale-publisher') . '</h2>';
         echo '<p>' . esc_html__('مهاجرت فقط SELECT از جدول‌های قدیمی osh_* انجام می‌دهد و هیچ ردیفی را تغییر/حذف نمی‌کند. همه رکوردهای منتقل‌شده legacy_id یکتا دارند؛ اجرای مجدد یا قطع و ادامه، رکورد تکراری نمی‌سازد. رازها در گزارش چاپ نمی‌شوند.', 'woo-telegram-bale-publisher') . '</p>';
         if (!empty($preflight['legacy_plugin_active'])) {
-            echo '<div class="notice notice-error inline"><p>' . esc_html__('افزونه قدیمی OmniSeller Hub فعال است. پیش از مهاجرت آن را غیرفعال کنید (نه حذف) تا دو موتور قیمت/صف هم‌زمان عمل نکنند.', 'woo-telegram-bale-publisher') . '</p></div>';
+            echo '<div class="notice notice-error inline"><p>' . esc_html__('افزونه قدیمی سازگار فعال است. پیش از مهاجرت آن را غیرفعال کنید (نه حذف) تا دو موتور قیمت/صف هم‌زمان عمل نکنند.', 'woo-telegram-bale-publisher') . '</p></div>';
         }
         if (!empty($preflight['pending_jobs']) || !empty($preflight['active_campaigns'])) {
             echo '<div class="notice notice-warning inline"><p>' . esc_html(sprintf(

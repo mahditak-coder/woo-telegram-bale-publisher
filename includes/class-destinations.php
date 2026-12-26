@@ -16,6 +16,7 @@ if (!defined('ABSPATH')) {
 final class Destinations
 {
     public const OUT_OF_STOCK = ['label', 'delete', 'keep'];
+    public const STATUS_ACTIONS = ['delete', 'keep'];
 
     /** @return object[] */
     public static function all(bool $activeOnly = false, string $provider = ''): array
@@ -77,9 +78,15 @@ final class Destinations
         if (!in_array($action, self::OUT_OF_STOCK, true)) {
             $action = 'label';
         }
+        $statusAction = (string) ($raw['non_publish_action'] ?? 'delete');
+        if (!in_array($statusAction, self::STATUS_ACTIONS, true)) {
+            $statusAction = 'delete';
+        }
         return [
             'out_of_stock_action' => $action,
             'default_template_id' => max(0, (int) ($raw['default_template_id'] ?? 0)),
+            'republish_on_media_change' => !empty($raw['republish_on_media_change']) ? 1 : 0,
+            'non_publish_action' => $statusAction,
         ];
     }
 
@@ -154,6 +161,8 @@ final class Destinations
         $auto = !empty($input['auto_publish_new']) ? 1 : 0;
         $action = sanitize_key((string) ($input['out_of_stock_action'] ?? 'label'));
         $templateId = max(0, (int) ($input['default_template_id'] ?? 0));
+        $republishMedia = !empty($input['republish_on_media_change']) ? 1 : 0;
+        $nonPublish = sanitize_key((string) ($input['non_publish_action'] ?? 'delete'));
 
         if (!in_array($provider, Plugin::providers(), true)) {
             return ['ok' => false, 'error' => __('پیام‌رسان انتخاب‌شده معتبر نیست.', 'woo-telegram-bale-publisher')];
@@ -166,6 +175,9 @@ final class Destinations
         }
         if (!in_array($action, self::OUT_OF_STOCK, true)) {
             $action = 'label';
+        }
+        if (!in_array($nonPublish, self::STATUS_ACTIONS, true)) {
+            $nonPublish = 'delete';
         }
         if ($templateId > 0) {
             $template = Templates::get($templateId);
@@ -229,6 +241,8 @@ final class Destinations
             $settings = [
                 'out_of_stock_action' => $action,
                 'default_template_id' => $templateId,
+                'republish_on_media_change' => $republishMedia,
+                'non_publish_action' => $nonPublish,
             ];
             $data = [
                 'provider' => $provider,

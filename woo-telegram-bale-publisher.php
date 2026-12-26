@@ -3,9 +3,10 @@
  * Plugin Name:       WooCommerce Telegram & Bale Publisher
  * Plugin URI:        https://github.com/mahditak-coder/woo-telegram-bale-publisher
  * Description:       انتشار، ویرایش و مدیریت مستقل محصولات ووکامرس در چند کانال تلگرام و بله با صف قابل‌اعتماد، پیش‌نمایش و تاریخچه.
- * Version:           1.2.0
+ * Version:           1.3.0
  * Requires at least: 7.2
  * Requires PHP:      8.1
+ * Requires Plugins:  woocommerce
  * WC requires at least: 11.3
  * WC tested up to:   11.3
  * Author:            Mahdi Tak
@@ -21,8 +22,8 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('WCTBP_VERSION', '1.2.0');
-define('WCTBP_DB_VERSION', '1.1.0');
+define('WCTBP_VERSION', '1.3.0');
+define('WCTBP_DB_VERSION', '1.2.0');
 define('WCTBP_FILE', __FILE__);
 define('WCTBP_DIR', plugin_dir_path(__FILE__));
 define('WCTBP_URL', plugin_dir_url(__FILE__));

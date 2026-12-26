@@ -1,62 +1,60 @@
-# WooCommerce Telegram & Bale Publisher
+# ووکامرس تلگرام و بله پابلیشر
 
-Independent WordPress/WooCommerce plugin (`woo-telegram-bale-publisher`, v1.2.0) for publishing and keeping product messages in sync across multiple Telegram and Bale channels with a durable, crash-safe queue and a complete Persian RTL admin experience.
+افزونه مستقل وردپرس/ووکامرس با شناسه `woo-telegram-bale-publisher` (نسخه **۱.۳.۰**) برای انتشار محصولات ووکامرس در چند کانال مستقل تلگرام و بله و همگام‌سازی قابل‌اعتماد پیام‌ها با صف پایدار، مدیریت خطای محافظه‌کارانه و پنل مدیریت فارسی راست‌به‌چپ.
 
-## Highlights
+> منبع حقیقت محصول، قیمت، تخفیف و موجودی فقط **ووکامرس** است. این افزونه پیام‌ها را در کانال‌ها منتشر و با تغییرات واقعی محصول همگام می‌کند.
 
-### v1.2.0 — commercial UX and publishing upgrades
+## نیازمندی‌ها و نسخه‌های آزموده‌شده
 
-* **Persian RTL admin redesign (Jahan design):** 4-section main navigation (خانه، محصولات، کانال‌ها، تنظیمات) plus advanced tools (قالب‌ها، صف عملیات، تاریخچه، مهاجرت و عیب‌یابی); all legacy page slugs preserved. Responsive/mobile-friendly tables, designed empty/loading/error/success states, keyboard/focus accessibility and full no-JavaScript fallbacks.
-* **Dashboard cards:** channel connection status, published count, pending operations, errors needing review, recent activity and dynamic next steps.
-* **Products workspace:** fast search by product name, SKU, numeric product/variation ID, variation name, variation SKU and variation attribute values (both normal GET and AJAX); category/status/type filters; product image, price, stock, type and status; per-channel status badges; multi-select of simple products **and** variations; destination selection; live total operation count; explicit confirmation for destructive bulk operations; visual Telegram/Bale message bubble built from the exact server renderer (photo, title, description, price, stock, SKU, CTA, single purchase path, button or short text link, hashtags, warnings).
-* **Single primary purchase path:** when the provider supports inline buttons and the template/caption does not explicitly contain `{link}` or a product URL, the «مشاهده محصول و ثبت سفارش» button is the only purchase path (no duplicate text link). When a custom template/caption contains `{link}` or a raw product URL, exactly one short clickable text link is kept and no redundant button is added. If the provider definitively rejects the button, delivery retries without `reply_markup` using a server-rendered text-link fallback so users never lose the purchase path.
-* **New concise default templates** (`standard`, `sale`, `short`) based on `{price_block}` without `{link}`; untouched v1.1.0 system templates are upgraded automatically once on upgrade, while edited system templates and all custom templates are preserved. The sale template shows old/current price and discount only when a real discount exists.
-* **Consistent variation handling:** preview, personalization and publishing keep `variation_id`, show the variation title/price/SKU/attributes/image and never silently substitute the variable parent; variable parents require an explicit variation.
-* **Inactive channels are clearly labeled and blocked from publishing** in the domain, admin handlers and UI (bulk and single), while preview remains possible with an explicit warning; `inactive` is visually distinct from `needs_reconnect`, `failed` and `unverified`.
-* **Stepwise channel setup:** messenger → channel name → channel ID → token → save → real connection test → result/status. Tokens are never redisplayed; low-use options live under «گزینه‌های پیشرفته».
-* **Templates page:** clear default templates, clickable variable chips, live preview using the exact publishing renderer (AJAX, with no-JS fallback), separated shared CTA settings, and «بازنشانی قالب‌های سیستمی» that preserves custom templates.
-* **Queue & history in Persian:** در انتظار، در حال ارسال، موفق، ناموفق، نیازمند بررسی; humanized result codes and causes/remedies; safe retry only for definitive failures; unknown outcomes show reconciliation guidance and require explicit acknowledgement before any resend.
+| مورد | مقدار |
+|---|---|
+| وردپرس | حداقل ۷.۲ (آزموده‌شده روی ۷.۲) |
+| ووکامرس | حداقل ۱۱.۳ (آزموده‌شده روی ۱۱.۳.۲؛ سازگار با HPOS) |
+| PHP | حداقل ۸.۱ (آزموده‌شده روی ۸.۵.۱۴؛ ماتریس CI روی ۸.۱ و ۸.۳) |
+| افزونه‌های لازم | WooCommerce |
+| نسخه افزونه | ۱.۳.۰ |
+| نسخه پایگاه‌داده | ۱.۲.۰ |
 
-### Preserved v1.0.x/1.1.0 capabilities
+## قابلیت‌های نسخه ۱.۳.۰
 
-* Multiple independent Telegram and Bale destinations with encrypted bot tokens and real connection tests.
-* Safe publishing queue: idempotency, leases, controlled retry only for rate-limit/temporary errors, and explicit **Unknown** state (no automatic resend) for timeouts, 5xx, ambiguous or unreadable responses.
-* Automatic edit when price, stock or rendered content changes; unavailable product policy (label/delete/keep); pause/resume, republish, permanent unpublish and manual reconciliation.
-* Per-provider templates, safe placeholders, per-product caption personalization, photo/video media.
-* Provider-specific message markup: Telegram HTML (`parse_mode=HTML`) and Bale Markdown links without `parse_mode`; visible-length limits (1024/4096) and no visible raw product URLs.
-* Real Media Library photo upload through `multipart/form-data` with MIME/size/dimension validation; invalid local images are rejected with recorded warnings instead of URL bypass.
-* Non-blocking public-URL warning when the site/product link is local-only (localhost/private IP).
-* Dedicated capabilities + nonces on every action, sanitized inputs, escaped output, redacted logs, no secrets rendered.
-* Read-only, chunked, idempotent migration wizard for legacy `osh_*` data; legacy unfinished work is never resumed.
-* Isolated uninstall: keep data by default; opt-in delete removes only this plugin's own data.
+* **همگام‌سازی قابل‌اعتماد محصول:** ویرایش پیام موجود هنگام تغییر عنوان، توضیح، قیمت، تخفیف، موجودی، وضعیت، لینک خرید، قالب یا تصویر شاخص؛ بدون ارسال پیام تکراری.
+* **اثر انگشت قطعی و کامل:** اثر انگشت نسخه ۳ تمام ورودی‌های مؤثر بر خروجی را پوشش می‌دهد: عنوان، توضیحات، قیمت عادی/تخفیف، وضعیت تخفیف، موجودی/وضعیت، تصویر اصلی، حالت رسانه، متن نهایی، نشانی نهایی دکمه، وضعیت دکمه، قالب مؤثر و تنظیمات مؤثر. یک اثر انگشت محصول‌محور جداگانه (`product_fingerprint`) نیز برای تشخیص تغییرات جامانده محصول استفاده می‌شود.
+* **ویرایش تصویر شاخص:** تلگرام از `editMessageMedia` پشتیبانی می‌کند و تصویر پیام را در جا ویرایش می‌کند؛ بله طبق مستندات API خود `editMessageMedia`/`InputMedia` ندارد. برای تغییر رسانه گزینه اختیاری «انتشار مجدد با تغییر تصویر» (پیش‌فرض خاموش) وجود دارد که ابتدا پیام تازه را می‌فرستد و پس از موفقیت پیام قبلی را حذف می‌کند؛ اگر حذف قدیمی شکست بخورد هر دو شناسه ثبت و به مدیر اطلاع داده می‌شود.
+* **تخفیف و فروش زمان‌بندی‌شده:** شروع و پایان تخفیف زمان‌بندی‌شده با هوک‌های واقعی ووکامرس/اکشن‌شولر و تطبیق دوره‌ای امن پردازش می‌شود؛ پیام موجود ویرایش می‌شود و پیام تازه‌ای ارسال نمی‌گردد.
+* **وضعیت محصول:** پیش‌نویس، خصوصی، سطل زباله و بازگردانی با سیاست قابل‌تنظیم هر کانال (حذف پیام قبلی به‌صورت پیش‌فرض یا نگه‌داشتن آن) مدیریت می‌شود و محصول بازگردانده‌شده به‌طور خودکار دوباره منتشر نمی‌شود.
+* **صف پایدار و شفاف:** شناسه عملیات یکتا (`op_...`) برای هر کار، قفل هر کانال، بازیابی پس از ری‌استارت، تلاش محدود فقط برای خطاهای موقت، حالت `unknown` برای نتیجه نامشخص بدون ارسال مجدد خودکار، و حالت «نیازمند اقدام» برای ویرایش ردشده با حفظ پیام قبلی.
+* **عملیات گروهی دومرحله‌ای:** انتخاب چند محصول/تنوع و چند کانال، خلاصه دقیق پیش از اجرا، تأیید صریح، نتیجه جداگانه هر محصول/کانال و تبدیل عملیات بزرگ (بیش از ۲۰ کار) به وظیفه پس‌زمینه قابل‌ادامه.
+* **تغییر گروهی قالب:** شناسایی محصولات متأثر، شمارش موارد نیازمند ویرایش و درخواست تأیید مدیر پیش از به‌روزرسانی؛ بدون انتشار انبوه ناخواسته.
+* **داشبورد آماری:** آمار مستقل تلگرام و بله (منتشرشده، منتشرنشده، نیازمند همگام‌سازی، دارای خطا)، تعداد محصولات/تنوع‌های یکتای مدیریت‌شده، کل انتشارها، عملیات در انتظار و نیازمند اقدام؛ همه اعداد به فهرست فیلترشده قابل کلیک هستند.
+* **پشتیبانی محصولات متغیر و تنوع‌ها:** قیمت/موجودی/تصویر/عنوان هر تنوع جداگانه همگام می‌شود؛ محصول متغیر به‌عنوان یک محصول مستقل منتشر نمی‌شود. گالری چندتصویری در این نسخه پشتیبانی نمی‌شود.
+* **پنل فارسی و راست‌به‌چپ:** یک منوی اصلی «تلگرام و بله» بدون زیرمنو و بدون آیکون، با ناوبری داخلی (خانه، محصولات، کانال‌ها، تنظیمات) و ابزارهای پیشرفته (قالب‌ها، صف عملیات، تاریخچه، مهاجرت و عیب‌یابی)؛ سازگار با موبایل و دسکتاپ.
+* **امنیت:** قابلیت‌های اختصاصی، نانس برای همه عملیات، توکن رمزنگاری‌شده با libsodium، پاک‌سازی خروجی‌ها، کوئری‌های آماده، محدودسازی میزبان‌های API و حذف اطلاعات حساس از لاگ‌ها.
+* **مهاجرت و حذف ایمن:** جادوگر مهاجرت فقط‌خواندنی و تکه‌ای برای داده‌های قدیمی `osh_*` بدون اجرای خودکار کارهای قدیمی؛ حذف افزونه به‌طور پیش‌فرض فقط قابلیت‌ها را برمی‌دارد و حذف داده فقط با انتخاب صریح مدیر انجام می‌شود.
 
-## Documentation
+## نصب و ارتقا
 
-* [User Guide](docs/USER-GUIDE.md)
-* [Architecture](docs/ARCHITECTURE.md)
-* [Security](docs/SECURITY.md)
-* [Migration](docs/MIGRATION.md)
-* [Testing & Executed Results](docs/TESTING.md)
-* [Production Readiness Audit](docs/PRODUCTION-READINESS-AUDIT.md)
+1. از وضعیت فعلی سایت (فایل‌ها و پایگاه‌داده) پشتیبان تهیه کنید.
+2. فایل ZIP انتشار را از بخش Releases مخزن دریافت کنید.
+3. در پیشخوان وردپرس به **افزونه‌ها → افزودن → بارگذاری افزونه** بروید و ZIP را نصب و فعال کنید.
+4. کانال‌ها، توکن‌های رمزنگاری‌شده، قالب‌ها، وضعیت محصولات، صف و تاریخچه شما در ارتقا حفظ می‌شوند. نسخه پایگاه‌داده به‌صورت خودکار به `1.2.0` ارتقا می‌یابد و ستون‌ها/شناسه‌های عملیات بدون حذف داده تکمیل می‌شوند.
+5. پیش از ارتقا از سایت و پایگاه‌داده پشتیبان بگیرید و راهنمای [مهاجرت و بازگردانی](docs/MIGRATION.md) را ببینید.
 
-## Installation
+## آزمون‌ها و محدودیت‌های صادقانه
 
-Download the release ZIP from the GitHub Releases page, install it via WordPress Plugins → Add New → Upload Plugin, and activate it alongside WooCommerce. Upgrading from v1.1.0 is in-place and preserves all channels, encrypted tokens, product states, queue/history and custom templates. See the User Guide for setup, backup and downgrade notes.
+* تست‌های واحد، یکپارچه (وردپرس + ووکامرس واقعی با پاسخ‌های شبیه‌سازی‌شده HTTP برای نقاط انتهایی تلگرام/بله)، حالت‌دار (مهاجرت/حذف/ارتقای پایگاه‌داده) و مرورگر واقعی Chromium اجرا شده‌اند. جزئیات و شمارش نهایی در [docs/TESTING.md](docs/TESTING.md) آمده است.
+* **ارسال واقعی به کانال‌های عمومی در آزمون‌ها انجام نشد.** در محیط آزمون، مقصد خصوصی تأییدشده برای تلگرام و بله در دسترس نبود؛ بنابراین سناریوهای ارسال واقعی به‌عنوان `BLOCKED` گزارش می‌شوند و رفتار شبکه با شبیه‌ساز HTTP آزموده شده است. در نخستین تطبیق ارتقای ۱.۳.۰ پیش از اصلاح، سه حذف ناخواسته پیام قدیمی تلگرام رخ داد که به‌صورت شفاف در [docs/TESTING.md](docs/TESTING.md) و یافته F-13-13 گزارش آمادگی ثبت و کد آن اصلاح شده است.
+* **محدودیت API بله:** بله `editMessageMedia` ندارد؛ تغییر تصویر یا تغییر نوع رسانه در بله بدون فعال‌کردن سیاست انتشار مجدد به وضعیت «نیازمند اقدام» می‌رود و پیام قبلی حفظ می‌شود.
+* گالری چندتصویری و زمان‌بندی انتشار هر محصول در هر کانال در این نسخه پشتیبانی نمی‌شود. بله طبق API رسمی خود `editMessageMedia` ندارد؛ برای تغییر تصویر در بله از سیاست «انتشار مجدد با تغییر تصویر» یا مدیریت دستی استفاده کنید.
 
-## Testing
+## مستندات
 
-```bash
-composer install
-composer lint
-composer test:unit
-composer test:integration   # requires WordPress + WooCommerce + disposable test DB
-composer test:stateful      # requires a second disposable test DB
-composer pot:check
-composer build
-```
+* [راهنمای کاربر (۱۵ سرفصل)](docs/USER-GUIDE.md)
+* [معماری فنی](docs/ARCHITECTURE.md)
+* [امنیت](docs/SECURITY.md)
+* [مهاجرت، ارتقا، پشتیبان‌گیری و بازگردانی](docs/MIGRATION.md)
+* [آزمون‌ها و نتایج اجراشده](docs/TESTING.md)
+* [گزارش آمادگی انتشار ۱.۳.۰](docs/PRODUCTION-READINESS-AUDIT.md)
 
-See [docs/TESTING.md](docs/TESTING.md) for executed results and explicit limitations (including live Telegram/Bale delivery not being tested without authorized private destinations/credentials, and browser verification scope).
+## مجوز
 
-## License
-
-GPL-2.0-or-later. See [LICENSE](LICENSE).
+GPL-2.0-or-later. فایل [LICENSE](LICENSE) را ببینید.

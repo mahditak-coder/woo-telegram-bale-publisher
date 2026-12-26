@@ -1,29 +1,83 @@
-# Migrating Legacy `osh_*` Data
+# مهاجرت، ارتقا، پشتیبان‌گیری و بازگردانی — نسخه ۱.۳.۰
 
-The plugin includes a manual, read-only migration wizard at **تلگرام و بله → مهاجرت و عیب‌یابی** (slug `wctbp-migration`; the legacy `wctbp-settings` page remains for advanced settings). It is designed to copy useful legacy data safely without coupling the new plugin to the legacy schema at runtime.
+## ۱) مهاجرت از داده‌های قدیمی `osh_*`
 
-## Guarantees
+جادوگر مهاجرت در **تلگرام و بله → مهاجرت و عیب‌یابی** (`wctbp-migration`) قرار دارد و فقط‌خواندنی، دستی، تکه‌ای، قابل‌ادامه و تکرارپذیر است.
 
-1. **Read-only legacy side**: no INSERT/UPDATE/DELETE is ever issued against `osh_*` tables, `osh_*` options or `_osh_*` post meta. The legacy plugin code is never loaded by the migration.
-2. **Refuses while legacy plugin is active**: `Migration::begin()` checks `active_plugins` for the legacy plugin basename and aborts with an error. Deactivate the legacy plugin first; disabling in cutover is a manual administrator decision.
-3. **Chunked & resumable**: steps are `templates`, `channels`, `options`, `states`, `meta`, `jobs`, `tasks`; each run processes a bounded batch and stores progress/cursors in `wctbp_migration_legacy_v1`. Post meta uses a composite cursor `(post_id, meta_key, meta_id)` so batches larger than 100 rows are not skipped.
-4. **Idempotent**: imported rows are mapped from legacy IDs in `state['maps']`; rerunning a step skips already-imported rows and does not duplicate destinations/templates/states/jobs/tasks. Running the full migration twice yields the same counts.
-5. **Serialized batches**: only one migration batch runs at a time via the non-blocking advisory lock `wctbp_migration_run`; a concurrent request receives a clear “already running” error and leaves state untouched.
-6. **Safe token handling**: legacy encrypted tokens that can be decrypted with the legacy key are re-encrypted with the new `wctbp-enc:v1:` envelope. Undecryptable tokens are never copied; the destination is imported inactive with `needs_reconnect` status and an explanatory note.
-7. **No automatic continuation of legacy work**:
-   * Legacy `pending`/`running`/`unknown` jobs and tasks are imported as `needs_review`, with no schedule, no lease and no next attempt time.
-   * Legacy pending states without a trustworthy remote ID become `needs_review`; legacy `published` states keep their remote message ID/kind when valid.
-   * Preflight counts unfinished legacy jobs and active legacy campaigns and warns the administrator; nothing is automatically resumed after cutover.
-8. **Sanitization**: legacy templates containing unsupported/unknown placeholders are skipped with notes; supported placeholders and legacy CTA values are sanitized; legacy snapshots are not blindly trusted as current WooCommerce data.
+### تضمین‌ها
 
-## Wizard steps
+1. **فقط خواندن از داده قدیمی:** هیچ `INSERT`/`UPDATE`/`DELETE` روی جدول‌ها، گزینه‌ها یا متاهای `osh_*` اجرا نمی‌شود. کد افزونه قدیمی هرگز توسط مهاجرت بارگذاری نمی‌شود.
+2. **امتناع تا وقتی افزونه قدیمی فعال است:** `Migration::begin()` فهرست `active_plugins` را برای شناسه افزونه قدیمی بررسی می‌کند و با خطای واضح متوقف می‌شود. ابتدا افزونه قدیمی را غیرفعال کنید (نه حذف).
+3. **تکه‌ای و قابل‌ادامه:** گام‌ها `templates`، `channels`، `options`، `states`، `meta`، `jobs`، `tasks` هستند؛ هر اجرا یک دسته محدود را پردازش می‌کند و پیشرفت در گزینه `wctbp_migration_legacy_v1` ذخیره می‌شود. متای نوشته‌ها با نشانگر ترکیبی `(post_id, meta_key, meta_id)` پردازش می‌شود تا دسته‌های بزرگ‌تر از ۱۰۰ ردیف جا نیفتند.
+4. **تکرارپذیر:** ردیف‌های واردشده با `legacy_id` یکتا نگاشت می‌شوند؛ اجرای مجدد یا ادامه، کانال/قالب/وضعیت/کار/وظیفه تکراری نمی‌سازد.
+5. **سریال‌سازی دسته‌ها:** فقط یک دسته در لحظه با قفل مشورتی غیرمسدودکننده `wctbp_migration_run` اجرا می‌شود؛ درخواست هم‌زمان پیام «در حال اجراست» می‌گیرد و وضعیت را تغییر نمی‌دهد.
+6. **مدیریت امن توکن:** توکن‌های رمزنگاری‌شده قدیمی که با کلید قدیمی قابل رمزگشایی هستند با پوشش جدید `wctbp-enc:v1:` دوباره رمز می‌شوند. توکن‌های غیرقابل رمزگشایی هرگز کپی نمی‌شوند؛ کانال به‌صورت غیرفعال با وضعیت `needs_reconnect` و یادداشت توضیحی وارد می‌شود.
+7. **عدم ادامه خودکار کارهای قدیمی:**
+   * کارها و وظایف `pending`/`running`/`unknown` قدیمی به‌صورت `needs_review` و بدون زمان‌بندی، lease یا زمان تلاش بعدی وارد می‌شوند.
+   * وضعیت‌های `pending` قدیمی بدون شناسه پیام قابل اعتماد `needs_review` می‌شوند؛ وضعیت‌های `published` با شناسه پیام معتبر حفظ می‌شوند.
+   * پیش‌بررسی تعداد کارهای ناتمام و کمپین‌های فعال قدیمی را می‌شمارد و هشدار می‌دهد؛ پس از Cutover هیچ‌چیز خودکار از سر گرفته نمی‌شود.
+8. **پاک‌سازی:** قالب‌های قدیمی با متغیرهای پشتیبانی‌نشده/nاشناخته با یادداشت رد می‌شوند؛ متغیرهای پشتیبانی‌شده و CTA قدیمی پاک‌سازی می‌شوند؛ snapshotهای قدیمی به‌عنوان داده فعلی ووکامرس اعتماد نمی‌شوند.
 
-1. **Preflight** — counts legacy tables/rows, templates/channels/states/jobs/tasks/campaigns, reports unfinished legacy jobs and active campaigns.
-2. **Start / chunk run** — each click advances one bounded chunk (or finishes the current step), stores progress and reports transferred/skipped/failed counts.
-3. **Review notes** — skipped rows, invalid destinations, token reconnects and needs-review imports are listed without exposing secrets.
-4. **Finish** — completion is recorded; legacy data remains untouched (and can be backed up/removed later by the administrator outside this plugin).
+### گام‌های جادوگر
 
-## Uninstall policy
+1. **پیش‌بررسی** — شمارش جدول‌ها/ردیف‌ها، قالب‌ها/کانال‌ها/وضعیت‌ها/کارها/وظایف/کمپین‌ها، هشدار کارهای ناتمام و کمپین‌های فعال.
+2. **شروع / اجرای دسته** — هر کلیک یک دسته محدود را پیش می‌برد (یا گام فعلی را تمام می‌کند)، پیشرفت را ذخیره و شمارش‌های منتقل‌شده/ردشده/ناموفق را گزارش می‌کند.
+3. **بازبینی یادداشت‌ها** — ردیف‌های ردشده، مقصدهای نامعتبر، نیاز به اتصال مجدد توکن و موارد نیازمند بررسی بدون نمایش رازها فهرست می‌شوند.
+4. **پایان** — تکمیل ثبت می‌شود؛ داده قدیمی دست‌نخورده می‌ماند و مدیر می‌تواند بعداً خارج از این افزونه از آن پشتیبان بگیرد یا حذفش کند.
 
-* Default (`wctbp_delete_data_on_uninstall = no`): removing the plugin removes only capabilities; data is retained for reinstall.
-* Delete mode (`yes`): uninstall drops only this plugin's tables (`wctbp_*`), options/transients (`wctbp_*`), post meta (`_wctbp_*`), Action Scheduler group `wctbp` and `wctbp_*` cron events. Legacy `osh_*` tables/options/meta and unrelated options are never touched.
+### مراحل Cutover پیشنهادی
+
+1. از پایگاه‌داده و فایل‌های سایت پشتیبان کامل بگیرید.
+2. افزونه قدیمی سازگار را غیرفعال کنید (نه حذف) و مطمئن شوید گزینه حذف داده آن روی «خیر» است.
+3. جادوگر مهاجرت جدید را اجرا کنید تا کامل شود.
+4. همه کانال‌ها را تست اتصال کنید (وضعیت Verified قدیمی عمداً منتقل نمی‌شود)؛ کانال‌های `needs_reconnect` را با توکن جدید ذخیره و تست کنید.
+5. صف و تاریخچه را بررسی کنید؛ کارهای قدیمی ناتمام عمداً ادامه پیدا نمی‌کنند و باید دستی تصمیم‌گیری شوند.
+
+---
+
+## ۲) ارتقا از نسخه ۱.۲.۰ به ۱.۳.۰
+
+### پیش از ارتقا
+
+* از پایگاه‌داده و پوشه‌ها (`wp-content` و افزونه) پشتیبان کامل بگیرید.
+* مطمئن شوید افزونه `woo-telegram-bale-publisher` نسخه `1.2.0` و اسکیمای پایگاه‌داده `1.1.0` است (اگر از نسخه قدیمی‌تر می‌آیید، ابتدا طبق راهنمای همان نسخه به ۱.۲.۰ بروید).
+
+### تغییرات پایگاه‌داده در ۱.۳.۰
+
+* `WCTBP_DB_VERSION` از `1.1.0` به `1.2.0` می‌رود. ارتقا با `Install::maybeUpgrade()` در نخستین بارگذاری پس از فعال‌سازی/به‌روزرسانی اجرا می‌شود.
+* ستون‌های جدید جدول `wctbp_product_state`: `previous_remote_message_id`، `previous_operation_id`، `needs_action_reason`، `product_fingerprint`.
+* ستون جدید جدول `wctbp_jobs`: `operation_id`؛ مقادیر قدیمی خالی به‌صورت قطعی با پیشوند `op_` و ۳۲ رقم هگز پر می‌شوند؛ در صورت برخورد، پسوند عددی افزوده می‌شود تا یکتا باشد. سپس ایندکس یکتای `operation_id` در `migrateData()` ساخته می‌شود (در `createTables()` نیست تا ارتقای درجا با خطای تکراری `dbDelta` روبه‌رو نشود). نصب تازه نیز چون `migrateData()` پس از `createTables()` اجرا می‌شود، ایندکس را دریافت می‌کند.
+* `settings_json` کانال‌ها با پیش‌فرض‌های امن تکمیل می‌شود: `republish_on_media_change=0`، `non_publish_action=delete`، `out_of_stock_action=label`، `default_template_id=0`.
+* داده‌های موجود (کانال‌ها، توکن‌های رمزنگاری‌شده، قالب‌ها، وضعیت محصولات، صف، وظایف، رخدادها و متاها) حفظ می‌شوند.
+* Reconciler در نخستین پاس، ردیف‌های نسخه ۱.۲.x را که `product_fingerprint` خالی دارند baseline می‌کند و کار ویرایش یا انتشار ناخواسته نمی‌سازد. اگر محصول چنین ردیفی از قبل در وضعیت غیرمنتشرشده (پیش‌نویس/خصوصی/در انتظار) باشد، پیام قبلی حفظ، همگام‌سازی خودکار متوقف (`paused=1`) و رخداد `reconcile_legacy_status_kept` ثبت می‌شود؛ حذف یا انتشار مجدد فقط با اقدام دستی مدیر انجام می‌گیرد.
+* قالب‌های پیش‌فرض سیستمی نیازی به ارتقای جدید ندارند؛ قالب‌های سفارشی و ویرایش‌شده دست‌نخورده می‌مانند.
+
+### پس از ارتقا
+
+1. **تنظیمات → وضعیت محیط** را باز کنید: نسخه افزونه باید `1.3.0` و نسخه اسکیما `1.2.0` باشد.
+2. صفحه **کانال‌ها** را بررسی کنید؛ گزینه «انتشار مجدد با تغییر تصویر» پیش‌فرض خاموش است. فقط در صورت نیاز آن را برای کانال‌های بله (یا همه) روشن کنید.
+3. صف عملیات و محصولات را بررسی کنید؛ وضعیت‌های `needs_action` جدید فقط از عملیات پس از ارتقا ایجاد می‌شوند.
+4. یک محصول آزمایشی را در یک کانال خصوصی تست کنید.
+
+### بازگردانی (Rollback) به ۱.۲.۰
+
+نسخه ۱.۳.۰ ستون‌ها و ایندکس جدیدی افزوده است، بنابراین بازگردانی کامل شامل فایل‌ها و پایگاه‌داده است:
+
+1. افزونه ۱.۳.۰ را غیرفعال کنید (فقط غیرفعال‌سازی؛ **Uninstall با حالت حذف را اجرا نکنید**).
+2. فایل‌های افزونه را با نسخه ۱.۲.۰ از پشتیبان جایگزین کنید (یا ZIP نسخه ۱.۲.۰ را نصب کنید).
+3. پایگاه‌داده را از پشتیبان پیش از ارتقا بازگردانید (ستون‌های جدید ۱.۳.۰ توسط ۱.۲.۰ نادیده گرفته می‌شوند، اما بازگردانی کامل پایگاه‌داده تمیزترین و توصیه‌شده‌ترین راه است؛ اگر فقط فایل‌ها را برگردانید، داده‌های جدید ۱.۳.۰ مانند `operation_id` و `needs_action` بی‌استفاده می‌مانند ولی خراب‌کننده نیستند).
+4. کش‌ها (کش شیء و کش صفحه) را پاک کنید و `GET_LOCK`های باقی‌مانده آزاد می‌شوند.
+5. تست اتصال کانال‌ها و بررسی یک محصول را انجام دهید.
+
+> توصیه: پیش از ارتقا حتماً پشتیبان کامل بگیرید؛ در محیط آزمون Jungle نیز پشتیبان پیش از تغییر در `runtime/jungle-pre-mission-20261226-v130/` نگهداری شد.
+
+---
+
+## ۳) حذف افزونه (Uninstall)
+
+| حالت | چه چیزی حذف می‌شود | داده `osh_*` |
+|---|---|---|
+| پیش‌فرض (`wctbp_delete_data_on_uninstall = no`) | فقط قابلیت‌های اختصاصی افزونه | هرگز لمس نمی‌شود |
+| حذف (`yes`، فقط با تیک تأیید صریح مدیر) | جدول‌های `wctbp_*`، گزینه‌ها و Transientهای `wctbp_*`، متاهای `_wctbp_*`، گروه Action Scheduler `wctbp` و کران‌های `wctbp_*` | هرگز لمس نمی‌شود |
+
+برای حذف کامل داده‌ها ابتدا از سایت پشتیبان بگیرید. حذف فیزیکی داده‌های قدیمی `osh_*` خارج از مسئولیت این افزونه و فقط توسط مدیر سایت انجام می‌شود.

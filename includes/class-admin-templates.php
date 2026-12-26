@@ -21,26 +21,281 @@ final class Admin_Templates
         add_action('admin_post_wctbp_delete_template', [self::class, 'handleDelete']);
         add_action('admin_post_wctbp_restore_templates', [self::class, 'handleRestore']);
         add_action('admin_post_wctbp_save_template_settings', [self::class, 'handleSaveSettings']);
+        add_action('admin_post_wctbp_apply_template_update', [self::class, 'handleApplyTemplateUpdate']);
         add_action('wp_ajax_wctbp_template_preview', [self::class, 'ajaxTemplatePreview']);
     }
 
     public static function handleSave(): void
     {
         Admin::guardPost(Admin::CAP_MANAGE, 'wctbp_save_template');
+        $id = max(0, (int) ($_POST['id'] ?? 0));
+        $existing = $id > 0 ? Templates::get($id) : null;
+        $newProvider = sanitize_key((string) ($_POST['provider'] ?? ''));
+        $newBody = Templates::sanitizeBody((string) wp_unslash((string) ($_POST['body'] ?? '')));
+        $newActive = !empty($_POST['is_active']) ? 1 : 0;
+        $contentChanged = !$existing
+            || (string) $existing->body !== $newBody
+            || (string) $existing->provider !== $newProvider
+            || (int) $existing->is_active !== $newActive;
         $result = Templates::save([
-            'id' => max(0, (int) ($_POST['id'] ?? 0)),
+            'id' => $id,
             'name' => sanitize_text_field(wp_unslash((string) ($_POST['name'] ?? ''))),
-            'provider' => sanitize_key((string) ($_POST['provider'] ?? '')),
+            'provider' => $newProvider,
             'body' => (string) wp_unslash((string) ($_POST['body'] ?? '')),
-            'is_active' => !empty($_POST['is_active']),
+            'is_active' => $newActive === 1,
         ]);
         if (empty($result['ok'])) {
             Admin::flash('error', (string) ($result['error'] ?? __('ذخیره قالب ناموفق بود.', 'woo-telegram-bale-publisher')));
-            $id = max(0, (int) ($_POST['id'] ?? 0));
             Admin::redirect('wctbp-templates', $id > 0 ? ['edit' => $id] : []);
         }
-        Admin::flash('success', __('قالب ذخیره شد.', 'woo-telegram-bale-publisher'));
-        Admin::redirect('wctbp-templates');
+        $savedId = max(0, (int) ($result['id'] ?? $id));
+        $reviewKey = 'wctbp_template_review_' . get_current_user_id();
+        delete_transient($reviewKey);
+
+        // A new template cannot be in use yet; only edits to an existing
+        // template that alter its output need an impact review.
+        if (!$existing || !$contentChanged || $savedId < 1) {
+            Admin::flash('success', __('قالب ذخیره شد.', 'woo-telegram-bale-publisher'));
+            Admin::redirect('wctbp-templates');
+        }
+
+        $impact = self::templateImpact($savedId);
+        $needs = (array) ($impact['needs'] ?? []);
+        if (!$needs) {
+            $message = __('قالب ذخیره شد؛ هیچ پیام منتشرشده‌ای نیازمند به‌روزرسانی نیست.', 'woo-telegram-bale-publisher');
+            if ((int) ($impact['failed'] ?? 0) > 0) {
+                /* translators: %d: number of published items that could not be rendered. */
+                $message .= ' ' . sprintf(__('%d مورد منتشرشده با این قالب قابل رندر نبود و نیازمند بررسی دستی است.', 'woo-telegram-bale-publisher'), (int) $impact['failed']);
+                Admin::flash('warning', $message);
+            } else {
+                Admin::flash('success', $message);
+            }
+            Admin::redirect('wctbp-templates');
+        }
+
+        $token = wp_generate_password(24, false, false);
+        set_transient($reviewKey, [
+            'token' => $token,
+            'template_id' => $savedId,
+            'template_name' => (string) (Templates::get($savedId)->name ?? ''),
+            'affected' => (int) ($impact['affected'] ?? 0),
+            'needs' => $needs,
+            'unchanged' => (int) ($impact['unchanged'] ?? 0),
+            'inactive' => (int) ($impact['inactive'] ?? 0),
+            'failed' => (int) ($impact['failed'] ?? 0),
+            'limited' => !empty($impact['limited']),
+            'created_at' => time(),
+        ], 10 * MINUTE_IN_SECONDS);
+        Events::log('template_confirmation_required', 'info', 'تغییر قالب پیام‌های منتشرشده را تحت تأثیر قرار می‌دهد و پیش از به‌روزرسانی گروهی نیازمند تأیید مدیر است.', [
+            'template_id' => $savedId,
+            'affected' => (int) ($impact['affected'] ?? 0),
+            'needs_update' => count($needs),
+        ]);
+        Admin::flash('warning', sprintf(
+            /* translators: 1: number of affected published messages, 2: number needing update. */
+            __('قالب ذخیره شد، اما %1$d پیام منتشرشده با این قالب تحت تأثیر قرار گرفته و %2$d مورد نیازمند به‌روزرسانی است. هیچ پیامی خودکار تغییر نکرد؛ برای به‌روزرسانی گروهی تأیید کنید.', 'woo-telegram-bale-publisher'),
+            (int) ($impact['affected'] ?? 0),
+            count($needs)
+        ));
+        Admin::redirect('wctbp-templates', ['template_review' => '1']);
+    }
+
+    /**
+     * Finds already-published messages whose effective template is the saved
+     * template and whose rendered fingerprint differs from what is on the
+     * channel. Only published destinations are actionable; unpublished
+     * products are never included (no mass publish).
+     *
+     * @return array{affected:int, needs:array<int, array{product_id:int, variation_id:int, destination_id:int}>, unchanged:int, inactive:int, failed:int, limited:bool}
+     */
+    private static function templateImpact(int $templateId): array
+    {
+        global $wpdb;
+        $stateTable = Plugin::table('product_state');
+        $destTable = Plugin::table('destinations');
+        $rows = $wpdb->get_results($wpdb->prepare(
+            "SELECT s.product_id, s.variation_id, s.destination_id, s.last_fingerprint
+             FROM {$stateTable} s INNER JOIN {$destTable} d ON d.id = s.destination_id
+             WHERE s.state = %s AND s.remote_message_id <> ''
+             ORDER BY s.destination_id ASC, s.product_id ASC, s.variation_id ASC
+             LIMIT 5001",
+            'published'
+        )) ?: [];
+        $impact = [
+            'affected' => 0,
+            'needs' => [],
+            'unchanged' => 0,
+            'inactive' => 0,
+            'failed' => 0,
+            'limited' => count($rows) > 5000,
+        ];
+        foreach (array_slice($rows, 0, 5000) as $row) {
+            $destinationId = (int) $row->destination_id;
+            $destination = Destinations::get($destinationId);
+            if (!$destination) {
+                continue;
+            }
+            $productId = (int) $row->product_id;
+            $variationId = max(0, (int) $row->variation_id);
+            $resolved = Templates::resolveTemplate($productId, Publisher::destinationContext($destination), 0);
+            $effective = $resolved['template'] ?? null;
+            if (!$effective || (int) $effective->id !== $templateId) {
+                continue;
+            }
+            if ((int) $destination->is_active !== 1) {
+                $impact['inactive']++;
+                continue;
+            }
+            $impact['affected']++;
+            $rendered = Publisher::render($productId, $variationId, $destinationId, 0);
+            if (empty($rendered['ok'])) {
+                $impact['failed']++;
+                continue;
+            }
+            if ((string) $rendered['fingerprint'] !== (string) $row->last_fingerprint) {
+                $impact['needs'][] = [
+                    'product_id' => $productId,
+                    'variation_id' => $variationId,
+                    'destination_id' => $destinationId,
+                ];
+            } else {
+                $impact['unchanged']++;
+            }
+        }
+        return $impact;
+    }
+
+    public static function handleApplyTemplateUpdate(): void
+    {
+        Admin::guardPost(Admin::CAP_MANAGE, 'wctbp_apply_template_update');
+        $reviewKey = 'wctbp_template_review_' . get_current_user_id();
+        $review = get_transient($reviewKey);
+        $token = sanitize_text_field(wp_unslash((string) ($_POST['wctbp_template_token'] ?? '')));
+        if (!is_array($review) || $token === '' || !hash_equals((string) ($review['token'] ?? ''), $token)) {
+            Admin::flash('error', __('جلسه تأیید به‌روزرسانی قالب منقضی یا نامعتبر است؛ لطفاً دوباره تغییر قالب را ذخیره کنید.', 'woo-telegram-bale-publisher'));
+            Admin::redirect('wctbp-templates');
+        }
+        delete_transient($reviewKey);
+        $needs = is_array($review['needs'] ?? null) ? (array) $review['needs'] : [];
+        $byDestination = [];
+        foreach ($needs as $need) {
+            if (!is_array($need)) {
+                continue;
+            }
+            $did = max(0, (int) ($need['destination_id'] ?? 0));
+            $pid = max(0, (int) ($need['product_id'] ?? 0));
+            if ($did < 1 || $pid < 1) {
+                continue;
+            }
+            $byDestination[$did][] = [
+                'product_id' => $pid,
+                'variation_id' => max(0, (int) ($need['variation_id'] ?? 0)),
+            ];
+        }
+        $total = 0;
+        foreach ($byDestination as $pairs) {
+            $total += count($pairs);
+        }
+        $queued = 0;
+        $skipped = 0;
+        $failed = 0;
+        $results = [];
+        $tasks = 0;
+        if ($total > 20) {
+            foreach ($byDestination as $did => $pairs) {
+                $task = Queue::createTask('bulk', [
+                    'pairs' => $pairs,
+                    'destination_ids' => [$did],
+                    'operation' => 'sync',
+                    'template_id' => 0,
+                ]);
+                if (!empty($task['ok'])) {
+                    $tasks++;
+                    $queued += (int) ($task['total'] ?? count($pairs));
+                } else {
+                    $failed += count($pairs);
+                }
+            }
+            Events::log('template_bulk_queued', $tasks > 0 ? 'info' : 'error', sprintf(
+                /* translators: 1: number of background tasks, 2: number of queued operations, 3: failed count. */
+                __('به‌روزرسانی گروهی قالب تأیید شد: %1$d وظیفه پس‌زمینه برای %2$d عملیات ساخته شد؛ %3$d ناموفق.', 'woo-telegram-bale-publisher'),
+                $tasks,
+                $queued,
+                $failed
+            ), [
+                'template_id' => (int) ($review['template_id'] ?? 0),
+                'tasks' => $tasks,
+                'queued' => $queued,
+                'failed' => $failed,
+            ]);
+            Admin::flash($failed > 0 ? 'warning' : 'success', sprintf(
+                /* translators: 1: number of background tasks, 2: total operations queued. */
+                __('به‌روزرسانی گروهی قالب در پس‌زمینه آغاز شد: %1$d وظیفه برای %2$d مورد در صف قرار گرفت.', 'woo-telegram-bale-publisher'),
+                $tasks,
+                $queued
+            ));
+            Admin::redirect('wctbp-templates');
+        }
+        foreach ($byDestination as $did => $pairs) {
+            foreach ($pairs as $pair) {
+                $pid = (int) $pair['product_id'];
+                $vid = (int) $pair['variation_id'];
+                $destination = Destinations::get((int) $did);
+                $destLabel = $destination ? (string) $destination->label . ' — ' . Plugin::providerLabel((string) $destination->provider) : __('کانال حذف‌شده', 'woo-telegram-bale-publisher');
+                $result = Publisher::sync($pid, $vid, (int) $did, 'template_bulk', 0, true);
+                $status = 'skipped';
+                $message = '';
+                if (empty($result['ok'])) {
+                    $failed++;
+                    $status = 'failed';
+                    $message = Crypto::redact((string) ($result['error'] ?? __('خطای نامشخص', 'woo-telegram-bale-publisher')));
+                } elseif (!empty($result['queued'])) {
+                    $queued++;
+                    $status = 'queued';
+                    $message = isset($result['job_id'])
+                        ? sprintf(
+                            /* translators: %d: job ID. */
+                            __('کار #%d در صف قرار گرفت', 'woo-telegram-bale-publisher'),
+                            (int) $result['job_id']
+                        )
+                        : __('در صف قرار گرفت', 'woo-telegram-bale-publisher');
+                } else {
+                    $skipped++;
+                    $reason = (string) ($result['reason'] ?? '');
+                    $message = $reason !== '' ? Admin::resultCodeLabel($reason) : __('بدون تغییر', 'woo-telegram-bale-publisher');
+                }
+                $results[] = [
+                    'product_id' => $pid,
+                    'variation_id' => $vid,
+                    'product_label' => Admin::productLabel($pid, $vid),
+                    'destination_id' => (int) $did,
+                    'destination_label' => $destLabel,
+                    'status' => $status,
+                    'message' => $message,
+                ];
+            }
+        }
+        set_transient('wctbp_template_results_' . get_current_user_id(), [
+            'template_id' => (int) ($review['template_id'] ?? 0),
+            'created_at' => time(),
+            'counts' => ['queued' => $queued, 'skipped' => $skipped, 'failed' => $failed],
+            'results' => $results,
+        ], 5 * MINUTE_IN_SECONDS);
+        $message = sprintf(
+            /* translators: 1: queued items, 2: unchanged items, 3: failed items. */
+            __('به‌روزرسانی گروهی قالب: %1$d در صف، %2$d بدون تغییر، %3$d ناموفق.', 'woo-telegram-bale-publisher'),
+            $queued,
+            $skipped,
+            $failed
+        );
+        Events::log('template_bulk_queued', $failed > 0 ? 'warning' : 'info', $message, [
+            'template_id' => (int) ($review['template_id'] ?? 0),
+            'queued' => $queued,
+            'skipped' => $skipped,
+            'failed' => $failed,
+        ]);
+        Admin::flash($failed > 0 ? ($queued > 0 ? 'warning' : 'error') : 'success', $message);
+        Admin::redirect('wctbp-templates', ['template_results' => '1']);
     }
 
     public static function handleDelete(): void
@@ -190,6 +445,92 @@ final class Admin_Templates
         return $options;
     }
 
+    private static function renderTemplateReview(): void
+    {
+        $review = get_transient('wctbp_template_review_' . get_current_user_id());
+        if (!is_array($review) || empty($review['token']) || empty($review['needs'])) {
+            return;
+        }
+        $needs = (array) $review['needs'];
+        echo '<section class="wctbp-panel wctbp-template-review" id="wctbp-template-review" data-wctbp-template-review>';
+        echo '<h2>' . esc_html__('تأیید به‌روزرسانی گروهی پیام‌های منتشرشده', 'woo-telegram-bale-publisher') . '</h2>';
+        echo '<p>' . esc_html__('این تغییر قالب روی پیام‌های زیر اثر دارد. هیچ پیامی پیش از تأیید شما تغییر نمی‌کند و محصول منتشرنشده‌ای با این عملیات منتشر نمی‌شود.', 'woo-telegram-bale-publisher') . '</p>';
+        echo '<div class="wctbp-summary-grid">';
+        echo '<div><span>' . esc_html__('قالب', 'woo-telegram-bale-publisher') . '</span><strong>' . esc_html((string) ($review['template_name'] ?? '')) . '</strong></div>';
+        echo '<div><span>' . esc_html__('پیام‌های منتشرشده تحت تأثیر', 'woo-telegram-bale-publisher') . '</span><strong>' . esc_html((string) (int) ($review['affected'] ?? 0)) . '</strong></div>';
+        echo '<div><span>' . esc_html__('نیازمند به‌روزرسانی', 'woo-telegram-bale-publisher') . '</span><strong>' . esc_html((string) count($needs)) . '</strong></div>';
+        echo '<div><span>' . esc_html__('بدون تغییر', 'woo-telegram-bale-publisher') . '</span><strong>' . esc_html((string) (int) ($review['unchanged'] ?? 0)) . '</strong></div>';
+        echo '<div><span>' . esc_html__('کانال غیرفعال (به‌روزرسانی نمی‌شود)', 'woo-telegram-bale-publisher') . '</span><strong>' . esc_html((string) (int) ($review['inactive'] ?? 0)) . '</strong></div>';
+        echo '<div><span>' . esc_html__('رندر ناموفق (بررسی دستی)', 'woo-telegram-bale-publisher') . '</span><strong>' . esc_html((string) (int) ($review['failed'] ?? 0)) . '</strong></div>';
+        echo '</div>';
+        if (!empty($review['limited'])) {
+            echo '<p class="description">' . esc_html__('فهرست تأثیر برای حداکثر ۵۰۰۰ پیام منتشرشده محاسبه شده است؛ در صورت نیاز این تغییر را برای بخش‌های دیگر جداگانه انجام دهید.', 'woo-telegram-bale-publisher') . '</p>';
+        }
+        echo '<div class="wctbp-table-wrap"><table class="widefat striped wctbp-table wctbp-table--responsive"><thead><tr><th>' . esc_html__('محصول / تنوع', 'woo-telegram-bale-publisher') . '</th><th>' . esc_html__('کانال', 'woo-telegram-bale-publisher') . '</th></tr></thead><tbody>';
+        foreach (array_slice($needs, 0, 50) as $need) {
+            if (!is_array($need)) {
+                continue;
+            }
+            $pid = (int) ($need['product_id'] ?? 0);
+            $vid = (int) ($need['variation_id'] ?? 0);
+            $did = (int) ($need['destination_id'] ?? 0);
+            $destination = Destinations::get($did);
+            $destLabel = $destination ? (string) $destination->label . ' — ' . Plugin::providerLabel((string) $destination->provider) : __('کانال حذف‌شده', 'woo-telegram-bale-publisher');
+            echo '<tr><td data-label="' . esc_attr__('محصول / تنوع', 'woo-telegram-bale-publisher') . '">' . esc_html(Admin::productLabel($pid, $vid)) . '</td>';
+            echo '<td data-label="' . esc_attr__('کانال', 'woo-telegram-bale-publisher') . '">' . esc_html($destLabel) . '</td></tr>';
+        }
+        echo '</tbody></table></div>';
+        if (count($needs) > 50) {
+            echo '<p class="description">' . esc_html(sprintf(
+                /* translators: 1: shown rows, 2: total rows. */
+                __('نمایش %1$d مورد از %2$d مورد.', 'woo-telegram-bale-publisher'),
+                50,
+                count($needs)
+            )) . '</p>';
+        }
+        echo '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '" class="wctbp-form">';
+        echo '<input type="hidden" name="action" value="wctbp_apply_template_update">';
+        echo '<input type="hidden" name="wctbp_template_token" value="' . esc_attr((string) $review['token']) . '">';
+        Admin::nonceField('wctbp_apply_template_update');
+        echo '<p><button class="button button-primary" type="submit">' . esc_html__('تأیید و به‌روزرسانی گروهی پیام‌ها', 'woo-telegram-bale-publisher') . '</button> ';
+        echo '<a class="button" href="' . esc_url(Admin::pageUrl('wctbp-templates')) . '">' . esc_html__('انصراف (بدون تغییر پیام‌ها)', 'woo-telegram-bale-publisher') . '</a></p>';
+        echo '</form></section>';
+    }
+
+    private static function renderTemplateResults(): void
+    {
+        $key = 'wctbp_template_results_' . get_current_user_id();
+        $payload = get_transient($key);
+        if (!is_array($payload) || empty($payload['results'])) {
+            return;
+        }
+        delete_transient($key);
+        $counts = is_array($payload['counts'] ?? null) ? $payload['counts'] : [];
+        echo '<section class="wctbp-panel wctbp-bulk-results" id="wctbp-template-results" data-wctbp-template-results>';
+        echo '<h2>' . esc_html__('نتیجه به‌روزرسانی گروهی قالب (به تفکیک محصول و کانال)', 'woo-telegram-bale-publisher') . '</h2>';
+        echo '<p>' . esc_html(sprintf(
+            /* translators: 1: queued, 2: skipped, 3: failed. */
+            __('در صف: %1$d · بدون تغییر: %2$d · ناموفق: %3$d', 'woo-telegram-bale-publisher'),
+            (int) ($counts['queued'] ?? 0),
+            (int) ($counts['skipped'] ?? 0),
+            (int) ($counts['failed'] ?? 0)
+        )) . '</p>';
+        echo '<div class="wctbp-table-wrap"><table class="widefat striped wctbp-table wctbp-table--responsive"><thead><tr><th>' . esc_html__('محصول / تنوع', 'woo-telegram-bale-publisher') . '</th><th>' . esc_html__('کانال', 'woo-telegram-bale-publisher') . '</th><th>' . esc_html__('نتیجه', 'woo-telegram-bale-publisher') . '</th><th>' . esc_html__('پیام', 'woo-telegram-bale-publisher') . '</th></tr></thead><tbody>';
+        foreach ((array) $payload['results'] as $row) {
+            if (!is_array($row)) {
+                continue;
+            }
+            $status = (string) ($row['status'] ?? 'skipped');
+            $tone = $status === 'queued' ? 'info' : ($status === 'failed' ? 'error' : 'muted');
+            $statusLabel = $status === 'queued' ? __('در صف', 'woo-telegram-bale-publisher') : ($status === 'failed' ? __('ناموفق', 'woo-telegram-bale-publisher') : __('بدون تغییر', 'woo-telegram-bale-publisher'));
+            echo '<tr><td data-label="' . esc_attr__('محصول / تنوع', 'woo-telegram-bale-publisher') . '">' . esc_html((string) ($row['product_label'] ?? '')) . '</td>';
+            echo '<td data-label="' . esc_attr__('کانال', 'woo-telegram-bale-publisher') . '">' . esc_html((string) ($row['destination_label'] ?? '')) . '</td>';
+            echo '<td data-label="' . esc_attr__('نتیجه', 'woo-telegram-bale-publisher') . '">' . wp_kses_post(Admin::badge($statusLabel, $tone)) . '</td>';
+            echo '<td data-label="' . esc_attr__('پیام', 'woo-telegram-bale-publisher') . '"><small>' . esc_html((string) ($row['message'] ?? '')) . '</small></td></tr>';
+        }
+        echo '</tbody></table></div></section>';
+    }
+
     public static function render(): void
     {
         Admin::requireCap(Admin::CAP_MANAGE);
@@ -223,6 +564,12 @@ final class Admin_Templates
         );
         if (is_array($previewUser)) {
             Admin_Products::renderPreviewBox($previewUser);
+        }
+        if (!empty($_GET['template_review'])) {
+            self::renderTemplateReview();
+        }
+        if (!empty($_GET['template_results'])) {
+            self::renderTemplateResults();
         }
 
         echo '<div class="wctbp-grid-2 wctbp-templates-grid">';
@@ -312,7 +659,7 @@ final class Admin_Templates
         echo '</section>';
 
         // Shared provider settings separated from per-template editing.
-        echo '<section class="wctpb-panel"><h2>' . esc_html__('تنظیمات مشترک پیام ({cta})', 'woo-telegram-bale-publisher') . '</h2>';
+        echo '<section class="wctbp-panel"><h2>' . esc_html__('تنظیمات مشترک پیام ({cta})', 'woo-telegram-bale-publisher') . '</h2>';
         echo '<p class="wctbp-muted">' . esc_html__('در تلگرام و بله دکمه شیشه‌ای پشتیبانی می‌شود؛ مسیر اصلی خرید فقط دکمه است و لینک متنی تکراری اضافه نمی‌شود. اگر قالب یا کپشن شامل {link} باشد، همان یک لینک متنی کوتاه نمایش داده می‌شود و دکمه اضافه نمی‌شود.', 'woo-telegram-bale-publisher') . '</p>';
         echo '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '" class="wctbp-form">';
         echo '<input type="hidden" name="action" value="wctbp_save_template_settings">';

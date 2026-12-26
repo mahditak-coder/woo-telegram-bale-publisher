@@ -1,108 +1,86 @@
-# Architecture — WooCommerce Telegram & Bale Publisher v1.2.0
+# معماری فنی — ووکامرس تلگرام و بله پابلیشر ۱.۳.۰
 
-## Independence
+## استقلال و ساختار
 
-This plugin is standalone: namespace `WCTBP`, prefix `wctbp_`, text domain `woo-telegram-bale-publisher`, own DB schema/version option (`wctbp_db_version`), own capabilities, own Action Scheduler group (`wctbp`), own hooks. It shares no runtime code, tables, options or hooks with `woo-product-operations` or the legacy `osh_*` plugin.
+افزونه کاملاً مستقل است: فضای نام `WCTBP`، پیشوند `wctbp_`، دامنه متن `woo-telegram-bale-publisher`، جدول‌ها/گزینه نسخه پایگاه‌داده مستقل (`wctbp_db_version`)، قابلیت‌های اختصاصی، گروه Action Scheduler مستقل (`wctbp`) و هوک‌های مستقل. هیچ کد، جدول، گزینه یا هوکی با افزونه‌های دیگر به اشتراک گذاشته نمی‌شود. تنها ارتباط با داده‌های قدیمی، جادوگر مهاجرت **فقط‌خواندنی** `osh_*` است.
 
-## Runtime components
+کلاس‌ها در `includes/` قرار دارند و با اتولودر PSR-4-مانند فایل اصلی (`WCTBP\*` → `includes/class-*.php`) بارگذاری می‌شوند.
 
-All classes live in `includes/` and are loaded by the PSR-4-like autoloader in the main plugin file (`WCTBP\*` → `includes/class-*.php`).
+## مؤلفه‌های زمان اجرا
 
-| Class | Responsibility |
+| کلاس | مسئولیت |
 |---|---|
-| `Plugin` | Bootstrap, constants, HPOS compatibility declaration, table names, cron/Action Scheduler hook registration, provider metadata. |
-| `Install` | Activation, schema creation (`dbDelta` in `createTables`), default templates/options, capabilities, recovery schedule, deactivation cleanup (`clearScheduledHooks`), guarded upgrades (`maybeUpgrade`, which runs `Templates::upgradeDefaults()` once when the DB version advances). |
-| `Uninstall` | Uninstall data policy (keep vs delete), removes only own tables/options/transients/meta/schedules/capabilities. |
-| `Crypto` | libsodium secretbox encryption envelope (`wctbp-enc:v1:`), decryption, key derivation from WP salts, token redaction; truncation delegates to `Str`. |
-| `Str` | UTF-8 character length/substring/truncate helper: uses `mbstring` when available, otherwise a code-point-safe regex fallback (no hard mbstring requirement). |
-| `Provider` (abstract) + `Telegram_Provider` + `Bale_Provider` + `Providers` | HTTP client with strict host allowlist, endpoint mapping, capability-gated parameters (Telegram-only `parse_mode_html`, `disable_web_page_preview`, `supports_streaming`; both `markdown_links`, `inline_url`), visible-length payload validation, multipart file upload for local photos, response classification (success/retryable/ambiguous/definitive), connection test with honest unsupported-membership handling, `buttonText()`, and single-path button fallback via `fallback_text` on definitive button rejection in `send()` and `edit()`. |
-| `Message` | Provider-specific message formatting: short clickable link anchors (Telegram HTML `<a href>`; Bale Markdown `[label](url)`), HTML/Markdown escaping, replacement of literal product URLs with anchors, visible-text extraction/length, public-URL detection and warning text. |
-| `Transport` | Bounded `wp_remote_*` transport for JSON/form requests and explicit `multipart/form-data` POST with file revalidation, response decoding and token redaction. |
-| `Price` | WooCommerce price/regular/sale/currency formatting and stock/availability helpers; discount is computed only when `0 < price < regular`. |
-| `Media` | Resolves product/variation image or video attachment into a sendable media URL/caption mode; validates local Media Library photo files (JPG/PNG/WebP, MIME match, 1 byte–10 MB, width+height ≤ 10000, aspect ratio ≤ 20:1) for multipart upload, requiring a publicly reachable URL when no local file exists. |
-| `Templates` | Template validation, placeholder parsing/rendering (`grid` of allowed tokens), sanitization, per-provider defaults (`standard`, `sale`, `short`) and `legacyDefaults()`/`upgradeDefaults()`, `providerSupportsButton()`, `resolveTemplate()`, `values()` (variation title/price/SKU/attributes/image), single-purchase-path renderer (`renderForProduct`, optional unsaved `templateBodyOverride` for live previews), visible-length limits, public-URL/inactive/needs-reconnect warnings, personalization. |
-| `Publisher` | Builds renders and fingerprints (v2 includes button path), enqueues publish/edit/unpublish/resync, decides edit vs skip based on fingerprint, computes placeholder-free forced-text fallback for button rejection, passes `photo_file`/warnings/visible text into job snapshots and events, blocks publishing/resync to inactive channels. |
-| `Hooks` | WooCommerce lifecycle hooks (`woocommerce_new_product`, `woocommerce_update_product`, `woocommerce_new_product_variation`, `woocommerce_update_product_variation`, `woocommerce_product_set_stock_status`, `woocommerce_variation_set_stock_status`, `wp_trash_post`, `before_delete_post`) that request queue sync/unpublish. |
-| `Queue` | Durable job queue: idempotent enqueue, lease claim, execution dispatch, result classification, bounded retry/backoff, task runner (chunked bulk), lease recovery. |
-| `States` | Per-destination × product/variation state table access and transitions. |
-| `Events` | Append-only event log with redaction and context references. |
-| `Destinations` | CRUD, lock-protected save/activation toggle/delete (advisory `wctbp_dest_<id>`), effective reconnect status (`connectionStatus`), token decryptability guards, stale test-result protection and safe deletion with confirmation/lock checks. |
-| `Migration` | Read-only, chunked, cursor-based legacy `osh_*` import with preflight, ID maps, and advisory lock serializing migration batches. |
-| `Admin` | Admin bootstrap, capability/nonce guards, notices, navigation (`MAIN_PAGES`, `ADVANCED_PAGES`, `PAGES` preserving legacy slugs + `wctbp-migration`), badges, Persian label/humanization helpers (`stateLabel`, `jobStatusLabel`, `jobStatusText`, `jobOperationLabel`, `resultCodeLabel`, `errorHint`, `eventLabel`, `severityLabel`, `destinationStatus`), dashboard rendering. |
-| `Admin_Destinations` | Stepwise channel add/edit form, advanced options, connection status box, channel list with distinct statuses, connection test/save/activate/delete handlers. |
-| `Admin_Templates` | Template CRUD, variable chips, live preview AJAX (`wp_ajax_wctbp_template_preview`, nonce `wctbp_template_preview`, capability `wctbp_manage_channels`), shared CTA settings, restore system defaults preserving custom templates. |
-| `Admin_Products` | Products workspace: `searchProducts()` (name, SKU, numeric product/variation ID, variation name/excerpt, attribute values), GET+AJAX search, filters, per-channel status, simple+variation bulk selection, preview capture/preserving variation+destination, visual Telegram/Bale preview bubble (`previewBubbleHtml`), state matrix, personalization, bulk/action handlers with server-side confirmations. |
-| `Admin_Queue` | Persian queue/history pages, controlled retries, unknown review guidance, recovery sweep, event log and per-channel status reports. |
-| `Admin_Settings` | Advanced settings (`render`), migration/diagnostics/troubleshooting (`renderMigration`), uninstall policy and migration handlers. |
+| `Plugin` | راه‌اندازی، ثابت‌ها، اعلام سازگاری HPOS، نام جدول‌ها، ثبت کران/هوک‌های Action Scheduler، متادیتای پیام‌رسان‌ها. |
+| `Install` | فعال‌سازی، ساخت جدول‌ها با `dbDelta` (`createTables`)، قالب‌ها/گزینه‌های پیش‌فرض، قابلیت‌ها، زمان‌بندی بازیابی و تطبیق، پاک‌سازی هوک‌ها در غیرفعال‌سازی، ارتقای محافظت‌شده (`maybeUpgrade`). در نسخه ۱.۳.۰: `migrateData()` ستون‌های تازه، شناسه‌های عملیات قدیمی، ایندکس یکتای `operation_id`، پیش‌فرض سیاست‌ها و `product_fingerprint` را مدیریت می‌کند. |
+| `Uninstall` | سیاست حذف داده (حفظ/حذف) و حذف فقط داده‌های خود افزونه. |
+| `Crypto` | رمزنگاری secretbox با `wctbp-enc:v1:`، رمزگشایی، مشتق‌سازی کلید از `AUTH_KEY`، پاک‌سازی توکن (`redact`). |
+| `Str` | طول/برش UTF-8 ایمن با mbstring یا fallback ایمن. |
+| `Provider` (abstract) + `Telegram_Provider` + `Bale_Provider` + `Providers` | کلاینت HTTP با فهرست میزبان مجاز، نگاشت نقطه‌پایانی، امکان‌سنجی قابلیت‌ها، اعتبارسنجی طول قابل مشاهده، `send`/`edit`/`editMedia`/`delete`/`testConnection`، طبقه‌بندی پاسخ (success/retryable/ambiguous/definitive) و `buttonText()`. در ۱.۳.۰: قابلیت `edit_media` فقط برای تلگرام اعلام می‌شود؛ بله پیش از هر فراخوانی با `edit_media_unsupported` رد می‌کند. `editMessageMedia` تلگرام با multipart و `InputMediaPhoto`/`InputMediaVideo` پیاده‌سازی شده است. |
+| `Message` | قالب‌بندی پیام مخصوص پیام‌رسان: لینک کوتاه قابل کلیک (HTML تلگرام / Markdown بله)، فرار کاراکترها، جایگزینی نشانی خام، متن قابل مشاهده/طول، تشخیص نشانی عمومی. |
+| `Transport` | انتقال محدود `wp_remote_*` برای JSON/form و multipart صریح با اعتبارسنجی مجدد فایل، رمزگشایی پاسخ و پاک‌سازی توکن. |
+| `Price` | قالب‌بندی قیمت عادی/تخفیف/واحد پول و موجودی؛ تخفیف فقط وقتی `0 < price < regular` معتبر است. |
+| `Media` | تبدیل تصویر/ویدیوی محصول یا تنوع به رسانه قابل ارسال؛ اعتبارسنجی فایل محلی (JPG/PNG/WebP، MIME منطبق، ۱ بایت تا ۱۰MB، مجموع ابعاد ≤ ۱۰۰۰۰، نسبت ≤ ۲۰:۱). |
+| `Templates` | اعتبارسنجی قالب، توکن‌های مجاز، پاک‌سازی، پیش‌فرض‌های سیستمی (`standard`/`sale`/`short`)، `upgradeDefaults()`، `providerSupportsButton()`، `resolveTemplate()` (قالب مؤثر)، `values()` و `renderForProduct()` با مسیر خرید واحد. |
+| `Publisher` | ساخت رندر و اثر انگشت، `render()`/`fingerprint()` نسخه ۳ (شامل متن نهایی، نشانی نهایی دکمه، وضعیت دکمه، قالب مؤثر و تنظیمات مؤثر) و `productFingerprint()` نسخه ۱ برای تشخیص تغییرات جامانده محصول؛ `sync()`/`resync()`/`unpublish()`، `deliverJob()`، تصمیم ویرایش/رسانه/انتشار مجدد/نیازمند اقدام/نامشخص، محافظ غیرمنتشرشده و مدیریت `paused`/`needs_action`. |
+| `Hooks` | هوک‌های چرخه حیات ووکامرس: ذخیره/به‌روزرسانی محصول و تنوع، تغییر موجودی/وضعیت، سطل زباله/حذف/بازیابی، شروع/پایان تخفیف زمان‌بندی‌شده و انتقال وضعیت والد/فرزند. |
+| `Reconciler` | تطبیق دوره‌ای امن: هوک `wctbp_reconcile` و `woocommerce_scheduled_sales` (اولویت ۲۰ پس از `wc_scheduled_sales` ووکامرس)؛ قفل مشورتی `wctbp_reconcile_lock`؛ بررسی حداکثر ۲۰۰ وضعیت فعال؛ رسیدگی به غیرمنتشرشده، paused/restore، baseline و drift اثر انگشت محصول؛ هرگز `unknown`/`needs_action` را لمس نمی‌کند. |
+| `Queue` | صف پایدار: `enqueue` با `operation_id` یکتا (`op_<32hex>`)، `idempotency_key` و `active_dedupe_key`، claim با lease، اجرای کار، طبقه‌بندی نتیجه، تلاش مجدد محدود با backoff، وظیفه‌های گروهی تکه‌ای (`type=bulk`)، بازیابی lease منقضی، `cancelPendingSync()`، رویدادها. |
+| `States` | دسترسی و انتقال وضعیت هر مقصد × محصول/تنوع؛ آمار `statsByProvider()`، `summary()`، `queryForAdmin()` (فیلترهای ادمین)، `managedPairs()`، `setPaused()` (با لغو کارهای در انتظار همگام‌سازی). |
+| `Events` | لاگ فقط-افزودنی رخدادها با پاک‌سازی و مرجع‌های متنی. |
+| `Destinations` | CRUD، قفل مشورتی `wctbp_dest_<id>` برای ذخیره/فعال‌سازی/حذف، وضعیت مؤثر اتصال (`connectionStatus`)، محافظ توکن غیرقابل رمزگشایی، محافظ نتیجه تست قدیمی، حذف امن. |
+| `Migration` | واردسازی فقط‌خواندنی، تکه‌ای و نشانگرمحور داده قدیمی `osh_*` با preflight، نگاشت شناسه‌ها و قفل مشورتی. |
+| `Admin` | راه‌اندازی پنل، `guardPost` (قابلیت + نانس)، پیام‌های flash، منوی اصلی واحد بدون زیرمنو/آیکون، ناوبری داخلی (اصلی + ابزارهای پیشرفته)، نشان‌ها، برچسب‌های فارسی و داشبورد. |
+| `Admin_Destinations` | فرم مرحله‌ای افزودن/ویرایش کانال، گزینه‌های پیشرفته (ناموجودی، سیاست رسانه، سیاست محصول غیرمنتشرشده، انتشار خودکار)، تست اتصال، حذف ایزوله. |
+| `Admin_Templates` | CRUD قالب، chips متغیر، پیش‌نمایش زنده AJAX، ذخیره CTA مشترک، بازنشانی پیش‌فرض‌ها با حفظ سفارشی‌ها، گردش کار تأیید به‌روزرسانی گروهی قالب (`templateImpact()`، `handleApplyTemplateUpdate`). |
+| `Admin_Products` | مرکز محصولات: جست‌وجوی GET/AJAX، فیلترها، وضعیت هر کانال، انتخاب تنوع‌ها، پیش‌نمایش/حباب، شخصی‌سازی، ماتریس وضعیت، عملیات تک‌محصولی و گروهی دومرحله‌ای با خلاصه/تأیید/نتیجه. |
+| `Admin_Queue` | صفحات صف و تاریخچه با برچسب‌های فارسی، اقدام‌های دستی امن (تلاش مجدد، لغو، بازیابی، تأیید نامشخص/نیازمند اقدام)، گزارش وضعیت کانال‌ها. |
+| `Admin_Settings` | تنظیمات پیشرفته، سیاست Uninstall، راهنمای پشتیبان/بازگردانی، صفحه مهاجرت و عیب‌یابی. |
 
-## Database schema (tables created by `Install::createTables` via `dbDelta`)
+## طرح پایگاه‌داده (نسخه اسکیما `1.2.0`)
 
-* `{$wpdb->prefix}wctbp_destinations` — provider, label, chat_id, credentials_enc (encrypted token), settings_json, is_active, auto_publish_new, verified_at, last_test_status/message/timestamps, created_by/at, updated_at, legacy_id. Unique keys: `(provider, chat_id)`, `legacy_id`.
-* `{$wpdb->prefix}wctbp_templates` — provider, slug, name, body, is_system, is_active, created_by/at, updated_at, legacy_id. Unique keys: `(provider, slug)`, `legacy_id`.
-* `{$wpdb->prefix}wctbp_product_state` — destination_id, product_id, variation_id, state, remote_message_id, remote_kind, remote_media_identity, last_fingerprint, last_error, last_synced_at, paused, restore_on_stock, created_at, updated_at, legacy_id. Unique key `(destination_id, product_id, variation_id)`.
-* `{$wpdb->prefix}wctbp_jobs` — destination_id, product_id, variation_id, operation, status, idempotency_key, active_dedupe_key, attempts, max_attempts, next_attempt_at, lease_owner, lease_expires_at, result_code, external_id, last_error, snapshot_json, template_id, correlation_id, created_by/at, updated_at, legacy_id. Unique keys: `idempotency_key`, `active_dedupe_key`, `legacy_id`.
-* `{$wpdb->prefix}wctbp_tasks` — type, status, payload_json, `cursor`, total, processed, failed, last_error, created_by/at, updated_at, legacy_id.
-* `{$wpdb->prefix}wctbp_events` — destination_id, job_id, product_id, event, severity, message, context_json, created_at.
+* `{$wpdb->prefix}wctbp_destinations` — provider، label، chat_id، credentials_enc، settings_json، is_active، auto_publish_new، verified_at، آخرین تست، created_by/at، updated_at، legacy_id. کلیدهای یکتا: `(provider, chat_id)`، `legacy_id`.
+* `{$wpdb->prefix}wctbp_templates` — provider، slug، name، body، is_system، is_active، created_by/at، updated_at، legacy_id. کلیدهای یکتا: `(provider, slug)`، `legacy_id`.
+* `{$wpdb->prefix}wctbp_product_state` — destination_id، product_id، variation_id، state، remote_message_id، remote_kind، remote_media_identity، last_fingerprint، last_error، last_synced_at، paused، restore_on_stock، **previous_remote_message_id**، **previous_operation_id**، **needs_action_reason**، **product_fingerprint**، created_at، updated_at، legacy_id. کلید یکتا `(destination_id, product_id, variation_id)`.
+* `{$wpdb->prefix}wctbp_jobs` — destination_id، product_id، variation_id، operation، status، idempotency_key، active_dedupe_key، attempts، max_attempts، next_attempt_at، lease_owner، lease_expires_at، result_code، external_id، last_error، snapshot_json، template_id، correlation_id، **operation_id** (یکتا)، created_by/at، updated_at، legacy_id. کلیدهای یکتا: `operation_id`، `idempotency_key`، `active_dedupe_key`، `legacy_id`.
+* `{$wpdb->prefix}wctbp_tasks` — type، status، payload_json، cursor، total، processed، failed، last_error، created_by/at، updated_at، legacy_id.
+* `{$wpdb->prefix}wctbp_events` — destination_id، job_id، product_id، event، severity، message، context_json، created_at.
 
-Schema version is stored in option `wctbp_db_version`; `Install::maybeUpgrade()` runs schema/default/capability setup only when the stored version differs (and never downgrades). In v1.2.0 `WCTBP_DB_VERSION` is `1.1.0` while the table schema is unchanged from `1.0.0`; the version bump exists solely to run `Templates::upgradeDefaults()` once for untouched v1.1.0 system templates. Edited system templates and custom templates are preserved; rollback is a plain file+DB restore.
+نسخه اسکیما در گزینه `wctbp_db_version` ذخیره می‌شود. `Install::maybeUpgrade()` فقط وقتی نسخه ذخیره‌شده متفاوت باشد (و هرگز نزولی) جدول‌ها/پیش‌فرض‌ها/`migrateData()`/قابلیت‌ها را اجرا می‌کند. `createTables()` ایندکس یکتای `jobs.operation_id` را نمی‌سازد؛ این ایندکس پس از backfill در `migrateData()` ساخته می‌شود تا ارتقای درجای نسخه ۱.۲.۰ (که همه ردیف‌ها `operation_id=''` دارند) با خطای تکراری `dbDelta` مواجه نشود. در نصب تازه نیز `activate()`/`maybeUpgrade()` همیشه `migrateData()` را پس از `createTables()` اجرا می‌کنند.
 
-## Admin UI architecture (v1.2.0)
+## اثر انگشت و تصمیم همگام‌سازی
 
-* `Admin::menu()` registers the plugin menu and submenus in the order: خانه (`wctbp`), محصولات (`wctbp-products`), کانال‌ها (`wctbp-channels`), تنظیمات (`wctbp-settings`), قالب‌ها (`wctbp-templates`), صف عملیات (`wctbp-queue`), تاریخچه (`wctbp-history`), مهاجرت و عیب‌یابی (`wctbp-migration`).
-* `Admin::renderNav()` renders the 4-section main nav plus an «ابزارهای پیشرفته» `<details>` with the advanced tools; every page header calls it.
-* All pages use standard WordPress admin markup and native controls; JS (`assets/admin.js`) is progressive enhancement only:
-  * AJAX product search (debounced, abortable, keyboard navigation, empty/loading/error states).
-  * Bulk operation live total (`selected pairs × selected channels`), >20 task notice, >5000 limit warning, destructive-confirmation requirement.
-  * Template variable chip insertion at caret and debounced live preview via `wctbp_template_preview`.
-  * Confirm-dialog integration that marks `_wctbp_confirmed` for server-side destructive-action checks.
-* No JavaScript: all forms, filters, previews (saved template), bulk selections and confirmations remain usable; the server enforces the same limits and confirmations.
-* CSS (`assets/admin.css`) is fully RTL with Persian-friendly typography, responsive/stacked tables under 782px, accessible focus outlines, reduced-motion support, designed empty/loading/error/success states, and provider-colored Telegram/Bale preview bubbles.
+* `Publisher::fingerprint()` (نسخه ۳) هش قطعی از همه ورودی‌های مؤثر بر خروجی است: شناسه محصول/تنوع، قالب مؤثر (`resolveTemplate`)، تنظیمات مؤثر مقصد، عنوان، توضیحات، قیمت عادی/فروش، وجود تخفیف معتبر، موجودی/وضعیت، وضعیت انتشار، تصویر اصلی، حالت رسانه، متن نهایی رندرشده، نشانی نهایی دکمه، وضعیت دکمه (`button_url`/`path`) و برچسب‌های مؤثر. نقص نسخه قبل (نبود نشانی دکمه) برطرف شده است.
+* `Publisher::productFingerprint()` (نسخه ۱) فقط داده محصول (به‌جز قالب/تنظیمات) را هش می‌کند و Reconciler با آن تغییرات محصول را تشخیص می‌دهد؛ ردیف‌های نسخه ۱.۲.x که این ستون را خالی دارند یک بار baseline می‌شوند تا موج ویرایش ناخواسته ساخته نشود.
+* در `sync()` (غیردستی) اگر وضعیت `paused` یا `needs_review`/`unknown`/`needs_action` باشد یا محصول غیرمنتشرشده باشد، کاری ساخته نمی‌شود. `resync()` و `sync()` محصول غیرمنتشرشده را در `Publisher::isPublishableStatus()` رد می‌کنند. تحویل کار (`deliverJob`) هم محافظ دوم غیرمنتشرشده دارد و نتیجه `skipped_non_publish` برمی‌گرداند.
+* ویرایش موفق → همان پیام به‌روزرسانی می‌شود و `paused` دست‌نخورده می‌ماند. تغییر رسانه:
+  * سیاست خاموش + تلگرام + همانندی نوع رسانه → `editMedia()` (`editMessageMedia` با multipart).
+  * سیاست خاموش + بله/بدون پشتیبانی/تغییر نوع → پیام قبلی حفظ، `needs_action` با دلیل، رخداد و اطلاع مدیر.
+  * سیاست روشن یا resync → ارسال پیام تازه و سپس حذف قدیمی. خطای حذف: `previous_remote_message_id`/`previous_operation_id` ثبت و `needs_action_reason=old_message_delete_failed` با وضعیت `published` و پیام جدید به‌عنوان پیام فعلی. نتیجه نامشخص در هر مرحله → `unknown`.
+* ویرایش قطعی ناموفق (از جمله HTTP 400 تلگرام) → `needs_action` با حفظ پیام قبلی، ثبت خطا، رخداد و اطلاع مدیر؛ بدون ارسال/حذف جدید. نتیجه نامشخص → `unknown`. خطای موقت → تلاش مجدد طبق صف.
+* تغییر قالب: `templateImpact()` ردیف‌های `published` را که قالب مؤثرشان همان قالب است می‌یابد، رندر و اثر انگشت را مقایسه می‌کند و با یک transient تأیید (`wctbp_template_review_<uid>`) + توکن، فقط پس از تأیید مدیر (`wctbp_apply_template_update`) کارها را می‌سازد. بیش از ۲۰ مورد به‌ازای هر کانال به وظیفه `bulk` با `operation=template_update`/`sync` تبدیل می‌شود.
+* عملیات گروهی: `summarizeBulk()` + transient `wctbp_bulk_review_<uid>` (بدون ساخت کار) → صفحه تأیید → `handleBulkAction` با `wctbp_bulk_confirmed=1` و توکن → `executeBulk()` یا وظیفه `bulk` برای بیش از ۲۰ کار. نتیجه هر جفت در `wctbp_bulk_results_<uid>` ذخیره و نمایش داده می‌شود.
 
-## Message rendering and single purchase path
+## هوک‌ها و زمان‌بندی
 
-* **Primary path selection (`Templates::renderForProduct`):**
-  * Provider supports `inline_url` (Telegram and Bale) and neither template nor caption explicitly contains `{link}` or a literal product URL → `path = button`, `button_url = tracked link`, body has no duplicate anchor.
-  * Explicit `{link}` or literal URL → `path = text`, exactly one short anchor in the body, no button.
-  * Provider without button support (or forced text-link fallback) → `path = text`, one short anchor appended if absent.
-  * Captions (per-product/per-provider `_wctbp_caption_*`) are rendered with the same rule.
-* **Button rejection fallback:** `Publisher::deliverJob()` renders a placeholder-free forced-text version (`Templates::renderForProduct(..., forceTextLink: true)`) and passes it as `fallback_text` with `button_url`. If `Provider::send()`/`edit()` receives a definitive non-retryable rejection mentioning `reply_markup`/inline keyboard/button/keyboard, it removes `reply_markup` and retries once with `fallback_text` (within the limit), returning `button_fallback = true`. Ambiguous/retryable failures never trigger this retry.
-* **Telegram:** `parse_mode=HTML`; `{link}` and literal product URLs render as `<a href="canonical-tracked-url">مشاهده محصول</a>`; text escaped (`&`, `<`, `>`); inline button «مشاهده محصول و ثبت سفارش» uses the same tracked URL (UTM `utm_source=wctbp_telegram`, `utm_medium=channel`).
-* **Bale:** no `parse_mode`; links render as `[مشاهده محصول](canonical-tracked-url)`; Markdown delimiters escaped; button text/URL identical in concept, sent as `reply_markup` (Bale supports `inline_url`).
-* **Visible length:** `Message::visibleText()` strips markup/URLs before counting (1024 media caption / 4096 text).
-* **Photos:** validated local Media Library files upload via multipart (`photo`); invalid local files are never bypassed via URL; URL-only fallback requires a publicly reachable URL.
-* **Warnings:** local/private product URLs produce a non-blocking public-URL warning; inactive channels and `needs_reconnect` produce non-blocking preview warnings; inactive channels are hard-blocked at publish/resync.
-* **Variations:** `Templates::values()` resolves variation attributes (including `attribute_` prefixes, taxonomy slugs/IDs, raw meta fallback), composes the variation title, uses the variation's own price/SKU/image, and never substitutes the parent for a required variation. `Publisher::loadProduct()` rejects variable parents; `Admin_Products::handleBulkAction()` rejects `parent:0` pairs for variable products.
+* `Hooks` روی `woocommerce_new_product`، `woocommerce_update_product`، `woocommerce_new_product_variation`، `woocommerce_update_product_variation`، `woocommerce_product_set_stock_status`، `woocommerce_variation_set_stock_status`، `woocommerce_product_set_stock`، `woocommerce_variation_set_stock`، `wp_trash_post`، `before_delete_post`، `woocommerce_trash_product`/`untrash`/بازیابی و هوک‌های وضعیت/والد ثبت می‌شود.
+* تخفیف زمان‌بندی‌شده: `wc_product_start_scheduled_sale`، `wc_product_end_scheduled_sale`، `wc_before_products_starting_sales`، `wc_before_products_ending_sales`، `wc_after_products_starting_sales`، `wc_after_products_ending_sales`؛ ووکامرس خودش `woocommerce_scheduled_sales` را به `wc_scheduled_sales()` وصل می‌کند و `Reconciler` با اولویت ۲۰ پس از آن اجرا می‌شود.
+* `wctbp_reconcile` (تطبیق دوره‌ای) و `wctbp_recover` (بازیابی leaseها) زمان‌بندی می‌شوند. اجرای هم‌زمان Reconciler با قفل `GET_LOCK('wctbp_reconcile_lock', 0)` و پرچم پردازش مهار می‌شود. `Reconciler` در هر پاس `wc_scheduled_sales()` را یک بار (با فیلتر `wctbp_reconciler_run_wc_scheduled_sales`) صدا می‌زند.
+* ترتیب قفل‌ها: قفل کار → قفل کانال؛ عملیات کانال فقط قفل کانال را می‌گیرد (بدون چرخه).
 
-## Queue behavior
+## رفتار صف (خلاصه)
 
-* `Queue::enqueue()` inserts pending jobs with an `idempotency_key` derived from destination/product/variation/operation plus an `active_dedupe_key`; a second enqueue for the same active slot is coalesced unless `force` supersedes pending jobs.
-* Scheduling uses Action Scheduler single actions in group `wctbp` when available, otherwise `wp_schedule_single_event` (`wctbp_process_job`, `wctbp_process_task`, `wctbp_recover`). Recovery is scheduled on activation and periodically via `wctbp_recover` to expire stale leases into `unknown`.
-* Locking order: `processJob()` acquires a job advisory lock (`wctbp_job_<id>`) then the destination lock (`wctbp_dest_<id>`), claims the lease inside both locks and re-reads the destination; it never acquires job from destination context (no lock cycle). If the destination lock is busy, the job stays `pending` with no attempt consumed and is rescheduled shortly. Save/activate/deactivate/delete take only the destination lock. Worker flow fails closed if the destination was deleted (`destination_missing`) or deactivated (`destination_inactive`) after enqueue.
-* `Queue::claim()` atomically sets status running, lease owner and expiry only if pending and lease-free.
-* Results:
-  * success → `success`, state updated (message id/kind/fingerprint, last sync).
-  * retryable (429/temporary) → returns to `pending` with backoff (`60/300/900` seconds default, bounded by `max_attempts`), no duplicate message send because 429 responses carry no successful delivery; retry state patches (e.g. cleared remote identity after a completed delete) are persisted.
-  * ambiguous (timeout, 5xx, unreadable/invalid response) → `unknown` (no retry), flagging manual reconciliation.
-  * definitive failure → `failed`, last_error stored.
-* Resync safety: type/media change deletes the known old message then sends. Delete success + ambiguous send → state `unknown` with remote fields cleared; delete success + retryable send → state `pending` with remote fields cleared, retry skips the second delete and sends once; ambiguous delete keeps the old remote id and never sends; definitive send failure marks `failed` with remote id cleared.
-* Recovery (`recover()`) expires stale leases into `unknown` and resets stale tasks only when it can take the non-blocking live-worker job/task lock; jobs/tasks held by active workers are skipped.
-* Destination deletion cancels only `pending` jobs; `running` jobs become `unknown` (`destination_deleted_ambiguous`) so ambiguous deliveries remain visible for review. State rows for the deleted destination are removed; event history is kept.
-* `Publisher::sync` skips automatic (non-manual) sync when state/product is paused or `needs_review`; manual sync is allowed via explicit action. Inactive channels are rejected before enqueue.
-* Product hooks `woocommerce_update_product`, `woocommerce_update_product_variation`, `woocommerce_product_set_stock`, `woocommerce_variation_set_stock` (and related save/delete hooks) enqueue sync for active destinations without doing heavy work synchronously.
-* Scheduling per product/channel/time is intentionally **not** implemented in v1.2.0 (kept as a future proposal rather than shipping an untested scheduler).
+* `Queue::enqueue()` کار `pending` با `operation_id` یکتا، `idempotency_key` و `active_dedupe_key` می‌سازد؛ درخواست هم‌زمان برای همان خانه فعال ادغام می‌شود مگر با `force`.
+* زمان‌بندی: Action Scheduler در گروه `wctbp` یا در نبود آن `wp_schedule_single_event` (`wctbp_process_job`، `wctbp_process_task`، `wctbp_recover`).
+* نتیجه‌ها: موفق → `success`؛ موقت (۴۲۹/خطای موقت) → `pending` با backoff و سقف تلاش؛ مبهم (timeout/5xx/پاسخ ناخوانا) → `unknown` بدون تلاش مجدد؛ قطعی → `failed` یا برای ویرایش `needs_action`؛ `needs_action` هرگز خودکار تکرار نمی‌شود تا مدیر «تلاش مجدد امن» را با تأیید اجرا کند.
+* جابجایی‌های دستی صف: `failed` → تلاش مجدد؛ `unknown` (فقط انتشار/ویرایش، نه حذف/توقف) با `confirm_unknown` → `Publisher::resync()`؛ `needs_action` با `confirm_manual_retry` → `Publisher::sync(..., 'manual_review_retry', template_id, true)` که پیام قبلی را حفظ می‌کند (`job_manual_retry`). لغو فقط `pending`.
+* حذف کانال فقط کارهای `pending` را لغو می‌کند؛ کارهای `running` به `unknown` (`destination_deleted_ambiguous`) تبدیل می‌شوند.
 
-## Security model
+## پنل مدیریت
 
-* Every state-changing admin handler calls `Admin::guardPost($capability, $action)`, verifying capability and `check_admin_referer($action, '_wctbp_nonce')`.
-* AJAX endpoints: `wctbp_product_search` (nonce `wctbp_product_search`, capability `wctbp_publish_products`) and `wctbp_template_preview` (nonce `wctbp_template_preview`, capability `wctbp_manage_channels`).
-* Output is escaped with `esc_html`, `esc_attr`, `esc_url`, `esc_textarea`; dynamic HTML helper fragments passed through `wp_kses_post`. Inputs are sanitized with `sanitize_text_field`, `sanitize_key`, `absint`, `wp_unslash` etc. SQL uses `$wpdb->prepare`/`insert`/`update`/`delete` formats.
-* Tokens are encrypted at rest and masked in UI; `Crypto::redact` strips token material from error strings before storage/display; logs/events never store raw tokens; export/report pages never include secrets. Tokens are never redisplayed in forms.
-* Provider HTTP client only contacts allowlisted API hosts (`api.telegram.org`, `tapi.bale.ai` via Provider map) with `wp_remote_post` timeouts and no redirect following.
-* Destination tokens are decryptability-checked (`connectionStatus`, `tokenConfigured`); AUTH_KEY rotation/corrupt tokens block activation and token-less saves, mark `needs_reconnect` on queued failures, ignore stale connection-test results, and surface dashboard warnings.
-* Destructive actions (bulk resync/unpublish, single-product resync/unpublish) require explicit server-side confirmation in addition to browser confirms. Inactive channels are refused server-side for publishing/resync.
-* Migration reads legacy data only; no writes to `osh_*` tables/options/meta; refuses to run while legacy plugin is active; migration batches are serialized with a non-blocking advisory lock.
-* Uninstall never drops legacy tables/options/meta; delete mode is opt-in.
+* یک منوی اصلی `add_menu_page` با عنوان «تلگرام و بله» و آیکون `'none'` در جایگاه ۵۶. صفحات داخلی با `add_submenu_page` ثبت می‌شوند تا دسترسی مستقیم با `admin.php?page=...` و بررسی قابلیت وردپرس کار کند، سپس همه با `remove_submenu_page` از فهرست زیرمنو حذف می‌شوند. ناوبری داخل صفحات با `Admin::renderNav()` (چهار لینک اصلی + `<details>` ابزارهای پیشرفته) انجام می‌شود.
+* JS (`assets/admin.js`) فقط بهبود تدریجی است: جست‌وجوی AJAX با تأخیر/لغو/ناوبری کیبورد، شمارش زنده عملیات گروهی و هشدارهای سقف/تأیید، درج chip متغیر در محل نشانگر، پیش‌نمایش زنده با debounce، و یکپارچه‌سازی دیالوگ تأیید. همه فرم‌ها بدون JS هم کار می‌کنند و محدودیت‌ها/تأییدها سمت سرور اعمال می‌شوند.
+* CSS (`assets/admin.css`) کاملاً RTL، واکنش‌گرا (زیر ۷۸۲px جدول‌ها به کارت تبدیل می‌شوند)، با فوکوس قابل مشاهده، پشتیبانی reduced-motion، حالت‌های طراحی‌شده خالی/بارگذاری/خطا/موفقیت و حباب‌های رنگی تلگرام/بله.
 
-## HPOS
+## HPOS و سازگاری
 
-`Plugin::declareHposCompatibility()` registers `custom_order_tables` compatibility via `FeaturesUtil::declare_compatibility` on `before_woocommerce_init`. The plugin stores no order data of its own; WooCommerce CRUD APIs (`wc_get_product`) are used for product access.
+`Plugin::declareHposCompatibility()` سازگاری `custom_order_tables` را با `FeaturesUtil::declare_compatibility` روی `before_woocommerce_init` اعلام می‌کند. افزونه داده سفارش ذخیره نمی‌کند و برای دسترسی به محصول از APIهای رسمی ووکامرس (`wc_get_product` و CRUD) استفاده می‌کند؛ بدون دسترسی مستقیم به جدول‌های ووکامرس. امنیت، مهاجرت و سیاست Uninstall در `docs/SECURITY.md` و `docs/MIGRATION.md` آمده است.

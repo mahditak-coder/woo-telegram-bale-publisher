@@ -27,6 +27,7 @@ final class AdminTest extends IntegrationTestCase
             ['wctbp_save_destination', [Admin_Destinations::class, 'handleSave']],
             ['wctbp_destination_action', [Admin_Destinations::class, 'handleAction']],
             ['wctbp_save_template', [Admin_Templates::class, 'handleSave']],
+            ['wctbp_apply_template_update', [Admin_Templates::class, 'handleApplyTemplateUpdate']],
             ['wctbp_delete_template', [Admin_Templates::class, 'handleDelete']],
             ['wctbp_restore_templates', [Admin_Templates::class, 'handleRestore']],
             ['wctbp_save_template_settings', [Admin_Templates::class, 'handleSaveSettings']],
@@ -351,7 +352,8 @@ final class AdminTest extends IntegrationTestCase
         });
         $this->assertNotNull(Templates::bySlug('standard'));
 
-        // Bulk action queues jobs for selected destination and product.
+        // Bulk action is two-step: first request only shows the confirmation
+        // summary and must not queue anything yet.
         $dest = $this->makeDestination('telegram');
         $productId = $this->makeProduct(['name' => 'کالای گروهی ادمین', 'price' => '34000']);
         $_POST = [
@@ -366,6 +368,44 @@ final class AdminTest extends IntegrationTestCase
             Admin_Products::handleBulkAction();
         });
         $this->assertStringContainsString('product_id=' . $productId, $bulkUrl);
+        $this->assertStringContainsString('bulk_review=1', $bulkUrl);
+        $review = get_transient('wctbp_bulk_review_' . $admin);
+        $this->assertIsArray($review);
+        $this->assertSame(1, (int) ($review['summary']['total'] ?? 0));
+        $this->assertSame(1, (int) ($review['summary']['eligible_unpublished'] ?? 0));
+        $this->assertSame(0, (int) $wpdb->get_var($wpdb->prepare(
+            'SELECT COUNT(*) FROM ' . Plugin::table('jobs') . ' WHERE destination_id = %d AND product_id = %d',
+            $dest['id'],
+            $productId
+        )), 'no job may be queued before bulk confirmation');
+
+        // A forged token is rejected without queueing.
+        $_POST['wctbp_bulk_confirmed'] = '1';
+        $_POST['wctbp_bulk_token'] = 'forged';
+        $forgedUrl = $this->captureRedirect(static function (): void {
+            Admin_Products::handleBulkAction();
+        });
+        $this->assertStringContainsString('page=wctbp-products', $forgedUrl);
+        $this->assertSame(0, (int) $wpdb->get_var($wpdb->prepare(
+            'SELECT COUNT(*) FROM ' . Plugin::table('jobs') . ' WHERE destination_id = %d AND product_id = %d',
+            $dest['id'],
+            $productId
+        )));
+
+        // Recreate the review (the forged attempt consumed it) and confirm.
+        $_POST = [
+            '_wctbp_nonce' => wp_create_nonce('wctbp_bulk_action'),
+            'operation' => 'sync',
+            'product_id' => (string) $productId,
+            'destination_ids' => [(string) $dest['id']],
+            'template_id' => '0',
+            'variation_ids' => ['0'],
+        ];
+        $this->captureRedirect(static function (): void {
+            Admin_Products::handleBulkAction();
+        });
+        $confirmUrl = $this->confirmBulkReview();
+        $this->assertStringContainsString('bulk_results=1', $confirmUrl);
         $job = $wpdb->get_row($wpdb->prepare(
             'SELECT * FROM ' . Plugin::table('jobs') . ' WHERE destination_id = %d AND product_id = %d ORDER BY id DESC LIMIT 1',
             $dest['id'],
@@ -373,8 +413,10 @@ final class AdminTest extends IntegrationTestCase
         ));
         $this->assertNotNull($job);
         $this->assertSame('pending', $job->status);
-        $notice = get_transient('wctbp_notice_' . $admin);
-        $this->assertIsArray($notice);
+        $results = get_transient('wctbp_bulk_results_' . $admin);
+        $this->assertIsArray($results);
+        $this->assertCount(1, $results['results'] ?? []);
+        $this->assertSame('queued', $results['results'][0]['status'] ?? '');
         $this->clearPost();
     }
 

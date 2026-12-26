@@ -34,6 +34,8 @@ final class Admin_Destinations
             'auto_publish_new' => !empty($_POST['auto_publish_new']),
             'out_of_stock_action' => sanitize_key((string) ($_POST['out_of_stock_action'] ?? 'label')),
             'default_template_id' => max(0, (int) ($_POST['default_template_id'] ?? 0)),
+            'republish_on_media_change' => !empty($_POST['republish_on_media_change']),
+            'non_publish_action' => sanitize_key((string) ($_POST['non_publish_action'] ?? 'delete')),
         ];
         $isNew = $input['id'] === 0;
         if ($input['id'] > 0) {
@@ -159,7 +161,9 @@ final class Admin_Destinations
         if (!in_array($selectedProvider, Plugin::providers(), true)) {
             $selectedProvider = 'telegram';
         }
-        $settings = $isEditing ? Destinations::settings($editing) : ['out_of_stock_action' => 'label', 'default_template_id' => 0];
+        $settings = $isEditing
+            ? Destinations::settings($editing)
+            : ['out_of_stock_action' => 'label', 'default_template_id' => 0, 'republish_on_media_change' => 0, 'non_publish_action' => 'delete'];
         $connection = $isEditing ? Destinations::connectionStatus($editing) : 'unverified';
         $isActive = $isEditing ? ((int) $editing->is_active === 1) : true;
 
@@ -262,6 +266,13 @@ final class Admin_Destinations
         echo '<span class="description">' . esc_html__('کانال غیرفعال در صفحه محصولات مشخص شده و انتشار در آن مسدود است؛ اما پیش‌نمایش با هشدار ممکن است.', 'woo-telegram-bale-publisher') . '</span></p>';
         echo '<p><label><input type="checkbox" name="auto_publish_new" value="1" ' . checked($isEditing && (int) $editing->auto_publish_new === 1, true, false) . '> ' . esc_html__('محصولات جدید منتشرشده به‌صورت خودکار در این کانال منتشر شوند', 'woo-telegram-bale-publisher') . '</label>';
         echo '<br><span class="description">' . esc_html__('اگر خاموش باشد، انتشار و تغییرات فقط برای محصولاتی انجام می‌شود که قبلاً در این کانال منتشر شده‌اند.', 'woo-telegram-bale-publisher') . '</span></p>';
+        echo '<p><label for="wctbp-non-publish">' . esc_html__('رفتار محصولات غیرمنتشرشده (پیش‌نویس/خصوصی/سطل زباله/بازیابی‌شده)', 'woo-telegram-bale-publisher') . '</label><br>';
+        echo '<select id="wctbp-non-publish" name="non_publish_action">';
+        echo '<option value="delete" ' . selected((string) $settings['non_publish_action'], 'delete', false) . '>' . esc_html__('حذف پیام قبلی از کانال و جلوگیری از انتشار خودکار مجدد (پیش‌فرض)', 'woo-telegram-bale-publisher') . '</option>';
+        echo '<option value="keep" ' . selected((string) $settings['non_publish_action'], 'keep', false) . '>' . esc_html__('نگه‌داشتن پیام قبلی بدون تغییر', 'woo-telegram-bale-publisher') . '</option>';
+        echo '</select><br><span class="description">' . esc_html__('در حالت پیش‌فرض، با خارج‌شدن محصول از وضعیت «منتشرشده» کار حذف پیام در صف قرار می‌گیرد و بازگشت به انتشار خودکار انجام نمی‌شود؛ انتشار مجدد نیازمند اقدام دستی است.', 'woo-telegram-bale-publisher') . '</span></p>';
+        echo '<p><label><input type="checkbox" name="republish_on_media_change" value="1" ' . checked((int) $settings['republish_on_media_change'] === 1, true, false) . '> ' . esc_html__('با تغییر تصویر اصلی محصول، پیام تازه ارسال و سپس پیام قبلی حذف شود', 'woo-telegram-bale-publisher') . '</label>';
+        echo '<br><span class="description wctbp-warning">' . esc_html__('هشدار: این گزینه پیش‌فرض خاموش است. در صورت روشن‌بودن، ابتدا پیام تازه ارسال می‌شود و فقط پس از موفقیت، پیام قبلی حذف می‌شود؛ اگر حذف ناموفق باشد هر دو شناسه ثبت و به مدیر اطلاع داده می‌شود. در تلگرام تغییر عکس در صورت پشتیبانی بدون ارسال تازه انجام می‌شود؛ در بله ویرایش رسانه پشتیبانی نمی‌شود.', 'woo-telegram-bale-publisher') . '</span></p>';
         echo '</details>';
 
         submit_button($isEditing ? __('ذخیره تغییرات کانال', 'woo-telegram-bale-publisher') : __('ذخیره کانال و ادامه به تست اتصال', 'woo-telegram-bale-publisher'));
@@ -368,7 +379,7 @@ final class Admin_Destinations
                 echo '<br><small>' . esc_html($testMessage) . '</small>';
             }
             echo '</td>';
-            echo '<td data-label="' . esc_attr__('تنظیمات', 'woo-telegram-bale-publisher') . '"><small>' . esc_html__('ناموجود: ', 'woo-telegram-bale-publisher') . esc_html($actionLabels[(string) $settings['out_of_stock_action']] ?? (string) $settings['out_of_stock_action']) . '<br>' . esc_html__('انتشار خودکار محصول جدید: ', 'woo-telegram-bale-publisher') . esc_html((int) $destination->auto_publish_new === 1 ? __('بله', 'woo-telegram-bale-publisher') : __('خیر', 'woo-telegram-bale-publisher')) . '</small></td>';
+            echo '<td data-label="' . esc_attr__('تنظیمات', 'woo-telegram-bale-publisher') . '"><small>' . esc_html__('ناموجود: ', 'woo-telegram-bale-publisher') . esc_html($actionLabels[(string) $settings['out_of_stock_action']] ?? (string) $settings['out_of_stock_action']) . '<br>' . esc_html__('انتشار خودکار محصول جدید: ', 'woo-telegram-bale-publisher') . esc_html((int) $destination->auto_publish_new === 1 ? __('بله', 'woo-telegram-bale-publisher') : __('خیر', 'woo-telegram-bale-publisher')) . '<br>' . esc_html__('انتشار مجدد با تغییر تصویر: ', 'woo-telegram-bale-publisher') . esc_html((int) ($settings['republish_on_media_change'] ?? 0) === 1 ? __('روشن', 'woo-telegram-bale-publisher') : __('خاموش', 'woo-telegram-bale-publisher')) . '</small></td>';
             echo '<td class="wctbp-actions" data-label="' . esc_attr__('عملیات', 'woo-telegram-bale-publisher') . '">';
             echo '<a class="button button-small" href="' . esc_url(Admin::pageUrl('wctbp-channels', ['edit' => (int) $destination->id])) . '">' . esc_html__('ویرایش و تست', 'woo-telegram-bale-publisher') . '</a> ';
             echo '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '" class="wctbp-inline-form">';

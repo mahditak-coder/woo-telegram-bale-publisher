@@ -65,6 +65,8 @@ final class ProviderTest extends TestCase
         $this->assertTrue($telegram->supports('markdown_links'));
         $this->assertTrue($bale->supports('markdown_links'));
         $this->assertFalse($bale->supports('parse_mode_html'), 'Bale docs do not define parse_mode');
+        $this->assertTrue($telegram->supports('edit_media'), 'Telegram supports editMessageMedia and InputMedia');
+        $this->assertFalse($bale->supports('edit_media'), 'Bale API has no editMessageMedia or InputMedia endpoint');
         $this->assertSame(['text', 'photo', 'video'], $telegram->mediaModes());
         $this->assertSame(['text', 'photo', 'video'], $bale->mediaModes());
         $this->assertGreaterThan(0, $telegram->rateLimits()['max_per_minute']);
@@ -267,5 +269,38 @@ final class ProviderTest extends TestCase
         } finally {
             @unlink($path);
         }
+    }
+
+    public function testBaleDoesNotSupportEditMediaAndFailsBeforeAnyRequest(): void
+    {
+        $bale = new Bale_Provider();
+        $result = $bale->editMedia(
+            'tok',
+            '123',
+            '55',
+            'photo',
+            'کپشن جدید',
+            'https://shop.example.test/p/1',
+            [],
+            'https://cdn.example.test/new.jpg'
+        );
+        $this->assertFalse($result['ok']);
+        $this->assertSame('edit_media_unsupported', $result['result_code']);
+        $this->assertTrue($result['definitive']);
+        $this->assertStringContainsString('editMessageMedia', (string) $result['error']);
+
+        $telegram = new Telegram_Provider();
+        $missing = $telegram->editMedia('tok', '123', '55', 'photo', 'کپشن', '', [], '', '');
+        $this->assertFalse($missing['ok']);
+        $this->assertSame('missing_media', $missing['result_code']);
+        $badMode = $telegram->editMedia('tok', '123', '55', 'text', 'کپشن', '', [], 'https://cdn.example.test/a.jpg');
+        $this->assertFalse($badMode['ok']);
+        $this->assertSame('unsupported_mode', $badMode['result_code']);
+        $badText = $telegram->editMedia('tok', '123', '55', 'photo', '   ', '', [], 'https://cdn.example.test/a.jpg');
+        $this->assertFalse($badText['ok']);
+        $this->assertSame('invalid_text', $badText['result_code']);
+        $badUrl = $telegram->editMedia('tok', '123', '55', 'video', 'کپشن', '', [], '', 'javascript:alert(1)');
+        $this->assertFalse($badUrl['ok']);
+        $this->assertSame('missing_media', $badUrl['result_code']);
     }
 }

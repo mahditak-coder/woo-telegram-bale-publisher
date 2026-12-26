@@ -106,19 +106,30 @@ final class QueueTest extends IntegrationTestCase
         $this->assertSame(1, (int) $this->job($jobId)->attempts);
         $this->assertContains('job_unknown', array_map(static fn ($e): string => (string) $e->event, Events::recent(10, $dest['id'])));
 
-        // Automatic sync refuses to touch unknown states, manual explicit action can.
+        // Automatic sync refuses to touch unknown states; plain manual sync is
+        // refused too and explicit resync is the confirmed manual path.
         $product = wc_get_product($productId);
         $product->set_regular_price('62000');
         $product->save();
         $auto = Publisher::sync($productId, 0, $dest['id'], 'product_change', 0, false);
         $this->assertTrue($auto['skipped'] ?? false);
-        $this->assertSame('needs_review', $auto['reason'] ?? '');
+        $this->assertSame('unknown', $auto['reason'] ?? '');
         $this->assertSame(1, $this->http->count('sendMessage'));
 
-        $manual = Publisher::sync($productId, 0, $dest['id'], 'manual_review', 0, true);
+        $refused = Publisher::sync($productId, 0, $dest['id'], 'manual_review', 0, true);
+        $this->assertFalse($refused['ok'] ?? true);
+        $this->assertSame(1, $this->http->count('sendMessage'));
+
+        $this->http->when('sendMessage', HttpMock::ok(['message_id' => 6011]));
+        $manual = Publisher::resync($productId, 0, $dest['id']);
         $this->assertTrue($manual['queued'] ?? false, wp_json_encode($manual));
         $this->assertNotSame($jobId, (int) $manual['job_id']);
-        $this->assertSame('publish', $manual['operation']);
+        $this->assertSame('resync', $this->job((int) $manual['job_id'])->operation);
+        $this->assertNotSame((string) $this->job($jobId)->operation_id, (string) $this->job((int) $manual['job_id'])->operation_id);
+        Queue::processJob((int) $manual['job_id']);
+        $this->assertSame('published', $this->state($dest['id'], $productId)->state);
+        $this->assertSame('6011', $this->state($dest['id'], $productId)->remote_message_id);
+        $this->assertSame(2, $this->http->count('sendMessage'));
     }
 
     public function testServerErrorsAndUnreadableResponsesAreAmbiguousUnknown(): void
@@ -294,15 +305,17 @@ final class QueueTest extends IntegrationTestCase
         $this->assertSame('needs_review', $blocked['reason'] ?? '');
         $this->assertSame(1, $this->http->count('sendMessage'));
 
-        $this->http->when('deleteMessage', HttpMock::ok(true));
-        $this->http->when('sendMessage', HttpMock::ok(['message_id' => 556]));
+        $this->http->when('editMessageText', HttpMock::ok(['message_id' => 555, 'text' => 'edited']));
         $manual = Publisher::sync($productId, 0, $dest['id'], 'manual_review', 0, true);
         $jobId = $this->assertQueued($manual);
-        $this->assertSame('resync', $this->job($jobId)->operation, 'unknown/needs_review requires safe delete-and-resend');
+        $this->assertSame('edit', $this->job($jobId)->operation, 'manual retry of a failed review with known remote id edits the same message');
         Queue::processJob($jobId);
         $this->assertSame('published', $this->state($dest['id'], $productId)->state);
-        $this->assertSame('556', $this->state($dest['id'], $productId)->remote_message_id);
-        $this->assertSame('555', $this->http->calls('deleteMessage')[0]['body']['message_id']);
+        $this->assertSame('555', $this->state($dest['id'], $productId)->remote_message_id);
+        $this->assertSame('555', $this->http->calls('editMessageText')[0]['body']['message_id']);
+        $this->assertSame(0, $this->http->count('deleteMessage'));
+        $this->assertSame(1, $this->http->count('sendMessage'));
+        $this->assertSame(1, $this->http->count('editMessageText'));
     }
 
     public function testRateLimitDefersSecondSendWithoutHttpCall(): void

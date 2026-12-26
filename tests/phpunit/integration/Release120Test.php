@@ -412,7 +412,8 @@ final class Release120Test extends IntegrationTestCase
         $jobsTable = Plugin::table('jobs');
         $before = (int) $wpdb->get_var('SELECT COUNT(*) FROM ' . $jobsTable);
 
-        // Valid variation + valid simple product + invalid entries.
+        // Valid variation + valid simple product + invalid entries. First
+        // request only produces a confirmation summary, not jobs.
         $_POST = [
             '_wctbp_nonce' => wp_create_nonce('wctbp_bulk_action'),
             'operation' => 'sync',
@@ -424,6 +425,14 @@ final class Release120Test extends IntegrationTestCase
             Admin_Products::handleBulkAction();
         });
         $this->assertStringContainsString('page=wctbp-products', $url);
+        $this->assertStringContainsString('bulk_review=1', $url);
+        $this->assertSame($before, (int) $wpdb->get_var('SELECT COUNT(*) FROM ' . $jobsTable));
+        $review = get_transient('wctbp_bulk_review_' . $admin);
+        $this->assertIsArray($review);
+        $this->assertSame(2, (int) ($review['summary']['total'] ?? 0));
+        $this->assertSame(2, (int) ($review['summary']['invalid'] ?? 0));
+        $this->assertArrayHasKey((int) $active['id'], (array) ($review['summary']['per_destination'] ?? []));
+        $this->confirmBulkReview();
         $after = (int) $wpdb->get_var('SELECT COUNT(*) FROM ' . $jobsTable);
         $this->assertSame($before + 2, $after);
         $variationJob = $wpdb->get_row($wpdb->prepare(
@@ -440,7 +449,24 @@ final class Release120Test extends IntegrationTestCase
         )));
         $notice = get_transient('wctbp_notice_' . $admin);
         $this->assertIsArray($notice);
-        $this->assertStringContainsString('نامعتبر', (string) $notice['message']);
+        $this->assertSame('success', $notice['type']);
+        $this->assertStringContainsString('در صف', (string) $notice['message']);
+        // Review payload reports invalid selections separately.
+        $_POST = [
+            '_wctbp_nonce' => wp_create_nonce('wctbp_bulk_action'),
+            'operation' => 'sync',
+            'template_id' => '0',
+            'bulk_pairs' => [$simpleId . ':0', $parentId . ':0'],
+            'destination_ids' => [(string) $active['id']],
+        ];
+        $this->captureRedirect(static function (): void {
+            Admin_Products::handleBulkAction();
+        });
+        $review2 = get_transient('wctbp_bulk_review_' . $admin);
+        $this->assertSame(1, (int) ($review2['summary']['invalid'] ?? 0));
+        // Clear the extra review so the destructive scenario starts clean.
+        $_POST = ['_wctbp_nonce' => wp_create_nonce('wctbp_bulk_action')];
+        delete_transient('wctbp_bulk_review_' . $admin);
 
         // Destructive operation without explicit confirmation is refused.
         States::upsert((int) $active['id'], $simpleId, 0, [
@@ -468,11 +494,18 @@ final class Release120Test extends IntegrationTestCase
             $simpleId
         )));
 
-        // With explicit confirmation the unpublish job is queued.
+        // With explicit confirmation a review is built; the unpublish job is
+        // only queued after the second confirmation step.
         $_POST['confirm_destructive'] = '1';
         $this->captureRedirect(static function (): void {
             Admin_Products::handleBulkAction();
         });
+        $this->assertSame(0, (int) $wpdb->get_var($wpdb->prepare(
+            "SELECT COUNT(*) FROM {$jobsTable} WHERE destination_id = %d AND product_id = %d AND operation = 'unpublish'",
+            $active['id'],
+            $simpleId
+        )));
+        $this->confirmBulkReview();
         $this->assertSame(1, (int) $wpdb->get_var($wpdb->prepare(
             "SELECT COUNT(*) FROM {$jobsTable} WHERE destination_id = %d AND product_id = %d AND operation = 'unpublish'",
             $active['id'],

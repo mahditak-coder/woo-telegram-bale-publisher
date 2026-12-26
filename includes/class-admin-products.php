@@ -175,11 +175,12 @@ final class Admin_Products
             "SELECT p.ID, p.post_parent
              FROM {$wpdb->postmeta} pm
              INNER JOIN {$wpdb->posts} p ON p.ID = pm.post_id
-             WHERE pm.meta_key LIKE 'attribute%' AND pm.meta_value <> '' AND pm.meta_value LIKE %s
+             WHERE pm.meta_key LIKE %s AND pm.meta_value <> '' AND pm.meta_value LIKE %s
                AND p.post_type = 'product_variation' AND p.post_parent > 0
                AND p.post_status NOT IN ('trash', 'auto-draft')
              ORDER BY p.ID ASC
              LIMIT 40",
+            $wpdb->esc_like('attribute') . '%',
             $like
         )) ?: [];
         foreach ($attrRows as $row) {
@@ -609,6 +610,30 @@ final class Admin_Products
         if ($productId > 0 && $panelVariationId > 0) {
             $back['var_id'] = $panelVariationId;
         }
+        $reviewKey = 'wctbp_bulk_review_' . get_current_user_id();
+
+        // Step 2: the admin explicitly confirmed a previously computed
+        // summary. Only the server-stored review payload is executed so the
+        // selection cannot be altered between review and confirmation.
+        if (!empty($_POST['wctbp_bulk_confirmed'])) {
+            $token = sanitize_text_field(wp_unslash((string) ($_POST['wctbp_bulk_token'] ?? '')));
+            $review = get_transient($reviewKey);
+            if (!is_array($review) || $token === '' || !hash_equals((string) ($review['token'] ?? ''), $token)) {
+                Admin::flash('error', __('جلسه تأیید عملیات گروهی منقضی یا نامعتبر است؛ لطفاً دوباره انتخاب کنید.', 'woo-telegram-bale-publisher'));
+                Admin::redirect('wctbp-products', $back);
+            }
+            delete_transient($reviewKey);
+            $storedBack = is_array($review['back'] ?? null) ? $review['back'] : $back;
+            self::executeBulk(
+                (array) ($review['pairs'] ?? []),
+                array_map('intval', (array) ($review['destination_ids'] ?? [])),
+                (string) ($review['operation'] ?? $operation),
+                (int) ($review['template_id'] ?? 0),
+                $storedBack
+            );
+            return;
+        }
+
         $pairs = [];
         $invalid = 0;
         $addPair = static function (int $pid, int $vid) use (&$pairs, &$invalid): void {
@@ -635,6 +660,7 @@ final class Admin_Products
         if ($rawPairs) {
             foreach (array_slice($rawPairs, 0, 500) as $pair) {
                 if (!is_string($pair) || !preg_match('/^(\d+):(\d+)$/', $pair, $m)) {
+                    $invalid++;
                     continue;
                 }
                 $addPair((int) $m[1], (int) $m[2]);
@@ -698,6 +724,158 @@ final class Admin_Products
             Admin::flash('error', __('حجم عملیات بیش از سقف ۵۰۰۰ کار است؛ انتخاب را کوچک‌تر کنید.', 'woo-telegram-bale-publisher'));
             Admin::redirect('wctbp-products', $back);
         }
+
+        // Step 1: compute a read-only per-destination summary and require an
+        // explicit confirmation before any job is queued or message changes.
+        $summary = self::summarizeBulk($pairs, $destinationIds, $operation);
+        $summary['invalid'] = $invalid;
+        $summary['inactive_labels'] = $inactiveLabels;
+        $token = wp_generate_password(24, false, false);
+        set_transient($reviewKey, [
+            'token' => $token,
+            'pairs' => $pairs,
+            'destination_ids' => $destinationIds,
+            'operation' => $operation,
+            'template_id' => $templateId,
+            'summary' => $summary,
+            'back' => $back,
+            'created_at' => time(),
+        ], 10 * MINUTE_IN_SECONDS);
+        Events::log('bulk_confirmation_required', 'info', 'خلاصه عملیات گروهی ساخته شد و پیش از اجرا نیازمند تأیید مدیر است.', [
+            'operation' => $operation,
+            'pairs' => count($pairs),
+            'destinations' => count($destinationIds),
+        ]);
+        Admin::redirect('wctbp-products', array_merge($back, ['bulk_review' => '1']));
+    }
+
+    /**
+     * @param array<int, array{product_id:int, variation_id:int}> $pairs
+     * @param int[] $destinationIds
+     * @return array<string, mixed>
+     */
+    private static function summarizeBulk(array $pairs, array $destinationIds, string $operation): array
+    {
+        $summary = [
+            'total' => count($pairs) * count($destinationIds),
+            'pairs' => count($pairs),
+            'destination_count' => count($destinationIds),
+            'eligible' => 0,
+            'eligible_unpublished' => 0,
+            'already_published' => 0,
+            'blocked' => 0,
+            'no_state' => 0,
+            'per_destination' => [],
+        ];
+        foreach ($destinationIds as $did) {
+            $destination = Destinations::get($did);
+            if (!$destination) {
+                continue;
+            }
+            $summary['per_destination'][$did] = [
+                'label' => (string) $destination->label,
+                'provider' => (string) $destination->provider,
+                'eligible' => 0,
+                'eligible_unpublished' => 0,
+                'already_published' => 0,
+                'blocked' => 0,
+                'no_state' => 0,
+            ];
+        }
+        foreach ($pairs as $pair) {
+            $pid = (int) $pair['product_id'];
+            $vid = (int) $pair['variation_id'];
+            $product = function_exists('wc_get_product') ? wc_get_product($pid) : null;
+            if (!$product instanceof \WC_Product) {
+                continue;
+            }
+            $statusProduct = $product;
+            if ($vid > 0) {
+                $variation = wc_get_product($vid);
+                if (!$variation instanceof \WC_Product || !$variation->is_type('variation')) {
+                    continue;
+                }
+                $parent = wc_get_product((int) $variation->get_parent_id());
+                if ($parent instanceof \WC_Product) {
+                    $statusProduct = $parent;
+                }
+            }
+            $isPublishedProduct = (string) $statusProduct->get_status() === 'publish';
+            foreach ($destinationIds as $did) {
+                $state = States::get($did, $pid, $vid);
+                $stateName = $state ? (string) $state->state : '';
+                $hasRemote = $state && (string) $state->remote_message_id !== '';
+                $isPublished = $hasRemote && $stateName === 'published';
+                $blockedState = in_array($stateName, ['needs_action', 'unknown', 'needs_review'], true);
+
+                if ($operation === 'unpublish') {
+                    if ($hasRemote) {
+                        $summary['eligible']++;
+                        $summary['per_destination'][$did]['eligible']++;
+                        if ($isPublished) {
+                            $summary['already_published']++;
+                            $summary['per_destination'][$did]['already_published']++;
+                        }
+                    } else {
+                        $summary['no_state']++;
+                        $summary['per_destination'][$did]['no_state']++;
+                    }
+                    continue;
+                }
+                if ($operation === 'resync') {
+                    if ($hasRemote) {
+                        $summary['eligible']++;
+                        $summary['per_destination'][$did]['eligible']++;
+                        if ($isPublished) {
+                            $summary['already_published']++;
+                            $summary['per_destination'][$did]['already_published']++;
+                        }
+                    } else {
+                        $summary['no_state']++;
+                        $summary['per_destination'][$did]['no_state']++;
+                    }
+                    continue;
+                }
+                // sync: never count needs_action/unknown/needs_review or
+                // non-publish products as eligible automatic work.
+                if (!$isPublishedProduct || $blockedState) {
+                    $summary['blocked']++;
+                    $summary['per_destination'][$did]['blocked']++;
+                    continue;
+                }
+                $summary['eligible']++;
+                $summary['per_destination'][$did]['eligible']++;
+                if ($isPublished) {
+                    $summary['already_published']++;
+                    $summary['per_destination'][$did]['already_published']++;
+                } elseif ($hasRemote) {
+                    $summary['eligible_unpublished']++;
+                    $summary['per_destination'][$did]['eligible_unpublished']++;
+                } else {
+                    $summary['eligible_unpublished']++;
+                    $summary['per_destination'][$did]['eligible_unpublished']++;
+                }
+            }
+        }
+        return $summary;
+    }
+
+    /**
+     * @param array<int, array{product_id:int, variation_id:int}> $pairs
+     * @param int[] $destinationIds
+     * @param array<string, mixed> $back
+     */
+    private static function executeBulk(array $pairs, array $destinationIds, string $operation, int $templateId, array $back): void
+    {
+        if (!$pairs || !$destinationIds || !in_array($operation, ['sync', 'resync', 'unpublish'], true)) {
+            Admin::flash('error', __('عملیات گروهی معتبر نیست.', 'woo-telegram-bale-publisher'));
+            Admin::redirect('wctbp-products', $back);
+        }
+        $total = count($pairs) * count($destinationIds);
+        if ($total > 5000) {
+            Admin::flash('error', __('حجم عملیات بیش از سقف ۵۰۰۰ کار است؛ انتخاب را کوچک‌تر کنید.', 'woo-telegram-bale-publisher'));
+            Admin::redirect('wctbp-products', $back);
+        }
         if ($total > 20) {
             $task = Queue::createTask('bulk', [
                 'pairs' => $pairs,
@@ -708,6 +886,11 @@ final class Admin_Products
             if (empty($task['ok'])) {
                 Admin::flash('error', __('ساخت وظیفه گروهی ناموفق بود.', 'woo-telegram-bale-publisher'));
             } else {
+                Events::log('bulk_completed', 'info', 'عملیات گروهی به وظیفه دسته‌ای پس‌زمینه تبدیل شد.', [
+                    'task_id' => (int) $task['id'],
+                    'total' => (int) $task['total'],
+                    'operation' => $operation,
+                ]);
                 /* translators: 1: task ID, 2: number of queued items. */
                 Admin::flash('success', sprintf(__('وظیفه گروهی #%1$d با %2$d کار در صف دسته‌ای ساخته شد و در پس‌زمینه ادامه می‌یابد.', 'woo-telegram-bale-publisher'), (int) $task['id'], (int) $task['total']));
             }
@@ -717,27 +900,58 @@ final class Admin_Products
         $skipped = 0;
         $failed = 0;
         $errors = [];
+        $results = [];
         foreach ($pairs as $pair) {
             $pid = (int) $pair['product_id'];
             $vid = (int) $pair['variation_id'];
             foreach ($destinationIds as $did) {
+                $destination = Destinations::get($did);
+                $destLabel = $destination ? (string) $destination->label . ' — ' . Plugin::providerLabel((string) $destination->provider) : __('کانال حذف‌شده', 'woo-telegram-bale-publisher');
                 $result = match ($operation) {
                     'resync' => Publisher::resync($pid, $vid, $did, $templateId),
                     'unpublish' => Publisher::unpublish($pid, $vid, $did, false, true, 'manual_bulk'),
                     default => Publisher::sync($pid, $vid, $did, 'manual_bulk', $templateId, true),
                 };
+                $message = '';
+                $status = 'skipped';
                 if (empty($result['ok'])) {
                     $failed++;
+                    $status = 'failed';
+                    $message = Crypto::redact((string) ($result['error'] ?? __('خطای نامشخص', 'woo-telegram-bale-publisher')));
                     if (count($errors) < 4) {
-                        $errors[] = Crypto::redact((string) ($result['error'] ?? __('خطای نامشخص', 'woo-telegram-bale-publisher')));
+                        $errors[] = $message;
                     }
                 } elseif (!empty($result['queued'])) {
                     $queued++;
+                    $status = 'queued';
+                    $message = isset($result['job_id']) ? sprintf(
+                        /* translators: %d: job ID. */
+                        __('کار #%d در صف قرار گرفت', 'woo-telegram-bale-publisher'),
+                        (int) $result['job_id']
+                    ) : __('در صف قرار گرفت', 'woo-telegram-bale-publisher');
                 } else {
                     $skipped++;
+                    $status = 'skipped';
+                    $reason = (string) ($result['reason'] ?? '');
+                    $message = $reason !== '' ? Admin::resultCodeLabel($reason) : __('بدون تغییر', 'woo-telegram-bale-publisher');
                 }
+                $results[] = [
+                    'product_id' => $pid,
+                    'variation_id' => $vid,
+                    'product_label' => Admin::productLabel($pid, $vid),
+                    'destination_id' => $did,
+                    'destination_label' => $destLabel,
+                    'status' => $status,
+                    'message' => $message,
+                ];
             }
         }
+        set_transient('wctbp_bulk_results_' . get_current_user_id(), [
+            'operation' => $operation,
+            'created_at' => time(),
+            'counts' => ['queued' => $queued, 'skipped' => $skipped, 'failed' => $failed],
+            'results' => $results,
+        ], 5 * MINUTE_IN_SECONDS);
         $message = sprintf(
             /* translators: 1: queued items, 2: unchanged items, 3: failed items. */
             __('نتیجه عملیات: %1$d در صف، %2$d بدون تغییر، %3$d ناموفق.', 'woo-telegram-bale-publisher'),
@@ -745,25 +959,186 @@ final class Admin_Products
             $skipped,
             $failed
         );
-        if ($invalid > 0) {
-            $message .= ' ' . sprintf(
-                /* translators: %d: number of invalid product/variation selections. */
-                __('%d مورد نامعتبر نادیده گرفته شد.', 'woo-telegram-bale-publisher'),
-                $invalid
-            );
-        }
-        if ($inactiveLabels) {
-            $message .= ' ' . sprintf(
-                /* translators: %s: comma-separated inactive destination labels. */
-                __('کانال‌های غیرفعال نادیده گرفته شدند: %s', 'woo-telegram-bale-publisher'),
-                implode('، ', $inactiveLabels)
-            );
-        }
         if ($errors) {
             $message .= ' ' . __('نمونه خطاها: ', 'woo-telegram-bale-publisher') . implode(' | ', $errors);
         }
+        Events::log('bulk_completed', 'info', $message, [
+            'operation' => $operation,
+            'queued' => $queued,
+            'skipped' => $skipped,
+            'failed' => $failed,
+        ]);
         Admin::flash($failed > 0 ? ($queued > 0 ? 'warning' : 'error') : 'success', $message);
-        Admin::redirect('wctbp-products', $back);
+        Admin::redirect('wctbp-products', array_merge($back, ['bulk_results' => '1']));
+    }
+
+    private static function renderBulkReview(): void
+    {
+        $review = get_transient('wctbp_bulk_review_' . get_current_user_id());
+        if (!is_array($review) || empty($review['token'])) {
+            return;
+        }
+        $summary = is_array($review['summary'] ?? null) ? $review['summary'] : [];
+        $operation = (string) ($review['operation'] ?? 'sync');
+        $operationLabels = [
+            'sync' => __('انتشار / همگام‌سازی', 'woo-telegram-bale-publisher'),
+            'resync' => __('انتشار مجدد (ارسال تازه پیش از حذف قبلی)', 'woo-telegram-bale-publisher'),
+            'unpublish' => __('توقف/حذف پیام‌ها', 'woo-telegram-bale-publisher'),
+        ];
+        $destructive = in_array($operation, ['resync', 'unpublish'], true);
+        echo '<section class="wctbp-panel wctbp-bulk-review" id="wctbp-bulk-review" data-wctbp-bulk-review>';
+        echo '<h2>' . esc_html__('تأیید عملیات گروهی', 'woo-telegram-bale-publisher') . '</h2>';
+        echo '<p>' . esc_html__('هیچ کاری هنوز در صف قرار نگرفته است. خلاصه زیر را بررسی و سپس تأیید کنید.', 'woo-telegram-bale-publisher') . '</p>';
+        echo '<div class="wctbp-summary-grid">';
+        echo '<div><span>' . esc_html__('عملیات', 'woo-telegram-bale-publisher') . '</span><strong>' . esc_html($operationLabels[$operation] ?? $operation) . '</strong></div>';
+        echo '<div><span>' . esc_html__('تعداد محصول/تنوع', 'woo-telegram-bale-publisher') . '</span><strong>' . esc_html((string) (int) ($summary['pairs'] ?? 0)) . '</strong></div>';
+        echo '<div><span>' . esc_html__('تعداد کانال', 'woo-telegram-bale-publisher') . '</span><strong>' . esc_html((string) (int) ($summary['destination_count'] ?? 0)) . '</strong></div>';
+        echo '<div><span>' . esc_html__('تعداد کل کارها', 'woo-telegram-bale-publisher') . '</span><strong>' . esc_html((string) (int) ($summary['total'] ?? 0)) . '</strong></div>';
+        echo '<div><span>' . esc_html__('آماده انتشار/به‌روزرسانی', 'woo-telegram-bale-publisher') . '</span><strong>' . esc_html((string) (int) ($summary['eligible_unpublished'] ?? 0)) . '</strong></div>';
+        echo '<div><span>' . esc_html__('منتشرشده قبلی', 'woo-telegram-bale-publisher') . '</span><strong>' . esc_html((string) (int) ($summary['already_published'] ?? 0)) . '</strong></div>';
+        echo '<div><span>' . esc_html__('مسدود (نیازمند اقدام/نامشخص)', 'woo-telegram-bale-publisher') . '</span><strong>' . esc_html((string) (int) ($summary['blocked'] ?? 0)) . '</strong></div>';
+        echo '<div><span>' . esc_html__('بدون پیام/بدون وضعیت', 'woo-telegram-bale-publisher') . '</span><strong>' . esc_html((string) (int) ($summary['no_state'] ?? 0)) . '</strong></div>';
+        echo '<div><span>' . esc_html__('موارد نامعتبر', 'woo-telegram-bale-publisher') . '</span><strong>' . esc_html((string) (int) ($summary['invalid'] ?? 0)) . '</strong></div>';
+        echo '</div>';
+        echo '<h3>' . esc_html__('تفکیک هر کانال', 'woo-telegram-bale-publisher') . '</h3>';
+        echo '<div class="wctbp-table-wrap"><table class="widefat striped wctbp-table"><thead><tr><th>' . esc_html__('کانال', 'woo-telegram-bale-publisher') . '</th><th>' . esc_html__('آماده انتشار/به‌روزرسانی', 'woo-telegram-bale-publisher') . '</th><th>' . esc_html__('منتشرشده قبلی', 'woo-telegram-bale-publisher') . '</th><th>' . esc_html__('مسدود', 'woo-telegram-bale-publisher') . '</th><th>' . esc_html__('بدون پیام/وضعیت', 'woo-telegram-bale-publisher') . '</th></tr></thead><tbody>';
+        foreach ((array) ($summary['per_destination'] ?? []) as $row) {
+            if (!is_array($row)) {
+                continue;
+            }
+            echo '<tr><td>' . esc_html((string) ($row['label'] ?? '') . ' — ' . Plugin::providerLabel((string) ($row['provider'] ?? ''))) . '</td>';
+            echo '<td>' . esc_html((string) (int) ($row['eligible_unpublished'] ?? 0)) . '</td>';
+            echo '<td>' . esc_html((string) (int) ($row['already_published'] ?? 0)) . '</td>';
+            echo '<td>' . esc_html((string) (int) ($row['blocked'] ?? 0)) . '</td>';
+            echo '<td>' . esc_html((string) (int) ($row['no_state'] ?? 0)) . '</td></tr>';
+        }
+        echo '</tbody></table></div>';
+        $inactive = (array) ($summary['inactive_labels'] ?? []);
+        if ($inactive) {
+            echo '<p class="description">' . esc_html(sprintf(
+                /* translators: %s: comma-separated inactive destination labels. */
+                __('کانال‌های غیرفعال نادیده گرفته شدند: %s', 'woo-telegram-bale-publisher'),
+                implode('، ', array_map('strval', $inactive))
+            )) . '</p>';
+        }
+        echo '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '" class="wctbp-form">';
+        echo '<input type="hidden" name="action" value="wctbp_bulk_action">';
+        echo '<input type="hidden" name="operation" value="' . esc_attr($operation) . '">';
+        echo '<input type="hidden" name="wctbp_bulk_confirmed" value="1">';
+        echo '<input type="hidden" name="wctbp_bulk_token" value="' . esc_attr((string) $review['token']) . '">';
+        if (!empty($review['back']['product_id'])) {
+            echo '<input type="hidden" name="product_id" value="' . esc_attr((string) (int) $review['back']['product_id']) . '">';
+        }
+        if (!empty($review['back']['var_id'])) {
+            echo '<input type="hidden" name="var_id" value="' . esc_attr((string) (int) $review['back']['var_id']) . '">';
+        }
+        if ($destructive) {
+            echo '<input type="hidden" name="confirm_destructive" value="1">';
+        }
+        Admin::nonceField('wctbp_bulk_action');
+        if ($destructive) {
+            echo '<div class="notice notice-warning inline"><p>' . esc_html__('این عملیات پیام‌های کانال را تغییر می‌دهد یا حذف می‌کند. تأیید شما قطعی است.', 'woo-telegram-bale-publisher') . '</p></div>';
+        }
+        echo '<p><button class="button button-primary" type="submit">' . esc_html__('تأیید و اجرای عملیات گروهی', 'woo-telegram-bale-publisher') . '</button> ';
+        echo '<a class="button" href="' . esc_url(Admin::pageUrl('wctbp-products', is_array($review['back'] ?? null) ? array_map('intval', $review['back']) : [])) . '">' . esc_html__('انصراف', 'woo-telegram-bale-publisher') . '</a></p>';
+        echo '</form></section>';
+    }
+
+    private static function renderBulkResults(): void
+    {
+        $key = 'wctbp_bulk_results_' . get_current_user_id();
+        $payload = get_transient($key);
+        if (!is_array($payload) || empty($payload['results'])) {
+            return;
+        }
+        delete_transient($key);
+        $counts = is_array($payload['counts'] ?? null) ? $payload['counts'] : [];
+        echo '<section class="wctbp-panel wctbp-bulk-results" id="wctbp-bulk-results" data-wctbp-bulk-results>';
+        echo '<h2>' . esc_html__('نتیجه عملیات گروهی (به تفکیک محصول و کانال)', 'woo-telegram-bale-publisher') . '</h2>';
+        echo '<p>' . esc_html(sprintf(
+            /* translators: 1: queued, 2: skipped, 3: failed. */
+            __('در صف: %1$d · بدون تغییر: %2$d · ناموفق: %3$d', 'woo-telegram-bale-publisher'),
+            (int) ($counts['queued'] ?? 0),
+            (int) ($counts['skipped'] ?? 0),
+            (int) ($counts['failed'] ?? 0)
+        )) . '</p>';
+        echo '<div class="wctbp-table-wrap"><table class="widefat striped wctbp-table wctbp-table--responsive"><thead><tr><th>' . esc_html__('محصول / تنوع', 'woo-telegram-bale-publisher') . '</th><th>' . esc_html__('کانال', 'woo-telegram-bale-publisher') . '</th><th>' . esc_html__('نتیجه', 'woo-telegram-bale-publisher') . '</th><th>' . esc_html__('پیام', 'woo-telegram-bale-publisher') . '</th></tr></thead><tbody>';
+        foreach ((array) $payload['results'] as $row) {
+            if (!is_array($row)) {
+                continue;
+            }
+            $status = (string) ($row['status'] ?? 'skipped');
+            $tone = $status === 'queued' ? 'info' : ($status === 'failed' ? 'error' : 'muted');
+            $statusLabel = $status === 'queued' ? __('در صف', 'woo-telegram-bale-publisher') : ($status === 'failed' ? __('ناموفق', 'woo-telegram-bale-publisher') : __('بدون تغییر', 'woo-telegram-bale-publisher'));
+            echo '<tr><td data-label="' . esc_attr__('محصول / تنوع', 'woo-telegram-bale-publisher') . '"><a href="' . esc_url(self::productEditUrl((int) ($row['product_id'] ?? 0), (int) ($row['variation_id'] ?? 0))) . '">' . esc_html((string) ($row['product_label'] ?? '')) . '</a></td>';
+            echo '<td data-label="' . esc_attr__('کانال', 'woo-telegram-bale-publisher') . '">' . esc_html((string) ($row['destination_label'] ?? '')) . '</td>';
+            echo '<td data-label="' . esc_attr__('نتیجه', 'woo-telegram-bale-publisher') . '">' . wp_kses_post(Admin::badge($statusLabel, $tone)) . '</td>';
+            echo '<td data-label="' . esc_attr__('پیام', 'woo-telegram-bale-publisher') . '"><small>' . esc_html((string) ($row['message'] ?? '')) . '</small></td></tr>';
+        }
+        echo '</tbody></table></div></section>';
+    }
+
+    /**
+     * Renders dashboard drill-down lists for provider/state/error/needs_sync
+     * and the unique managed product/variation counter.
+     *
+     * @param array<string, mixed> $args
+     */
+    private static function renderDrilldown(array $args): void
+    {
+        echo '<section class="wctbp-panel wctbp-drilldown" id="wctbp-drilldown" data-wctbp-drilldown>';
+        if (!empty($args['managed'])) {
+            $pairs = States::managedPairs(200);
+            echo '<div class="wctbp-panel-head"><h2>' . esc_html__('فهرست محصولات/تنوع‌های یکتای مدیریت‌شده', 'woo-telegram-bale-publisher') . '</h2><a class="button button-small" href="' . esc_url(Admin::pageUrl('wctbp-products')) . '">' . esc_html__('نمایش همه محصولات', 'woo-telegram-bale-publisher') . '</a></div>';
+            echo '<p class="description">' . esc_html__('تعداد جفت‌های یکتای محصول/تنوع دارای حداقل یک ردیف وضعیت در کانال‌های موجود (شامل کانال‌های غیرفعال).', 'woo-telegram-bale-publisher') . '</p>';
+            echo '<div class="wctbp-table-wrap"><table class="widefat striped wctbp-table wctbp-table--responsive"><thead><tr><th>' . esc_html__('محصول / تنوع', 'woo-telegram-bale-publisher') . '</th><th>' . esc_html__('تعداد کانال', 'woo-telegram-bale-publisher') . '</th><th>' . esc_html__('وضعیت‌ها', 'woo-telegram-bale-publisher') . '</th><th>' . esc_html__('آخرین به‌روزرسانی (UTC)', 'woo-telegram-bale-publisher') . '</th></tr></thead><tbody>';
+            if (!$pairs) {
+                echo '<tr><td colspan="4" class="wctbp-muted">' . esc_html__('موردی ثبت نشده است.', 'woo-telegram-bale-publisher') . '</td></tr>';
+            }
+            foreach ($pairs as $pair) {
+                echo '<tr><td data-label="' . esc_attr__('محصول / تنوع', 'woo-telegram-bale-publisher') . '"><a href="' . esc_url(self::productEditUrl((int) $pair['product_id'], (int) $pair['variation_id'])) . '">' . esc_html(Admin::productLabel((int) $pair['product_id'], (int) $pair['variation_id'])) . '</a></td>';
+                echo '<td>' . esc_html((string) (int) $pair['destinations']) . '</td><td>';
+                foreach (array_filter(explode(',', (string) $pair['states'])) as $st) {
+                    echo wp_kses_post(Admin::stateLabel(trim($st))) . ' ';
+                }
+                echo '</td><td dir="ltr">' . esc_html((string) $pair['updated_at']) . '</td></tr>';
+            }
+            echo '</tbody></table></div></section>';
+            return;
+        }
+        $rows = States::queryForAdmin($args, 200);
+        $labels = [];
+        if (!empty($args['provider'])) {
+            $labels[] = __('پیام‌رسان: ', 'woo-telegram-bale-publisher') . Plugin::providerLabel((string) $args['provider']);
+        }
+        if (!empty($args['state'])) {
+            $labels[] = __('وضعیت: ', 'woo-telegram-bale-publisher') . Admin::stateStatusLabel((string) $args['state']);
+        }
+        if (!empty($args['error'])) {
+            $labels[] = __('دارای خطا', 'woo-telegram-bale-publisher');
+        }
+        if (!empty($args['needs_sync'])) {
+            $labels[] = __('نیازمند همگام‌سازی', 'woo-telegram-bale-publisher');
+        }
+        echo '<div class="wctbp-panel-head"><h2>' . esc_html__('فهرست فیلترشده داشبورد', 'woo-telegram-bale-publisher') . '</h2><a class="button button-small" href="' . esc_url(Admin::pageUrl('wctbp-products')) . '">' . esc_html__('نمایش همه محصولات', 'woo-telegram-bale-publisher') . '</a></div>';
+        if ($labels) {
+            echo '<p class="wctbp-drilldown-filters">' . esc_html(implode(' · ', $labels)) . '</p>';
+        }
+        echo '<div class="wctbp-table-wrap"><table class="widefat striped wctbp-table wctbp-table--responsive"><thead><tr><th>' . esc_html__('محصول / تنوع', 'woo-telegram-bale-publisher') . '</th><th>' . esc_html__('کانال', 'woo-telegram-bale-publisher') . '</th><th>' . esc_html__('وضعیت', 'woo-telegram-bale-publisher') . '</th><th>' . esc_html__('شناسه پیام', 'woo-telegram-bale-publisher') . '</th><th>' . esc_html__('خطای آخر', 'woo-telegram-bale-publisher') . '</th><th>' . esc_html__('به‌روزرسانی (UTC)', 'woo-telegram-bale-publisher') . '</th></tr></thead><tbody>';
+        if (!$rows) {
+            echo '<tr><td colspan="6" class="wctbp-muted">' . esc_html__('موردی با این فیلتر پیدا نشد.', 'woo-telegram-bale-publisher') . '</td></tr>';
+        }
+        foreach ($rows as $row) {
+            $pid = (int) $row->product_id;
+            $vid = (int) $row->variation_id;
+            echo '<tr><td data-label="' . esc_attr__('محصول / تنوع', 'woo-telegram-bale-publisher') . '"><a href="' . esc_url(self::productEditUrl($pid, $vid)) . '">' . esc_html(Admin::productLabel($pid, $vid)) . '</a></td>';
+            echo '<td data-label="' . esc_attr__('کانال', 'woo-telegram-bale-publisher') . '">' . esc_html((string) ($row->destination_label ?? '') . ' — ' . Plugin::providerLabel((string) ($row->provider ?? ''))) . '</td>';
+            echo '<td data-label="' . esc_attr__('وضعیت', 'woo-telegram-bale-publisher') . '">' . wp_kses_post(Admin::stateLabel((string) $row->state)) . '</td>';
+            echo '<td data-label="' . esc_attr__('شناسه پیام', 'woo-telegram-bale-publisher') . '" dir="ltr">' . esc_html((string) $row->remote_message_id !== '' ? (string) $row->remote_message_id : '—') . '</td>';
+            echo '<td data-label="' . esc_attr__('خطای آخر', 'woo-telegram-bale-publisher') . '"><small>' . esc_html((string) ($row->last_error ?? '')) . '</small></td>';
+            echo '<td data-label="' . esc_attr__('به‌روزرسانی (UTC)', 'woo-telegram-bale-publisher') . '" dir="ltr">' . esc_html((string) $row->updated_at) . '</td></tr>';
+        }
+        echo '</tbody></table></div></section>';
     }
 
     public static function ajaxProductSearch(): void
@@ -821,6 +1196,26 @@ final class Admin_Products
         );
         if (is_array($preview)) {
             self::renderPreviewBox($preview);
+        }
+        $drillArgs = [];
+        foreach (['provider', 'state'] as $key) {
+            if (isset($_GET[$key]) && is_scalar($_GET[$key])) {
+                $drillArgs[$key] = sanitize_key((string) wp_unslash((string) $_GET[$key]));
+            }
+        }
+        foreach (['error', 'needs_sync', 'managed'] as $key) {
+            if (!empty($_GET[$key])) {
+                $drillArgs[$key] = 1;
+            }
+        }
+        if ($drillArgs) {
+            self::renderDrilldown($drillArgs);
+        }
+        if (!empty($_GET['bulk_review'])) {
+            self::renderBulkReview();
+        }
+        if (!empty($_GET['bulk_results'])) {
+            self::renderBulkResults();
         }
         if ($selectedId > 0) {
             self::renderProductPanel($selectedId, $varId);

@@ -56,6 +56,15 @@ abstract class IntegrationTestCase extends \WP_UnitTestCase
         remove_action('woocommerce_variation_set_stock_status', [Hooks::class, 'onVariationStockStatus'], 20);
         remove_action('wp_trash_post', [Hooks::class, 'onTrashPost'], 20);
         remove_action('before_delete_post', [Hooks::class, 'onBeforeDeletePost'], 20);
+        remove_action('transition_post_status', [Hooks::class, 'onTransitionPostStatus'], 20);
+        remove_action('wc_product_start_scheduled_sale', [Hooks::class, 'onScheduledSaleProduct'], 30);
+        remove_action('wc_product_end_scheduled_sale', [Hooks::class, 'onScheduledSaleProduct'], 30);
+        remove_action('wc_after_products_starting_sales', [Hooks::class, 'onScheduledSaleBatch'], 20);
+        remove_action('wc_after_products_ending_sales', [Hooks::class, 'onScheduledSaleBatch'], 20);
+        remove_action('wc_before_products_starting_sales', [Hooks::class, 'onScheduledSaleBefore'], 20);
+        remove_action('wc_before_products_ending_sales', [Hooks::class, 'onScheduledSaleBefore'], 20);
+        remove_action('wctbp_reconcile', [\WCTBP\Reconciler::class, 'run'], 10);
+        remove_action('woocommerce_scheduled_sales', [\WCTBP\Reconciler::class, 'onWooScheduledSales'], 20);
     }
 
     protected function enableWooHooks(): void
@@ -125,6 +134,29 @@ abstract class IntegrationTestCase extends \WP_UnitTestCase
             'chat_id' => (string) $input['chat_id'],
             'provider' => $provider,
         ];
+    }
+
+    /**
+     * Confirms the server-stored two-step bulk review with its token.
+     *
+     * @param array<string, mixed> $extra
+     */
+    protected function confirmBulkReview(array $extra = []): string
+    {
+        $review = get_transient('wctbp_bulk_review_' . get_current_user_id());
+        $this->assertIsArray($review, 'expected a pending bulk review transient');
+        $this->assertNotEmpty($review['token'] ?? '');
+        $_POST = array_merge([
+            'action' => 'wctbp_bulk_action',
+            '_wctbp_nonce' => wp_create_nonce('wctbp_bulk_action'),
+            'operation' => (string) ($review['operation'] ?? 'sync'),
+            'wctbp_bulk_confirmed' => '1',
+            'wctbp_bulk_token' => (string) $review['token'],
+        ], $extra);
+        $_REQUEST = $_POST;
+        return $this->captureRedirect(static function (): void {
+            \WCTBP\Admin_Products::handleBulkAction();
+        });
     }
 
     /** @param array<string, mixed> $result */
