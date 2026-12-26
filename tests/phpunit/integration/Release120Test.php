@@ -750,11 +750,11 @@ final class Release120Test extends IntegrationTestCase
     public function testAllLegacyNavigationSlugsRemainAndPagesRenderNewStructure(): void
     {
         $this->makeAdminUser();
-        foreach (['wctbp', 'wctbp-products', 'wctbp-channels', 'wctbp-templates', 'wctbp-queue', 'wctbp-history', 'wctbp-settings', 'wctbp-migration'] as $slug) {
+        foreach (['wctbp', 'wctbp-products', 'wctbp-channels', 'wctbp-templates', 'wctbp-queue', 'wctbp-schedules', 'wctbp-history', 'wctbp-settings', 'wctbp-migration'] as $slug) {
             $this->assertArrayHasKey($slug, Admin::PAGES);
         }
         $this->assertSame(['wctbp', 'wctbp-products', 'wctbp-channels', 'wctbp-settings'], Admin::MAIN_PAGES);
-        $this->assertSame(['wctbp-templates', 'wctbp-queue', 'wctbp-history', 'wctbp-migration'], Admin::ADVANCED_PAGES);
+        $this->assertSame(['wctbp-templates', 'wctbp-queue', 'wctbp-schedules', 'wctbp-history', 'wctbp-migration'], Admin::ADVANCED_PAGES);
 
         $_GET = [];
         $dashboard = $this->capture(static function (): void {

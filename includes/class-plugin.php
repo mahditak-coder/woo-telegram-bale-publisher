@@ -36,6 +36,7 @@ final class Plugin
         Install::maybeUpgrade();
         Hooks::register();
         Queue::registerHooks();
+        Schedules::registerHooks();
 
         if (is_admin()) {
             Admin::register();
@@ -45,7 +46,7 @@ final class Plugin
     public static function table(string $name): string
     {
         global $wpdb;
-        $allowed = ['destinations', 'templates', 'product_state', 'jobs', 'tasks', 'events'];
+        $allowed = ['destinations', 'templates', 'product_state', 'jobs', 'tasks', 'events', 'schedules'];
         if (!in_array($name, $allowed, true)) {
             throw new \InvalidArgumentException('Unknown WCTBP table.');
         }

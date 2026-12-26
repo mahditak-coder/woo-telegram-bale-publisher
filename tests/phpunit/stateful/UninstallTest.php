@@ -15,7 +15,7 @@ use WCTBP\Uninstall;
 
 final class UninstallTest extends StatefulTestCase
 {
-    /** @return array{dest:int, post:int, job:int} */
+    /** @return array{dest:int, post:int, job:int, schedule:int} */
     private function seedOwnData(): array
     {
         global $wpdb;
@@ -33,6 +33,28 @@ final class UninstallTest extends StatefulTestCase
         update_post_meta($postId, '_osh_caption_telegram', 'کپشن قدیمی');
         States::upsert($destId, $postId, 0, ['state' => 'published', 'remote_message_id' => '10', 'remote_kind' => 'text']);
         $jobId = Queue::enqueue($destId, $postId, 0, 'publish', [], 0, 'uninstall-test', false);
+        $now = Plugin::nowUtc();
+        $wpdb->insert(Plugin::table('schedules'), [
+            'schedule_key' => 'sch_uninstall_test_0000000000000000',
+            'destination_id' => $destId,
+            'provider' => 'telegram',
+            'product_id' => $postId,
+            'variation_id' => 0,
+            'template_id' => 0,
+            'run_at' => gmdate('Y-m-d H:i:s', time() + 3600),
+            'status' => 'scheduled',
+            'active_key' => 'dest:' . $destId . ':prod:' . $postId . ':var:0',
+            'job_id' => 0,
+            'result_code' => '',
+            'last_error' => null,
+            'last_run_at' => null,
+            'created_by' => 0,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ], ['%s', '%d', '%s', '%d', '%d', '%d', '%s', '%s', '%s', '%d', '%s', '%s', '%s', '%d', '%s', '%s']);
+        $scheduleId = (int) $wpdb->insert_id;
+        $this->assertGreaterThan(0, $scheduleId);
+        wp_schedule_single_event(time() + 3600, 'wctbp_run_schedule', [$scheduleId], true);
         Events::log('uninstall_probe', 'info', 'probe', ['destination_id' => $destId]);
         add_option('wctbp_custom_extra', 'should-delete', '', false);
         set_transient('wctbp_notice_1', ['type' => 'info', 'message' => 'x'], 60);
@@ -62,7 +84,7 @@ final class UninstallTest extends StatefulTestCase
             'processed' => 0,
             'failed' => 0,
         ], ['%s', '%s', '%s', '%d', '%d', '%d']);
-        return ['dest' => $destId, 'post' => $postId, 'job' => $jobId];
+        return ['dest' => $destId, 'post' => $postId, 'job' => $jobId, 'schedule' => $scheduleId];
     }
 
     private function assertLegacyUntouched(int $postId): void
@@ -93,7 +115,7 @@ final class UninstallTest extends StatefulTestCase
         $this->assertFalse(get_role('administrator')->has_cap(Admin::CAP_PUBLISH));
         $this->assertFalse(get_role('shop_manager')->has_cap(Admin::CAP_PUBLISH));
         $this->assertFalse(get_role('shop_manager')->has_cap(Admin::CAP_MANAGE));
-        foreach (['destinations', 'templates', 'product_state', 'jobs', 'tasks', 'events'] as $name) {
+        foreach (['destinations', 'templates', 'product_state', 'jobs', 'tasks', 'events', 'schedules'] as $name) {
             $table = Plugin::table($name);
             $found = $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $wpdb->esc_like($table)));
             $this->assertSame($table, (string) $found, 'keep mode must keep own table ' . $name);
@@ -102,6 +124,7 @@ final class UninstallTest extends StatefulTestCase
         $this->assertSame(WCTBP_DB_VERSION, (string) get_option(Install::DB_OPTION));
         $this->assertSame('no', (string) get_option(Install::DELETE_OPTION));
         $this->assertNotFalse(wp_next_scheduled('wctbp_process_job', [$seeded['job']]));
+        $this->assertNotFalse(wp_next_scheduled('wctbp_run_schedule', [$seeded['schedule']]));
         $this->assertSame('کپشن', (string) get_post_meta($seeded['post'], '_wctbp_caption_telegram', true));
         $this->assertSame('کپشن قدیمی', (string) get_post_meta($seeded['post'], '_osh_caption_telegram', true));
         $this->assertLegacyUntouched($seeded['post']);
@@ -117,7 +140,7 @@ final class UninstallTest extends StatefulTestCase
 
         Uninstall::run();
 
-        foreach (['destinations', 'templates', 'product_state', 'jobs', 'tasks', 'events'] as $name) {
+        foreach (['destinations', 'templates', 'product_state', 'jobs', 'tasks', 'events', 'schedules'] as $name) {
             $table = Plugin::table($name);
             $found = $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $wpdb->esc_like($table)));
             $this->assertNull($found, 'delete mode must drop own table ' . $name);
@@ -132,6 +155,7 @@ final class UninstallTest extends StatefulTestCase
         $this->assertFalse(get_role('administrator')->has_cap(Admin::CAP_MANAGE));
         $this->assertFalse(get_role('shop_manager')->has_cap(Admin::CAP_PUBLISH));
         $this->assertFalse(wp_next_scheduled('wctbp_process_job', [$seeded['job']]));
+        $this->assertFalse(wp_next_scheduled('wctbp_run_schedule', [$seeded['schedule']]));
         $this->assertLegacyUntouched($seeded['post']);
     }
 }

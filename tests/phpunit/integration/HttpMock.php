@@ -20,7 +20,15 @@ final class HttpMock
     /** @var array<int, array<string, mixed>> */
     public array $requests = [];
 
+    /** @var array<int, string> Extra URL prefixes (e.g. customer Worker URLs) allowed in a test. */
+    private array $allowedPrefixes = [];
+
     private bool $installed = false;
+
+    public function allowUrl(string $prefix): void
+    {
+        $this->allowedPrefixes[] = $prefix;
+    }
 
     public function install(): void
     {
@@ -66,7 +74,29 @@ final class HttpMock
             return $preempt;
         }
         if (!preg_match('#^https://(api\.telegram\.org|tapi\.bale\.ai)/bot[^/]+/([A-Za-z]+)#', $url, $matches)) {
-            return new \WP_Error('wctbp_test_blocked_http', 'Blocked non-provider HTTP in tests: ' . $url);
+            $allowed = false;
+            foreach ($this->allowedPrefixes as $prefix) {
+                if (str_starts_with($url, $prefix)) {
+                    $allowed = true;
+                    break;
+                }
+            }
+            if (!$allowed) {
+                return new \WP_Error('wctbp_test_blocked_http', 'Blocked non-provider HTTP in tests: ' . $url);
+            }
+            $target = '';
+            $headers = $args['headers'] ?? [];
+            if (is_array($headers)) {
+                foreach ($headers as $headerName => $headerValue) {
+                    if (strtolower((string) $headerName) === 'x-wctbp-target' && is_scalar($headerValue)) {
+                        $target = (string) $headerValue;
+                    }
+                }
+            }
+            if (!preg_match('#^/bot[^/]+/([A-Za-z]+)#', $target, $targetMatch)) {
+                return new \WP_Error('wctbp_test_bad_worker_target', 'Worker request missing a valid X-WCTBP-Target header: ' . $url);
+            }
+            $matches[2] = $targetMatch[1];
         }
         $method = $matches[2];
         $body = $args['body'] ?? [];

@@ -73,7 +73,7 @@ final class Uninstall
     private static function dropOwnTables(): void
     {
         global $wpdb;
-        foreach (['destinations', 'templates', 'product_state', 'jobs', 'tasks', 'events'] as $name) {
+        foreach (['destinations', 'templates', 'product_state', 'jobs', 'tasks', 'events', 'schedules'] as $name) {
             $table = Plugin::table($name);
             $wpdb->query("DROP TABLE IF EXISTS {$table}");
         }

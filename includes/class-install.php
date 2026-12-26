@@ -29,6 +29,7 @@ final class Install
         self::migrateData();
         update_option(self::DB_OPTION, WCTBP_DB_VERSION, false);
         Queue::ensureRecoveryScheduled();
+        Schedules::ensureScheduled();
     }
 
     public static function deactivate(): void
@@ -46,7 +47,7 @@ final class Install
         if (function_exists('as_unschedule_all_actions')) {
             as_unschedule_all_actions('', [], $group);
         }
-        $hooks = ['wctbp_process_job', 'wctbp_process_task', 'wctbp_recover', 'wctbp_reconcile'];
+        $hooks = ['wctbp_process_job', 'wctbp_process_task', 'wctbp_recover', 'wctbp_reconcile', 'wctbp_run_schedule'];
         if (function_exists('_get_cron_array')) {
             $events = [];
             $crons = _get_cron_array();
@@ -91,6 +92,7 @@ final class Install
         Plugin::addCaps();
         update_option(self::DB_OPTION, WCTBP_DB_VERSION, false);
         Queue::ensureRecoveryScheduled();
+        Schedules::ensureScheduled();
     }
 
     public static function createTables(): void
@@ -105,6 +107,7 @@ final class Install
         $jobs = Plugin::table('jobs');
         $tasks = Plugin::table('tasks');
         $events = Plugin::table('events');
+        $schedules = Plugin::table('schedules');
 
         $sql = [];
         $sql[] = "CREATE TABLE {$dest} (
@@ -243,6 +246,32 @@ final class Install
             KEY created_at (created_at),
             KEY dest_created (destination_id, created_at),
             KEY product_created (product_id, created_at)
+        ) {$charset};";
+
+        $sql[] = "CREATE TABLE {$schedules} (
+            id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+            schedule_key varchar(64) NOT NULL,
+            destination_id bigint(20) unsigned NOT NULL,
+            provider varchar(20) NOT NULL DEFAULT '',
+            product_id bigint(20) unsigned NOT NULL,
+            variation_id bigint(20) unsigned NOT NULL DEFAULT 0,
+            template_id bigint(20) unsigned NOT NULL DEFAULT 0,
+            run_at datetime NOT NULL,
+            status varchar(20) NOT NULL DEFAULT 'scheduled',
+            active_key varchar(191) NULL DEFAULT NULL,
+            job_id bigint(20) unsigned NOT NULL DEFAULT 0,
+            result_code varchar(64) NOT NULL DEFAULT '',
+            last_error text NULL,
+            last_run_at datetime NULL,
+            created_by bigint(20) unsigned NOT NULL DEFAULT 0,
+            created_at datetime NOT NULL,
+            updated_at datetime NOT NULL,
+            PRIMARY KEY  (id),
+            UNIQUE KEY schedule_key (schedule_key),
+            UNIQUE KEY active_key (active_key),
+            KEY status_run (status, run_at),
+            KEY destination_product (destination_id, product_id, variation_id),
+            KEY job_id (job_id)
         ) {$charset};";
 
         foreach ($sql as $statement) {

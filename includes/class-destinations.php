@@ -70,10 +70,16 @@ final class Destinations
     }
 
     /** @return array<string, mixed> */
-    public static function settings(object $destination): array
+    public static function rawSettings(object $destination): array
     {
         $raw = json_decode((string) ($destination->settings_json ?? ''), true);
-        $raw = is_array($raw) ? $raw : [];
+        return is_array($raw) ? $raw : [];
+    }
+
+    /** @return array<string, mixed> */
+    public static function settings(object $destination): array
+    {
+        $raw = self::rawSettings($destination);
         $action = (string) ($raw['out_of_stock_action'] ?? 'label');
         if (!in_array($action, self::OUT_OF_STOCK, true)) {
             $action = 'label';
@@ -82,12 +88,131 @@ final class Destinations
         if (!in_array($statusAction, self::STATUS_ACTIONS, true)) {
             $statusAction = 'delete';
         }
+        $isTelegram = (string) ($destination->provider ?? '') === 'telegram';
+        $routeMode = $isTelegram ? self::sanitizeRouteMode((string) ($raw['route_mode'] ?? Transport::ROUTE_DIRECT)) : Transport::ROUTE_DIRECT;
+        $workerUrl = $isTelegram && $routeMode === Transport::ROUTE_WORKER
+            ? Transport::validateWorkerUrl((string) ($raw['worker_url'] ?? ''))
+            : '';
+        $workerConfigured = $isTelegram
+            && $routeMode === Transport::ROUTE_WORKER
+            && (string) ($raw['worker_secret_enc'] ?? '') !== '';
         return [
             'out_of_stock_action' => $action,
             'default_template_id' => max(0, (int) ($raw['default_template_id'] ?? 0)),
             'republish_on_media_change' => !empty($raw['republish_on_media_change']) ? 1 : 0,
             'non_publish_action' => $statusAction,
+            'route_mode' => $routeMode,
+            'worker_url' => $workerUrl,
+            'worker_secret_configured' => $workerConfigured,
         ];
+    }
+
+    public static function sanitizeRouteMode(string $mode): string
+    {
+        $mode = sanitize_key($mode);
+        return in_array($mode, Transport::routeModes(), true) ? $mode : Transport::ROUTE_DIRECT;
+    }
+
+    /**
+     * Transport route for a destination. Bale always stays on its direct API.
+     *
+     * @return array<string, mixed>
+     */
+    public static function routeContext(object $destination): array
+    {
+        $provider = (string) ($destination->provider ?? '');
+        if ($provider !== 'telegram') {
+            return ['provider' => $provider, 'mode' => Transport::ROUTE_DIRECT];
+        }
+        $raw = self::rawSettings($destination);
+        $mode = self::sanitizeRouteMode((string) ($raw['route_mode'] ?? Transport::ROUTE_DIRECT));
+        if ($mode === Transport::ROUTE_WORKER) {
+            return [
+                'provider' => 'telegram',
+                'mode' => $mode,
+                'worker_url' => Transport::validateWorkerUrl((string) ($raw['worker_url'] ?? '')),
+                'secret' => Crypto::decrypt((string) ($raw['worker_secret_enc'] ?? '')),
+            ];
+        }
+        return ['provider' => 'telegram', 'mode' => $mode];
+    }
+
+    /**
+     * Stable fingerprint of the configured Telegram route. Used to reject a
+     * stale connection test result after the route was changed.
+     */
+    public static function routeFingerprint(object $destination): string
+    {
+        $raw = self::rawSettings($destination);
+        return hash('sha256', (string) wp_json_encode([
+            'provider' => (string) ($destination->provider ?? ''),
+            'route_mode' => self::sanitizeRouteMode((string) ($raw['route_mode'] ?? Transport::ROUTE_DIRECT)),
+            'worker_url' => (string) ($raw['worker_url'] ?? ''),
+            'worker_secret_enc' => (string) ($raw['worker_secret_enc'] ?? ''),
+        ]));
+    }
+
+    /**
+     * Switches a Telegram destination back to the direct Telegram Bot API and
+     * clears any stored Worker URL/secret. Verification is reset because the
+     * route changed.
+     *
+     * @return array{ok:bool, changed?:bool, error?:string}
+     */
+    public static function setRouteDirect(int $id): array
+    {
+        global $wpdb;
+        if ($id < 1) {
+            return ['ok' => false, 'error' => __('کانال پیدا نشد.', 'woo-telegram-bale-publisher')];
+        }
+        $lock = 'wctbp_dest_' . $id;
+        if (!self::lockDestination($id, 5)) {
+            return ['ok' => false, 'error' => __('کانال در حال پردازش است؛ چند لحظه بعد دوباره تلاش کنید.', 'woo-telegram-bale-publisher')];
+        }
+        try {
+            $destination = self::get($id);
+            if (!$destination) {
+                return ['ok' => false, 'error' => __('کانال پیدا نشد.', 'woo-telegram-bale-publisher')];
+            }
+            if ((string) $destination->provider !== 'telegram') {
+                return ['ok' => false, 'error' => __('بازگشت به اتصال مستقیم فقط برای کانال‌های تلگرام است؛ کانال بله همیشه مستقیماً به API بله متصل می‌شود.', 'woo-telegram-bale-publisher')];
+            }
+            $raw = self::rawSettings($destination);
+            $before = self::routeFingerprint($destination);
+            unset($raw['route_mode'], $raw['worker_url'], $raw['worker_secret_enc']);
+            $raw['route_mode'] = Transport::ROUTE_DIRECT;
+            $now = Plugin::nowUtc();
+            $saved = $wpdb->update(
+                Plugin::table('destinations'),
+                [
+                    'settings_json' => (string) wp_json_encode($raw, JSON_UNESCAPED_UNICODE),
+                    'verified_at' => null,
+                    'last_test_status' => 'unverified',
+                    'last_test_message' => null,
+                    'last_tested_at' => null,
+                    'updated_at' => $now,
+                ],
+                ['id' => $id],
+                ['%s', '%s', '%s', '%s', '%s', '%s'],
+                ['%d']
+            );
+            if ($saved === false) {
+                return ['ok' => false, 'error' => __('ذخیره تغییر مسیر اتصال ناموفق بود.', 'woo-telegram-bale-publisher')];
+            }
+            $after = self::routeFingerprint((object) array_merge((array) $destination, [
+                'settings_json' => (string) wp_json_encode($raw, JSON_UNESCAPED_UNICODE),
+            ]));
+            $changed = $before !== $after;
+            Events::log(
+                'destination_updated',
+                'info',
+                __('مسیر اتصال تلگرام بررسی/تغییر شد؛ تست اتصال واقعی دوباره لازم است.', 'woo-telegram-bale-publisher'),
+                ['destination_id' => $id, 'route_mode' => Transport::ROUTE_DIRECT]
+            );
+            return ['ok' => true, 'changed' => $changed];
+        } finally {
+            Queue::releaseLock($lock);
+        }
     }
 
     public static function token(int $destinationId): string
@@ -163,6 +288,9 @@ final class Destinations
         $templateId = max(0, (int) ($input['default_template_id'] ?? 0));
         $republishMedia = !empty($input['republish_on_media_change']) ? 1 : 0;
         $nonPublish = sanitize_key((string) ($input['non_publish_action'] ?? 'delete'));
+        $routeModeInput = isset($input['route_mode']) ? sanitize_key((string) $input['route_mode']) : '';
+        $workerUrlInput = trim(sanitize_text_field(wp_unslash((string) ($input['worker_url'] ?? ''))));
+        $workerSecretInput = trim((string) ($input['worker_secret'] ?? ''));
 
         if (!in_array($provider, Plugin::providers(), true)) {
             return ['ok' => false, 'error' => __('پیام‌رسان انتخاب‌شده معتبر نیست.', 'woo-telegram-bale-publisher')];
@@ -238,12 +366,67 @@ final class Destinations
             }
 
             $now = Plugin::nowUtc();
+            $rawBefore = $existing ? self::rawSettings($existing) : [];
+            $routeMode = self::sanitizeRouteMode((string) ($rawBefore['route_mode'] ?? Transport::ROUTE_DIRECT));
+            $workerUrl = (string) ($rawBefore['worker_url'] ?? '');
+            $workerSecretEnc = (string) ($rawBefore['worker_secret_enc'] ?? '');
+            if ($provider === 'telegram') {
+                if ($routeModeInput !== '') {
+                    if (!in_array($routeModeInput, Transport::routeModes(), true)) {
+                        return ['ok' => false, 'error' => __('مسیر اتصال تلگرام معتبر نیست.', 'woo-telegram-bale-publisher')];
+                    }
+                    $routeMode = $routeModeInput;
+                }
+                if ($routeMode === Transport::ROUTE_WORKER) {
+                    $candidateUrl = $workerUrlInput !== '' ? $workerUrlInput : (string) ($rawBefore['worker_url'] ?? '');
+                    $validatedUrl = Transport::validateWorkerUrl($candidateUrl);
+                    if ($validatedUrl === '') {
+                        return ['ok' => false, 'error' => __('نشانی Cloudflare Worker تلگرام باید یک نشانی HTTPS معتبر بدون query یا fragment باشد و نمی‌تواند دامنه تلگرام باشد.', 'woo-telegram-bale-publisher')];
+                    }
+                    $workerUrl = $validatedUrl;
+                    if ($workerSecretInput !== '') {
+                        if (!Crypto::available()) {
+                            return ['ok' => false, 'error' => __('رمزنگاری امن در دسترس نیست؛ رمز Worker ذخیره نشد. کلید امنیتی وردپرس و افزونه Sodium را بررسی کنید.', 'woo-telegram-bale-publisher')];
+                        }
+                        if (!Transport::isValidSecret($workerSecretInput)) {
+                            return ['ok' => false, 'error' => __('رمز مشترک Worker باید بین ۱۶ تا ۲۵۶ کاراکتر ASCII بدون فاصله باشد.', 'woo-telegram-bale-publisher')];
+                        }
+                        $encryptedSecret = Crypto::encrypt($workerSecretInput);
+                        if ($encryptedSecret === '') {
+                            return ['ok' => false, 'error' => __('رمزنگاری رمز Worker ناموفق بود؛ ذخیره انجام نشد.', 'woo-telegram-bale-publisher')];
+                        }
+                        $workerSecretEnc = $encryptedSecret;
+                    } elseif ($workerSecretEnc === '') {
+                        return ['ok' => false, 'error' => __('برای حالت Cloudflare Worker وارد کردن رمز مشترک Worker الزامی است.', 'woo-telegram-bale-publisher')];
+                    }
+                } else {
+                    $workerUrl = '';
+                    $workerSecretEnc = '';
+                }
+            } else {
+                // Bale always uses its official direct API; Telegram route
+                // fields are ignored and never stored for Bale.
+                $routeMode = Transport::ROUTE_DIRECT;
+                $workerUrl = '';
+                $workerSecretEnc = '';
+            }
+            $routeChanged = $existing
+                && (
+                    self::sanitizeRouteMode((string) ($rawBefore['route_mode'] ?? Transport::ROUTE_DIRECT)) !== $routeMode
+                    || (string) ($rawBefore['worker_url'] ?? '') !== $workerUrl
+                    || (string) ($rawBefore['worker_secret_enc'] ?? '') !== $workerSecretEnc
+                );
             $settings = [
                 'out_of_stock_action' => $action,
                 'default_template_id' => $templateId,
                 'republish_on_media_change' => $republishMedia,
                 'non_publish_action' => $nonPublish,
             ];
+            if ($provider === 'telegram') {
+                $settings['route_mode'] = $routeMode;
+                $settings['worker_url'] = $workerUrl;
+                $settings['worker_secret_enc'] = $workerSecretEnc;
+            }
             $data = [
                 'provider' => $provider,
                 'label' => $label,
@@ -257,7 +440,7 @@ final class Destinations
             $formats = ['%s', '%s', '%s', '%s', '%s', '%d', '%d', '%s'];
 
             if ($existing) {
-                $tokenChanged = $token !== '' || (string) $existing->chat_id !== $chatId;
+                $tokenChanged = $token !== '' || (string) $existing->chat_id !== $chatId || $routeChanged;
                 if ($tokenChanged) {
                     $data['verified_at'] = null;
                     $data['last_test_status'] = 'unverified';
@@ -303,19 +486,22 @@ final class Destinations
         }
     }
 
-    public static function recordTest(int $id, bool $ok, string $status, string $message, string $knownToken = '', string $expectedCredentials = ''): void
+    public static function recordTest(int $id, bool $ok, string $status, string $message, string $knownToken = '', string $expectedCredentials = '', string $expectedRouteFingerprint = ''): void
     {
         global $wpdb;
         $status = in_array($status, ['verified', 'failed', 'unverified', 'needs_reconnect'], true) ? $status : 'failed';
         if ($status === 'needs_reconnect') {
             $ok = false;
         }
-        if ($expectedCredentials !== '') {
+        if ($expectedCredentials !== '' || $expectedRouteFingerprint !== '') {
             $current = self::get($id);
-            if (!$current || !hash_equals((string) $current->credentials_enc, $expectedCredentials)) {
-                // A slow connection test finished after the token/chat was
-                // changed or the destination was deleted; never mark the new
-                // credentials as verified using the old test result.
+            $staleCredentials = $expectedCredentials !== '' && (!$current || !hash_equals((string) $current->credentials_enc, $expectedCredentials));
+            $staleRoute = $expectedRouteFingerprint !== '' && (!$current || !hash_equals(self::routeFingerprint($current), $expectedRouteFingerprint));
+            if (!$current || $staleCredentials || $staleRoute) {
+                // A slow connection test finished after the token, chat or
+                // Telegram route was changed (or the destination was
+                // deleted); never mark the new configuration as verified
+                // using the old test result.
                 return;
             }
         }
@@ -411,6 +597,9 @@ final class Destinations
                 $now,
                 $id
             ));
+            if (class_exists(Schedules::class)) {
+                Schedules::cancelForDestination($id, 'destination_deleted');
+            }
             $wpdb->delete(Plugin::table('product_state'), ['destination_id' => $id], ['%d']);
             $wpdb->delete(Plugin::table('destinations'), ['id' => $id], ['%d']);
             Events::log('destination_deleted', 'info', 'مقصد حذف شد.', ['destination_id' => $id]);

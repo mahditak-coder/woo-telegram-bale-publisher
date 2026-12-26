@@ -23,7 +23,7 @@ final class Admin
     public const MAIN_PAGES = ['wctbp', 'wctbp-products', 'wctbp-channels', 'wctbp-settings'];
 
     /** Advanced tools (legacy slugs preserved). */
-    public const ADVANCED_PAGES = ['wctbp-templates', 'wctbp-queue', 'wctbp-history', 'wctbp-migration'];
+    public const ADVANCED_PAGES = ['wctbp-templates', 'wctbp-queue', 'wctbp-schedules', 'wctbp-history', 'wctbp-migration'];
 
     public const PAGES = [
         'wctbp' => ['خانه', 'wctbp_publish_products'],
@@ -32,6 +32,7 @@ final class Admin
         'wctbp-settings' => ['تنظیمات', 'wctbp_manage_channels'],
         'wctbp-templates' => ['قالب‌ها', 'wctbp_manage_channels'],
         'wctbp-queue' => ['صف عملیات', 'wctbp_publish_products'],
+        'wctbp-schedules' => ['زمان‌بندی انتشار', 'wctbp_publish_products'],
         'wctbp-history' => ['تاریخچه', 'wctbp_publish_products'],
         'wctbp-migration' => ['مهاجرت و عیب‌یابی', 'wctbp_manage_channels'],
     ];
@@ -44,6 +45,7 @@ final class Admin
         Admin_Templates::registerHooks();
         Admin_Products::registerHooks();
         Admin_Queue::registerHooks();
+        Admin_Schedules::registerHooks();
         Admin_Settings::registerHooks();
     }
 
@@ -92,6 +94,7 @@ final class Admin
             'wctbp-channels' => [Admin_Destinations::class, 'render'],
             'wctbp-templates' => [Admin_Templates::class, 'render'],
             'wctbp-queue' => [Admin_Queue::class, 'renderQueue'],
+            'wctbp-schedules' => [Admin_Schedules::class, 'render'],
             'wctbp-history' => [Admin_Queue::class, 'renderHistory'],
             'wctbp-settings' => [Admin_Settings::class, 'render'],
             'wctbp-migration' => [Admin_Settings::class, 'renderMigration'],
@@ -105,12 +108,23 @@ final class Admin
             return;
         }
         wp_enqueue_style('wctbp-admin', WCTBP_URL . 'assets/admin.css', [], WCTBP_VERSION);
-        wp_enqueue_script('wctbp-admin', WCTBP_URL . 'assets/admin.js', [], WCTBP_VERSION, true);
+        wp_enqueue_script('wctbp-datetime', WCTBP_URL . 'assets/datetime.js', [], WCTBP_VERSION, true);
+        wp_enqueue_script('wctbp-admin', WCTBP_URL . 'assets/admin.js', ['wctbp-datetime'], WCTBP_VERSION, true);
         wp_localize_script('wctbp-admin', 'WCTBP_ADMIN', [
             'ajaxUrl' => admin_url('admin-ajax.php'),
             'searchNonce' => wp_create_nonce('wctbp_product_search'),
             'previewNonce' => wp_create_nonce('wctbp_template_preview'),
             'confirmDelete' => __('این عملیات حذف/توقف را انجام می‌دهد. مطمئن هستید؟', 'woo-telegram-bale-publisher'),
+            'openAll' => __('باز کردن همه', 'woo-telegram-bale-publisher'),
+            'closeAll' => __('بستن همه', 'woo-telegram-bale-publisher'),
+            'schedulePreviewLabel' => __('زمان اجرا به وقت تهران: ', 'woo-telegram-bale-publisher'),
+            'schedulePast' => __('زمان انتخاب‌شده گذشته است؛ تاریخ/ساعت آینده به وقت تهران وارد کنید.', 'woo-telegram-bale-publisher'),
+            'scheduleInvalid' => __('تاریخ یا ساعت معتبر نیست.', 'woo-telegram-bale-publisher'),
+            'dateErrors' => [
+                'empty' => __('تاریخ و ساعت را وارد کنید.', 'woo-telegram-bale-publisher'),
+                'invalid_date' => __('تاریخ شمسی واردشده معتبر نیست؛ نمونه درست: ۱۴۰۵/۱۰/۰۵', 'woo-telegram-bale-publisher'),
+                'invalid_time' => __('ساعت واردشده معتبر نیست؛ ساعت را به شکل ۲۰:۳۰ وارد کنید.', 'woo-telegram-bale-publisher'),
+            ],
             'searchPlaceholder' => __('نام، SKU یا شناسه محصول یا تنوع را وارد کنید…', 'woo-telegram-bale-publisher'),
             'noResults' => __('محصولی پیدا نشد.', 'woo-telegram-bale-publisher'),
             'searching' => __('در حال جست‌وجو…', 'woo-telegram-bale-publisher'),
@@ -123,6 +137,7 @@ final class Admin
             'previewLoading' => __('در حال ساخت پیش‌نمایش…', 'woo-telegram-bale-publisher'),
             'previewError' => __('ساخت پیش‌نمایش ناموفق بود.', 'woo-telegram-bale-publisher'),
             'variationLabel' => __('تنوع', 'woo-telegram-bale-publisher'),
+            'scrollableTableLabel' => __('جدول قابل پیمایش', 'woo-telegram-bale-publisher'),
         ]);
     }
 
@@ -304,6 +319,43 @@ final class Admin
         return $map[$operation] ?? $operation;
     }
 
+    public static function scheduleStatusLabel(string $status): string
+    {
+        $map = [
+            'scheduled' => __('زمان‌بندی‌شده', 'woo-telegram-bale-publisher'),
+            'running' => __('در حال اجرا', 'woo-telegram-bale-publisher'),
+            'queued' => __('در صف ارسال', 'woo-telegram-bale-publisher'),
+            'success' => __('انجام شد', 'woo-telegram-bale-publisher'),
+            'failed' => __('ناموفق', 'woo-telegram-bale-publisher'),
+            'canceled' => __('لغو‌شده', 'woo-telegram-bale-publisher'),
+            'unknown' => __('نیازمند بررسی', 'woo-telegram-bale-publisher'),
+            'needs_review' => __('نیازمند بررسی', 'woo-telegram-bale-publisher'),
+            'skipped' => __('اجرا نشد', 'woo-telegram-bale-publisher'),
+        ];
+        return $map[$status] ?? $status;
+    }
+
+    public static function scheduleStatusTone(string $status): string
+    {
+        $map = [
+            'scheduled' => 'info',
+            'running' => 'info',
+            'queued' => 'info',
+            'success' => 'success',
+            'failed' => 'error',
+            'canceled' => 'muted',
+            'unknown' => 'warning',
+            'needs_review' => 'warning',
+            'skipped' => 'warning',
+        ];
+        return $map[$status] ?? 'neutral';
+    }
+
+    public static function scheduleStatusLabelHtml(string $status): string
+    {
+        return self::badge(self::scheduleStatusLabel($status), self::scheduleStatusTone($status));
+    }
+
     public static function resultCodeLabel(string $code): string
     {
         $map = [
@@ -323,6 +375,7 @@ final class Admin
             'destination_disabled' => __('کانال غیرفعال شد', 'woo-telegram-bale-publisher'),
             'destination_inactive' => __('کانال غیرفعال است', 'woo-telegram-bale-publisher'),
             'destination_missing' => __('کانال حذف شده است', 'woo-telegram-bale-publisher'),
+            'destination_deleted' => __('کانال حذف شده است', 'woo-telegram-bale-publisher'),
             'unknown_transport' => __('خطای ارتباطی؛ وضعیت نامشخص', 'woo-telegram-bale-publisher'),
             'ambiguous_api_error' => __('پاسخ نامشخص از سرویس', 'woo-telegram-bale-publisher'),
             'ambiguous_http' => __('پاسخ نامشخص HTTP', 'woo-telegram-bale-publisher'),
@@ -355,6 +408,21 @@ final class Admin
             'edit_rejected' => __('ویرایش پیام توسط API رد شد', 'woo-telegram-bale-publisher'),
             'skipped_non_publish' => __('رد شد: محصول در وضعیت انتشار نیست', 'woo-telegram-bale-publisher'),
             'template_update' => __('به‌روزرسانی قالب', 'woo-telegram-bale-publisher'),
+            'queued' => __('در صف ارسال', 'woo-telegram-bale-publisher'),
+            'schedule_triggered' => __('اجرای زمان‌بندی', 'woo-telegram-bale-publisher'),
+            'schedule_canceled' => __('لغو زمان‌بندی', 'woo-telegram-bale-publisher'),
+            'schedule_updated' => __('ویرایش زمان‌بندی', 'woo-telegram-bale-publisher'),
+            'converted_to_immediate' => __('تبدیل به انتشار فوری', 'woo-telegram-bale-publisher'),
+            'paused' => __('توقف همگام‌سازی', 'woo-telegram-bale-publisher'),
+            'product_missing' => __('محصول حذف شده است', 'woo-telegram-bale-publisher'),
+            'token_unavailable' => __('توکن مقصد در دسترس نیست', 'woo-telegram-bale-publisher'),
+            'provider_unknown' => __('پیام‌رسان پشتیبانی نمی‌شود', 'woo-telegram-bale-publisher'),
+            'operation_unknown' => __('عملیات ناشناخته', 'woo-telegram-bale-publisher'),
+            'render_failed' => __('رندر پیام ناموفق بود', 'woo-telegram-bale-publisher'),
+            'schedule_destination_unavailable' => __('کانال زمان‌بندی حذف یا غیرفعال شده است', 'woo-telegram-bale-publisher'),
+            'schedule_product_unavailable' => __('محصول زمان‌بندی در وضعیت انتشار نیست', 'woo-telegram-bale-publisher'),
+            'schedule_ambiguous_state' => __('وضعیت محصول نیازمند بررسی است', 'woo-telegram-bale-publisher'),
+            'schedule_interrupted' => __('اجرای زمان‌بندی نیمه‌کاره ماند', 'woo-telegram-bale-publisher'),
         ];
         if (isset($map[$code])) {
             return $map[$code];
@@ -438,6 +506,13 @@ final class Admin
             'template_confirmation_required' => __('نیازمند تأیید تغییر قالب', 'woo-telegram-bale-publisher'),
             'bulk_confirmation_required' => __('نیازمند تأیید عملیات گروهی', 'woo-telegram-bale-publisher'),
             'bulk_completed' => __('اجرای عملیات گروهی', 'woo-telegram-bale-publisher'),
+            'schedule_created' => __('ثبت زمان‌بندی انتشار', 'woo-telegram-bale-publisher'),
+            'schedule_updated' => __('ویرایش زمان‌بندی انتشار', 'woo-telegram-bale-publisher'),
+            'schedule_canceled' => __('لغو زمان‌بندی انتشار', 'woo-telegram-bale-publisher'),
+            'schedule_triggered' => __('اجرای زمان‌بندی انتشار', 'woo-telegram-bale-publisher'),
+            'schedule_failed' => __('خطای زمان‌بندی انتشار', 'woo-telegram-bale-publisher'),
+            'schedule_skipped' => __('رد شدن اجرای زمان‌بندی', 'woo-telegram-bale-publisher'),
+            'schedule_converted' => __('تبدیل زمان‌بندی به انتشار فوری', 'woo-telegram-bale-publisher'),
         ];
         return $map[$event] ?? $event;
     }
@@ -499,7 +574,37 @@ final class Admin
         if ($description !== '') {
             echo '<p class="wctbp-sub">' . esc_html($description) . '</p>';
         }
+        echo wp_kses_post(self::collapseControls());
         echo '</div>';
+    }
+
+    /**
+     * Explicit global controls to open/close every collapsible admin section.
+     * Section state is persisted client-side by assets/admin.js.
+     */
+    public static function collapseControls(): string
+    {
+        return '<div class="wctbp-section-controls" role="group" aria-label="' . esc_attr__('کنترل بخش‌های بازشو', 'woo-telegram-bale-publisher') . '">'
+            . '<button type="button" class="button button-small" data-wctbp-open-all>' . esc_html__('باز کردن همه', 'woo-telegram-bale-publisher') . '</button>'
+            . '<button type="button" class="button button-small" data-wctbp-close-all>' . esc_html__('بستن همه', 'woo-telegram-bale-publisher') . '</button>'
+            . '</div>';
+    }
+
+    /**
+     * Renders a stored UTC datetime as Persian/Jalali Tehran time, keeping the
+     * raw UTC value in a data attribute for the JS twin (assets/datetime.js).
+     */
+    public static function dateTimeHtml(?string $utc, string $style = Dates::FORMAT_DATETIME): string
+    {
+        $raw = trim((string) $utc);
+        if ($raw === '' || str_starts_with($raw, '0000-00-00')) {
+            return '<span class="wctbp-muted">—</span>';
+        }
+        $formatted = Dates::formatUtc($raw, $style);
+        if ($formatted === '—') {
+            return '<span class="wctbp-muted">—</span>';
+        }
+        return '<time class="wctbp-datetime" datetime="' . esc_attr($raw) . '" data-wctbp-utc="' . esc_attr($raw) . '" data-wctbp-utc-style="' . esc_attr($style) . '">' . esc_html($formatted) . '</time>';
     }
 
     public static function renderDashboard(): void
@@ -530,6 +635,7 @@ final class Admin
         $states = States::countByState();
         $statesSummary = States::summary();
         $providerStats = States::statsByProvider();
+        $destinationStats = States::statsByDestination();
         $jobs = Queue::countsByStatus();
         $recent = Events::recent(8);
         $pendingJobs = (int) ($jobs['pending'] ?? 0) + (int) ($jobs['running'] ?? 0);
@@ -598,14 +704,40 @@ final class Admin
         );
         echo '</div>';
 
-        echo '<section class="wctbp-panel wctbp-provider-stats" id="wctbp-provider-stats"><h2>' . esc_html__('آمار مستقل تلگرام و بله', 'woo-telegram-bale-publisher') . '</h2>';
-        echo '<p class="description">' . esc_html__('هر عدد از ردیف‌های واقعی وضعیت محصول/تنوع در پایگاه‌داده و شناسه پیام راه دور محاسبه می‌شود. برای دیدن فهرست فیلترشده روی هر عدد کلیک کنید.', 'woo-telegram-bale-publisher') . '</p>';
+        echo '<details class="wctbp-panel wctbp-provider-stats wctbp-section" id="wctbp-provider-stats" data-wctbp-section="dashboard-provider-stats" open>';
+        echo '<summary class="wctbp-section-summary"><span class="wctbp-section-title">' . esc_html__('آمار مستقل تلگرام و بله', 'woo-telegram-bale-publisher') . '</span> <span class="wctbp-muted">' . esc_html__('(روی هر کارت برای جزئیات کامل بزنید)', 'woo-telegram-bale-publisher') . '</span></summary>';
+        echo '<p class="description">' . esc_html__('هر عدد فقط از ردیف‌های واقعی وضعیت محصول/تنوع همان پیام‌رسان و کانال‌های خودش در پایگاه‌داده و شناسه پیام راه دور محاسبه می‌شود؛ اعداد تلگرام و بله هرگز با هم ترکیب نمی‌شوند. برای دیدن فهرست فیلترشده روی هر عدد کلیک کنید.', 'woo-telegram-bale-publisher') . '</p>';
         echo '<div class="wctbp-grid-2 wctbp-provider-stat-grid">';
         foreach (Plugin::providers() as $provider) {
             $ps = $providerStats[$provider] ?? ['published' => 0, 'unpublished' => 0, 'needs_sync' => 0, 'error' => 0, 'needs_action' => 0, 'total' => 0];
             $providerLabel = Plugin::providerLabel($provider);
-            echo '<div class="wctbp-subpanel wctbp-provider-stat" data-provider="' . esc_attr($provider) . '">';
-            echo '<h3>' . esc_html($providerLabel) . '</h3><div class="wctbp-provider-stat-links">';
+            echo '<details class="wctbp-subpanel wctbp-provider-stat" data-provider="' . esc_attr($provider) . '" data-wctbp-section="provider-stat-' . esc_attr($provider) . '">';
+            echo '<summary class="wctbp-provider-stat-summary">';
+            echo '<span class="wctbp-provider-stat-title">' . esc_html($providerLabel) . '</span>';
+            echo '<span class="wctbp-provider-stat-compact">';
+            echo '<span class="wctbp-compact-stat wctbp-compact-success">' . esc_html(sprintf(
+                /* translators: %d: number of published messages. */
+                __('منتشرشده: %d', 'woo-telegram-bale-publisher'),
+                (int) $ps['published']
+            )) . '</span>';
+            echo '<span class="wctbp-compact-stat wctbp-compact-muted">' . esc_html(sprintf(
+                /* translators: %d: number of unpublished messages. */
+                __('منتشرنشده: %d', 'woo-telegram-bale-publisher'),
+                (int) $ps['unpublished']
+            )) . '</span>';
+            echo '<span class="wctbp-compact-stat wctbp-compact-warning">' . esc_html(sprintf(
+                /* translators: %d: number needing sync. */
+                __('نیازمند همگام‌سازی: %d', 'woo-telegram-bale-publisher'),
+                (int) $ps['needs_sync']
+            )) . '</span>';
+            echo '<span class="wctbp-compact-stat wctbp-compact-error">' . esc_html(sprintf(
+                /* translators: %d: number of errors. */
+                __('دارای خطا: %d', 'woo-telegram-bale-publisher'),
+                (int) $ps['error']
+            )) . '</span>';
+            echo '</span></summary>';
+            echo '<div class="wctbp-provider-stat-details">';
+            echo '<h2 class="wctbp-provider-stat-heading">' . esc_html($providerLabel) . '</h2><div class="wctbp-provider-stat-links">';
             $items = [
                 ['published', __('منتشرشده', 'woo-telegram-bale-publisher'), (int) $ps['published'], __('وضعیت منتشرشده با شناسه پیام راه دور معتبر', 'woo-telegram-bale-publisher'), ['provider' => $provider, 'state' => 'published'], 'success'],
                 ['unpublished', __('منتشرنشده', 'woo-telegram-bale-publisher'), (int) $ps['unpublished'], __('منتشرنشده یا حذف‌شده از کانال', 'woo-telegram-bale-publisher'), ['provider' => $provider, 'state' => 'unpublished'], 'muted'],
@@ -626,7 +758,28 @@ final class Admin
                     (int) $ps['needs_action']
                 )) . '</a></p>';
             }
-            echo '</div>';
+            // Per-destination breakdown: each channel's numbers come only
+            // from that channel's own rows.
+            $providerDestinations = Destinations::all(false, $provider);
+            echo '<h3>' . esc_html__('تفکیک کانال‌های این پیام‌رسان', 'woo-telegram-bale-publisher') . '</h3>';
+            if (!$providerDestinations) {
+                echo '<p class="wctbp-muted">' . esc_html__('هنوز کانالی برای این پیام‌رسان ثبت نشده است.', 'woo-telegram-bale-publisher') . '</p>';
+            } else {
+                echo '<div class="wctbp-table-wrap"><table class="widefat striped wctbp-table wctbp-table--responsive"><thead><tr>';
+                echo '<th>' . esc_html__('کانال', 'woo-telegram-bale-publisher') . '</th><th>' . esc_html__('منتشرشده', 'woo-telegram-bale-publisher') . '</th><th>' . esc_html__('منتشرنشده', 'woo-telegram-bale-publisher') . '</th><th>' . esc_html__('نیازمند همگام‌سازی', 'woo-telegram-bale-publisher') . '</th><th>' . esc_html__('دارای خطا', 'woo-telegram-bale-publisher') . '</th></tr></thead><tbody>';
+                foreach ($providerDestinations as $destination) {
+                    $ds = $destinationStats[(int) $destination->id] ?? ['published' => 0, 'unpublished' => 0, 'needs_sync' => 0, 'error' => 0, 'needs_action' => 0, 'total' => 0];
+                    echo '<tr>';
+                    echo '<td data-label="' . esc_attr__('کانال', 'woo-telegram-bale-publisher') . '">' . esc_html((string) $destination->label) . (((int) $destination->is_active === 1) ? '' : ' ' . wp_kses_post(self::badge(__('غیرفعال', 'woo-telegram-bale-publisher'), 'muted'))) . '</td>';
+                    echo '<td data-label="' . esc_attr__('منتشرشده', 'woo-telegram-bale-publisher') . '">' . esc_html((string) (int) $ds['published']) . '</td>';
+                    echo '<td data-label="' . esc_attr__('منتشرنشده', 'woo-telegram-bale-publisher') . '">' . esc_html((string) (int) $ds['unpublished']) . '</td>';
+                    echo '<td data-label="' . esc_attr__('نیازمند همگام‌سازی', 'woo-telegram-bale-publisher') . '">' . esc_html((string) (int) $ds['needs_sync']) . '</td>';
+                    echo '<td data-label="' . esc_attr__('دارای خطا', 'woo-telegram-bale-publisher') . '">' . esc_html((string) (int) $ds['error']) . '</td>';
+                    echo '</tr>';
+                }
+                echo '</tbody></table></div>';
+            }
+            echo '</div></details>';
         }
         echo '</div>';
         echo '<div class="wctbp-global-stats">';
@@ -635,18 +788,22 @@ final class Admin
             [__('کل انتشارها', 'woo-telegram-bale-publisher'), (int) ($statesSummary['total_publications'] ?? 0), ['state' => 'published'], __('تعداد پیام‌های منتشرشده با شناسه راه دور در همه کانال‌ها', 'woo-telegram-bale-publisher')],
             [__('عملیات در انتظار', 'woo-telegram-bale-publisher'), $pendingJobs, [], __('کارهای صف با وضعیت در انتظار یا در حال ارسال', 'woo-telegram-bale-publisher')],
             [__('عملیات نیازمند اقدام', 'woo-telegram-bale-publisher'), (int) ($statesSummary['needs_action'] ?? 0), ['state' => 'needs_action'], __('مواردی که همگام‌سازی خودکار آن‌ها متوقف و نیازمند تصمیم دستی مدیر است', 'woo-telegram-bale-publisher')],
+            [__('زمان‌بندی‌های فعال', 'woo-telegram-bale-publisher'), Schedules::countActive(), [], __('زمان‌بندی‌های در انتظار، در صف یا در حال اجرا', 'woo-telegram-bale-publisher')],
         ];
         foreach ($globalItems as [$label, $value, $args, $hint]) {
             $url = $args ? self::pageUrl('wctbp-products', $args) : self::pageUrl('wctbp-queue');
+            if ($label === __('زمان‌بندی‌های فعال', 'woo-telegram-bale-publisher')) {
+                $url = self::pageUrl('wctbp-schedules');
+            }
             echo '<a class="wctbp-global-stat" href="' . esc_url($url) . '" title="' . esc_attr($hint) . '"><span>' . esc_html($label) . '</span><strong>' . esc_html((string) $value) . '</strong><small>' . esc_html($hint) . '</small></a>';
         }
         echo '</div>';
-        echo '<details class="wctbp-definitions"><summary>' . esc_html__('تعریف دقیق شاخص‌ها و محدودیت‌ها', 'woo-telegram-bale-publisher') . '</summary><ul>';
+        echo '<details class="wctbp-definitions wctbp-section" data-wctbp-section="dashboard-definitions"><summary>' . esc_html__('تعریف دقیق شاخص‌ها و محدودیت‌ها', 'woo-telegram-bale-publisher') . '</summary><ul>';
         echo '<li>' . esc_html__('محصول ساده یک ردیف وضعیت دارد؛ محصول متغیر خودش مستقل منتشر نمی‌شود و هر تنوع جداگانه شمرده و منتشر می‌شود. متغیر بدون تنوع منتشر نمی‌شود.', 'woo-telegram-bale-publisher') . '</li>';
         echo '<li>' . esc_html__('وضعیت «نامشخص» یعنی پاسخ API مبهم بوده و هرگز خودکار تکرار نمی‌شود؛ «نیازمند بررسی» یعنی نتیجه پیش از توقف نیازمند بررسی است؛ «نیازمند اقدام دستی» یعنی ویرایش/رسانه رد شده و پیام قبلی حفظ شده و همگام‌سازی خودکار متوقف است.', 'woo-telegram-bale-publisher') . '</li>';
         echo '<li>' . esc_html__('کانال غیرفعال در آمار وضعیت‌ها می‌ماند اما انتشار در آن مسدود است. ردیف‌های مربوط به کانال حذف‌شده در آمار هر پیام‌رسان شمرده نمی‌شوند. محصول حذف‌شده/نامعتبر ممکن است ردیف تاریخی داشته باشد اما در فهرست محصولات قابل انتشار دیده نمی‌شود.', 'woo-telegram-bale-publisher') . '</li>';
         echo '</ul></details>';
-        echo '</section>';
+        echo '</details>';
 
         if (!$destinations) {
             echo '<div class="notice notice-warning wctbp-notice"><p>'
@@ -675,6 +832,7 @@ final class Admin
         }
         echo '</ol>';
         echo '<p class="wctbp-button-row"><a class="button button-primary" href="' . esc_url(self::pageUrl('wctbp-products')) . '">' . esc_html__('رفتن به محصولات', 'woo-telegram-bale-publisher') . '</a> '
+            . '<a class="button" href="' . esc_url(self::pageUrl('wctbp-schedules')) . '">' . esc_html__('زمان‌بندی انتشار', 'woo-telegram-bale-publisher') . '</a> '
             . '<a class="button" href="' . esc_url(self::pageUrl('wctbp-templates')) . '">' . esc_html__('مدیریت قالب‌ها', 'woo-telegram-bale-publisher') . '</a></p></section>';
 
         echo '<section class="wctbp-panel"><h2>' . esc_html__('وضعیت صف', 'woo-telegram-bale-publisher') . '</h2>';
@@ -724,8 +882,8 @@ final class Admin
             echo '<p class="wctbp-muted">' . esc_html__('رخدادی ثبت نشده است.', 'woo-telegram-bale-publisher') . '</p>';
             return;
         }
-        echo '<div class="wctbp-table-wrap"><table class="widefat striped wctbp-table"><thead><tr>';
-        echo '<th>' . esc_html__('زمان (UTC)', 'woo-telegram-bale-publisher') . '</th><th>' . esc_html__('شدت', 'woo-telegram-bale-publisher') . '</th><th>' . esc_html__('رخداد', 'woo-telegram-bale-publisher') . '</th><th>' . esc_html__('پیام', 'woo-telegram-bale-publisher') . '</th><th>' . esc_html__('مرجع', 'woo-telegram-bale-publisher') . '</th>';
+        echo '<div class="wctbp-table-wrap"><table class="widefat striped wctbp-table wctbp-table--responsive"><thead><tr>';
+        echo '<th>' . esc_html__('زمان (تهران)', 'woo-telegram-bale-publisher') . '</th><th>' . esc_html__('شدت', 'woo-telegram-bale-publisher') . '</th><th>' . esc_html__('رخداد', 'woo-telegram-bale-publisher') . '</th><th>' . esc_html__('پیام', 'woo-telegram-bale-publisher') . '</th><th>' . esc_html__('مرجع', 'woo-telegram-bale-publisher') . '</th>';
         echo '</tr></thead><tbody>';
         $severityTone = ['info' => 'info', 'warning' => 'warning', 'error' => 'error'];
         foreach ($events as $event) {
@@ -740,11 +898,11 @@ final class Admin
             }
             $severity = (string) $event->severity;
             echo '<tr>';
-            echo '<td dir="ltr" class="wctbp-nowrap">' . esc_html((string) $event->created_at) . '</td>';
-            echo '<td>' . wp_kses_post(self::badge(self::severityLabel($severity), $severityTone[$severity] ?? 'neutral')) . '</td>';
-            echo '<td>' . esc_html(self::eventLabel((string) $event->event)) . '</td>';
-            echo '<td>' . esc_html((string) ($event->message ?? '')) . '</td>';
-            echo '<td>' . esc_html($refs ? implode(' · ', $refs) : '—') . '</td>';
+            echo '<td data-label="' . esc_attr__('زمان (تهران)', 'woo-telegram-bale-publisher') . '" class="wctbp-nowrap">' . wp_kses_post(self::dateTimeHtml((string) $event->created_at)) . '</td>';
+            echo '<td data-label="' . esc_attr__('شدت', 'woo-telegram-bale-publisher') . '">' . wp_kses_post(self::badge(self::severityLabel($severity), $severityTone[$severity] ?? 'neutral')) . '</td>';
+            echo '<td data-label="' . esc_attr__('رخداد', 'woo-telegram-bale-publisher') . '">' . esc_html(self::eventLabel((string) $event->event)) . '</td>';
+            echo '<td data-label="' . esc_attr__('پیام', 'woo-telegram-bale-publisher') . '">' . esc_html((string) ($event->message ?? '')) . '</td>';
+            echo '<td data-label="' . esc_attr__('مرجع', 'woo-telegram-bale-publisher') . '">' . esc_html($refs ? implode(' · ', $refs) : '—') . '</td>';
             echo '</tr>';
         }
         echo '</tbody></table></div>';

@@ -113,22 +113,26 @@ final class Admin_Settings
         echo '<div class="wctbp-grid-2">';
         echo '<section class="wctbp-panel"><h2>' . esc_html__('وضعیت محیط و امنیت', 'woo-telegram-bale-publisher') . '</h2>';
         self::renderEnvironmentTable();
-        echo '<p class="wctbp-muted">' . esc_html__('توکن ربات‌ها با کلید مشتق‌شده از AUTH_KEY و کتابخانه Sodium رمزنگاری می‌شود و در هیچ صفحه، گزارش، لاگ یا URL نمایش داده نمی‌شود. متن خطاهای API پیش از ذخیره/نمایش پاک‌سازی می‌شوند.', 'woo-telegram-bale-publisher') . '</p>';
+        echo '<p class="wctbp-muted">' . esc_html__('توکن ربات‌ها و رمز Worker با کلید مشتق‌شده از AUTH_KEY و کتابخانه Sodium رمزنگاری می‌شوند و در هیچ صفحه، گزارش، لاگ یا URL نمایش داده نمی‌شوند.', 'woo-telegram-bale-publisher') . '</p>';
+        echo '<details class="wctbp-section" data-wctbp-section="settings-security-details"><summary>' . esc_html__('توضیح کامل امنیت و دامنه قابلیت‌ها', 'woo-telegram-bale-publisher') . '</summary>';
+        echo '<p class="wctbp-muted">' . esc_html__('متن خطاهای API پیش از ذخیره/نمایش پاک‌سازی می‌شوند و گواهی SSL در همه درخواست‌ها (از جمله مسیر Worker و پراکسی وردپرس) همیشه اعتبارسنجی می‌شود.', 'woo-telegram-bale-publisher') . '</p>';
         echo '<h3>' . esc_html__('دامنه قابلیت‌های افزونه', 'woo-telegram-bale-publisher') . '</h3><ul class="wctbp-list">';
         foreach ([
             __('منبع قیمت/محصول/موجودی فقط ووکامرس (بدون قیمت کانال یا کمپین)', 'woo-telegram-bale-publisher'),
             __('چند کانال مستقل تلگرام و بله با توکن رمزنگاری‌شده و تست واقعی اتصال', 'woo-telegram-bale-publisher'),
+            __('مسیرهای اتصال تلگرام: مستقیم، Cloudflare Worker شخصی مشتری، یا پراکسی HTTP استاندارد وردپرس؛ بله مستقل و همیشه مستقیم', 'woo-telegram-bale-publisher'),
+            __('زمان‌بندی مستقل انتشار تلگرام و بله با تاریخ شمسی به وقت تهران روی همان صف Action Scheduler/WP-Cron', 'woo-telegram-bale-publisher'),
             __('صف پایدار با جلوگیری از ارسال تکراری، قفل، مهلت مالکیت، تلاش مجدد کنترل‌شده و توقف روی نتیجه نامشخص', 'woo-telegram-bale-publisher'),
             __('انتشار/ویرایش/توقف/انتشار مجدد، وضعیت هر محصول×کانال، تاریخچه و گزارش‌های پاک‌سازی‌شده', 'woo-telegram-bale-publisher'),
             __('قالب‌ها، شخصی‌سازی، عکس/ویدیو و کپشن، عملیات گروهی دسته‌ای و مهاجرت خواندنی یک‌باره', 'woo-telegram-bale-publisher'),
         ] as $feature) {
             echo '<li>' . esc_html($feature) . '</li>';
         }
-        echo '</ul></section>';
+        echo '</ul></details></section>';
 
         echo '<div class="wctbp-stack">';
         echo '<section class="wctbp-panel"><h2>' . esc_html__('حذف داده هنگام حذف افزونه (Uninstall)', 'woo-telegram-bale-publisher') . '</h2>';
-        echo '<p>' . esc_html__('پیش‌فرض «خیر» است. در حالت «بله»، Uninstall فقط جدول‌ها، Optionها، Transientها، متاها و زمان‌بندی‌های همین افزونه را حذف می‌کند و هیچ‌گاه به داده‌های osh_* یا محصول دیگر دست نمی‌زند.', 'woo-telegram-bale-publisher') . '</p>';
+        echo '<p class="wctbp-warning">' . esc_html__('هشدار: فقط در صورت انتخاب صریح «بله» و علامت‌زدن تأیید، حذف افزونه همه جدول‌ها و داده‌های این افزونه (از جمله زمان‌بندی‌ها) را برای همیشه پاک می‌کند. پیش‌فرض «خیر» است.', 'woo-telegram-bale-publisher') . '</p>';
         echo '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '">';
         echo '<input type="hidden" name="action" value="wctbp_save_settings">';
         Admin::nonceField('wctbp_save_settings');
@@ -137,22 +141,30 @@ final class Admin_Settings
         submit_button(__('ذخیره تنظیمات', 'woo-telegram-bale-publisher'), 'secondary', 'submit', false);
         echo '</form>';
         echo '<p>' . wp_kses_post($deleteYes ? Admin::badge(__('حذف داده در Uninstall فعال است', 'woo-telegram-bale-publisher'), 'warning') : Admin::badge(__('داده‌ها در Uninstall حفظ می‌شوند', 'woo-telegram-bale-publisher'), 'success')) . '</p>';
+        echo '<details class="wctbp-section" data-wctbp-section="settings-uninstall-details"><summary>' . esc_html__('توضیح دقیق حذف داده در Uninstall', 'woo-telegram-bale-publisher') . '</summary>';
+        echo '<p>' . esc_html__('در حالت «بله»، Uninstall فقط جدول‌ها، Optionها، Transientها، متاها و زمان‌بندی‌های همین افزونه را حذف می‌کند و هیچ‌گاه به داده‌های osh_* یا محصول دیگر دست نمی‌زند.', 'woo-telegram-bale-publisher') . '</p></details>';
         echo '</section>';
 
-        echo '<section class="wctbp-panel"><h2>' . esc_html__('پشتیبان‌گیری و بازگردانی', 'woo-telegram-bale-publisher') . '</h2><ul class="wctbp-list">';
+        echo '<details class="wctbp-panel wctbp-section" data-wctbp-section="settings-backup" open><summary class="wctbp-section-summary"><span class="wctbp-section-title">' . esc_html__('پشتیبان‌گیری و بازگردانی', 'woo-telegram-bale-publisher') . '</span></summary><ul class="wctbp-list">';
         echo '<li>' . esc_html__('پیش از هر به‌روزرسانی از پایگاه‌داده و پوشه wp-content پشتیبان کامل بگیرید.', 'woo-telegram-bale-publisher') . '</li>';
-        echo '<li>' . esc_html__('ارتقای اسکیما در نسخه ۱.۳.۰ داده‌های موجود را حفظ می‌کند: مقصدها، توکن‌های رمزنگاری‌شده، وضعیت‌ها، صف، تاریخچه و قالب‌های سفارشی دست‌نخورده می‌مانند و ستون‌های تازه با مقادیر امن افزوده می‌شوند.', 'woo-telegram-bale-publisher') . '</li>';
+        echo '<li>' . esc_html(sprintf(
+            /* translators: %s: plugin version in Persian digits. */
+            __('ارتقای اسکیما در نسخه %s داده‌های موجود را حفظ می‌کند: مقصدها، توکن‌های رمزنگاری‌شده، وضعیت‌ها، صف، تاریخچه، زمان‌بندی‌ها و قالب‌های سفارشی دست‌نخورده می‌مانند و جدول/ستون‌های تازه بدون حذف داده افزوده می‌شوند.', 'woo-telegram-bale-publisher'),
+            Dates::toPersianDigits(WCTBP_VERSION)
+        )) . '</li>';
+        echo '<li>' . esc_html__('جدول جدید زمان‌بندی‌ها (wctbp_schedules) در نسخه ۱.۴.۰ به‌صورت افزایشی ساخته می‌شود؛ هیچ پیام منتشرشده یا رکورد تاریخچه‌ای حذف نمی‌شود.', 'woo-telegram-bale-publisher') . '</li>';
         echo '<li>' . esc_html__('برای بازگردانی به نسخه قبلی: افزونه را غیرفعال کنید، فایل‌های افزونه و پایگاه‌داده را از پشتیبان جایگزین کنید و کش را پاک کنید. گزینه داده‌های مستقل wctbp_* در این افزونه با پیشوند جدا ذخیره می‌شود.', 'woo-telegram-bale-publisher') . '</li>';
         echo '<li>' . esc_html__('برای مهاجرت از داده‌های قدیمی osh_* یا عیب‌یابی، به صفحه «مهاجرت و عیب‌یابی» بروید.', 'woo-telegram-bale-publisher') . ' <a href="' . esc_url(Admin::pageUrl('wctbp-migration')) . '">' . esc_html__('مهاجرت و عیب‌یابی', 'woo-telegram-bale-publisher') . '</a></li>';
-        echo '</ul></section>';
+        echo '</ul></details>';
 
-        echo '<section class="wctbp-panel"><h2>' . esc_html__('راهنمای کوتاه Cutover', 'woo-telegram-bale-publisher') . '</h2><ol class="wctbp-steps">';
+        echo '<details class="wctbp-panel wctbp-section" data-wctbp-section="settings-cutover" open><summary class="wctbp-section-summary"><span class="wctbp-section-title">' . esc_html__('راهنمای کوتاه Cutover', 'woo-telegram-bale-publisher') . '</span></summary><ol class="wctbp-steps">';
         echo '<li>' . esc_html__('از پایگاه‌داده و فایل‌ها پشتیبان کامل بگیرید.', 'woo-telegram-bale-publisher') . '</li>';
         echo '<li>' . esc_html__('افزونه قدیمی سازگار را غیرفعال کنید (نه حذف) و مطمئن شوید گزینه حذف داده آن خیر است.', 'woo-telegram-bale-publisher') . '</li>';
         echo '<li>' . esc_html__('مهاجرت خواندنی یک‌باره این افزونه را اجرا کنید؛ پیش‌نیاز سخت غیرفعال بودن افزونه قدیمی است.', 'woo-telegram-bale-publisher') . '</li>';
-        echo '<li>' . esc_html__('کانال‌ها را تست اتصال کنید؛ وضعیت Verified قدیمی عمداً منتقل نمی‌شود.', 'woo-telegram-bale-publisher') . '</li>';
+        echo '<li>' . esc_html__('کانال‌ها را تست اتصال کنید؛ وضعیت Verified قدیمی عمداً منتقل نمی‌شود. برای کانال تلگرام در صورت نیاز مسیر اتصال (مستقیم/Worker/پراکسی وردپرس) را انتخاب و دوباره تست کنید.', 'woo-telegram-bale-publisher') . '</li>';
         echo '<li>' . esc_html__('صف‌ها/وظیفه‌های قدیمی ناتمام فقط به‌عنوان تاریخچه/نیازمند بررسی منتقل می‌شوند و هرگز ادامه نمی‌یابند.', 'woo-telegram-bale-publisher') . '</li>';
-        echo '</ol></section>';
+        echo '<li>' . esc_html__('در صورت استفاده از زمان‌بندی انتشار، صفحه «زمان‌بندی انتشار» را بررسی کنید؛ زمان‌بندی‌های جدید به وقت تهران ثبت و با همان Action Scheduler/WP-Cron اجرا می‌شوند.', 'woo-telegram-bale-publisher') . '</li>';
+        echo '</ol></details>';
         echo '</div></div></div>';
     }
 
@@ -162,6 +174,14 @@ final class Admin_Settings
         $preflight = Migration::preflight();
         $migration = $preflight['migration'];
         $migrationStatus = (string) ($migration['status'] ?? 'idle');
+        $migrationStatusLabels = [
+            'idle' => __('شروع‌نشده', 'woo-telegram-bale-publisher'),
+            'running' => __('در حال اجرا', 'woo-telegram-bale-publisher'),
+            'completed' => __('تکمیل‌شده', 'woo-telegram-bale-publisher'),
+            'failed' => __('ناموفق', 'woo-telegram-bale-publisher'),
+            'paused' => __('متوقف‌شده', 'woo-telegram-bale-publisher'),
+        ];
+        $migrationStatusLabel = $migrationStatusLabels[$migrationStatus] ?? $migrationStatus;
         echo '<div class="wrap wctbp-wrap">';
         Admin::renderNotices();
         Admin::pageHeader(
@@ -169,9 +189,9 @@ final class Admin_Settings
             __('ابزارهای تشخیصی و مهاجرت خواندنی یک‌باره از داده‌های قدیمی؛ هیچ ردیفی در جدول‌های قدیمی تغییر یا حذف نمی‌شود.', 'woo-telegram-bale-publisher')
         );
 
-        echo '<section class="wctbp-panel"><h2>' . esc_html__('تشخیص محیط', 'woo-telegram-bale-publisher') . '</h2>';
+        echo '<details class="wctbp-panel wctbp-section" data-wctbp-section="migration-environment" open><summary class="wctbp-section-summary"><span class="wctbp-section-title">' . esc_html__('تشخیص محیط', 'woo-telegram-bale-publisher') . '</span></summary>';
         self::renderEnvironmentTable();
-        echo '<div class="wctbp-troubleshoot"><h3>' . esc_html__('مشکلات رایج و راه‌حل', 'woo-telegram-bale-publisher') . '</h3><dl>';
+        echo '<details class="wctbp-section" data-wctbp-section="migration-faq"><summary>' . esc_html__('مشکلات رایج و راه‌حل', 'woo-telegram-bale-publisher') . '</summary><div class="wctbp-troubleshoot"><dl>';
         $faq = [
             [
                 __('کانال «نیازمند اتصال مجدد» است', 'woo-telegram-bale-publisher'),
@@ -193,13 +213,21 @@ final class Admin_Settings
                 __('دکمه شیشه‌ای نمایش داده نمی‌شود', 'woo-telegram-bale-publisher'),
                 __('در تلگرام و بله دکمه پشتیبانی می‌شود، اما اگر قالب یا کپشن شخصی شامل {link} یا نشانی محصول باشد، همان یک لینک متنی کوتاه نمایش داده می‌شود تا مسیر خرید تکراری نباشد.', 'woo-telegram-bale-publisher'),
             ],
+            [
+                __('اتصال تلگرام از طریق Cloudflare Worker یا پراکسی HTTP وردپرس برقرار نمی‌شود', 'woo-telegram-bale-publisher'),
+                __('برای حالت Worker، نشانی HTTPS بدون query/fragment، رمز مشترک حداقل ۱۶ کاراکتری و متغیر WCTBP_RELAY_SECRET در خود Worker را بررسی کنید و سپس «تست اتصال واقعی» را بزنید. برای حالت پراکسی وردپرس، ثابت‌های WP_PROXY_HOST و WP_PROXY_PORT را در wp-config.php تنظیم کنید و مطمئن شوید api.telegram.org در WP_PROXY_BYPASS_HOSTS نیست. کانال‌های بله مستقل‌اند و همیشه مستقیم به API بله وصل می‌شوند.', 'woo-telegram-bale-publisher'),
+            ],
+            [
+                __('زمان‌بندی انتشار اجرا نمی‌شود', 'woo-telegram-bale-publisher'),
+                __('در صفحه «زمان‌بندی انتشار» وضعیت و علت خطای هر زمان‌بندی را ببینید. کانال باید فعال و اتصال آن سالم باشد، محصول در ووکامرس «منتشرشده» باشد و زمان به وقت تهران در آینده ثبت شده باشد. زمان‌بندی‌ها با همان صف و Action Scheduler/WP-Cron اجرا می‌شوند؛ اگر Action Scheduler در دسترس نبود WP-Cron به‌کار می‌رود. زمان‌بندی‌های لغوشده یا ویرایش‌شده کار قبلی را اجرا نمی‌کنند و نتیجه‌های نامشخص هرگز خودکار تکرار نمی‌شوند.', 'woo-telegram-bale-publisher'),
+            ],
         ];
         foreach ($faq as [$question, $answer]) {
             echo '<dt>' . esc_html($question) . '</dt><dd>' . esc_html($answer) . '</dd>';
         }
-        echo '</dl></div></section>';
+        echo '</dl></div></details></details>';
 
-        echo '<section class="wctbp-panel" id="wctbp-migration"><h2>' . esc_html__('Wizard مهاجرت یک‌باره از داده قدیمی (فقط خواندنی)', 'woo-telegram-bale-publisher') . '</h2>';
+        echo '<details class="wctbp-panel wctbp-section" id="wctbp-migration" data-wctbp-section="migration-wizard" open><summary class="wctbp-section-summary"><span class="wctbp-section-title">' . esc_html__('Wizard مهاجرت یک‌باره از داده قدیمی (فقط خواندنی)', 'woo-telegram-bale-publisher') . '</span></summary>';
         echo '<p>' . esc_html__('مهاجرت فقط SELECT از جدول‌های قدیمی osh_* انجام می‌دهد و هیچ ردیفی را تغییر/حذف نمی‌کند. همه رکوردهای منتقل‌شده legacy_id یکتا دارند؛ اجرای مجدد یا قطع و ادامه، رکورد تکراری نمی‌سازد. رازها در گزارش چاپ نمی‌شوند.', 'woo-telegram-bale-publisher') . '</p>';
         if (!empty($preflight['legacy_plugin_active'])) {
             echo '<div class="notice notice-error inline"><p>' . esc_html__('افزونه قدیمی سازگار فعال است. پیش از مهاجرت آن را غیرفعال کنید (نه حذف) تا دو موتور قیمت/صف هم‌زمان عمل نکنند.', 'woo-telegram-bale-publisher') . '</p></div>';
@@ -218,12 +246,12 @@ final class Admin_Settings
         }
         echo '</tbody></table></div>';
 
-        echo '<div class="wctbp-migration-status"><p>' . esc_html__('وضعیت Wizard: ', 'woo-telegram-bale-publisher') . '<strong>' . esc_html($migrationStatus) . '</strong>';
+        echo '<div class="wctbp-migration-status"><p>' . esc_html__('وضعیت Wizard: ', 'woo-telegram-bale-publisher') . '<strong>' . esc_html($migrationStatusLabel) . '</strong>';
         if (!empty($migration['started_at'])) {
-            echo ' · ' . esc_html__('شروع: ', 'woo-telegram-bale-publisher') . '<span dir="ltr">' . esc_html((string) $migration['started_at']) . '</span>';
+            echo ' · ' . esc_html__('شروع: ', 'woo-telegram-bale-publisher') . wp_kses_post(Admin::dateTimeHtml((string) $migration['started_at']));
         }
         if (!empty($migration['finished_at'])) {
-            echo ' · ' . esc_html__('پایان: ', 'woo-telegram-bale-publisher') . '<span dir="ltr">' . esc_html((string) $migration['finished_at']) . '</span>';
+            echo ' · ' . esc_html__('پایان: ', 'woo-telegram-bale-publisher') . wp_kses_post(Admin::dateTimeHtml((string) $migration['finished_at']));
         }
         echo '</p>';
         $steps = (array) ($migration['steps'] ?? []);
@@ -245,6 +273,6 @@ final class Admin_Settings
             echo '<button class="button button-primary" ' . (!empty($preflight['legacy_plugin_active']) ? 'disabled' : '') . '>' . ($migrationStatus === 'running' ? esc_html__('اجرای دسته بعدی مهاجرت', 'woo-telegram-bale-publisher') : esc_html__('شروع / اجرای مهاجرت', 'woo-telegram-bale-publisher')) . '</button>';
             echo '</form>';
         }
-        echo '</section></div>';
+        echo '</details></div>';
     }
 }

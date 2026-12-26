@@ -498,7 +498,9 @@ final class MigrationTest extends StatefulTestCase
         Install::maybeUpgrade();
 
         $this->assertSame(WCTBP_DB_VERSION, (string) get_option(Install::DB_OPTION));
-        $this->assertSame('1.2.0', WCTBP_DB_VERSION);
+        $this->assertSame('1.3.0', WCTBP_DB_VERSION);
+        $schedulesTable = Plugin::table('schedules');
+        $this->assertSame($schedulesTable, (string) $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $schedulesTable)), 'upgrade must add the schedules table without dropping existing data');
 
         foreach (['product_fingerprint', 'previous_remote_message_id', 'previous_operation_id', 'needs_action_reason'] as $column) {
             $col = $wpdb->get_results($wpdb->prepare("SHOW COLUMNS FROM {$stateTable} LIKE %s", $column));
@@ -542,6 +544,27 @@ final class MigrationTest extends StatefulTestCase
         $this->assertNotEmpty($indexes, 'upgrade must create the unique operation_id index');
         $this->assertSame(0, (int) $indexes[0]->Non_unique);
 
+        // A schedule created on the new schema survives a repeated upgrade.
+        $now = '2026-12-26 12:00:00';
+        $wpdb->insert($schedulesTable, [
+            'schedule_key' => 'sch_upgrade_preserve_0000000000000000',
+            'destination_id' => $destId,
+            'provider' => 'telegram',
+            'product_id' => 101,
+            'variation_id' => 0,
+            'template_id' => 0,
+            'run_at' => '2026-12-27 12:00:00',
+            'status' => 'scheduled',
+            'active_key' => 'dest:' . $destId . ':prod:101:var:0',
+            'job_id' => 0,
+            'result_code' => '',
+            'last_error' => null,
+            'last_run_at' => null,
+            'created_by' => 0,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ], ['%s', '%d', '%s', '%d', '%d', '%d', '%s', '%s', '%s', '%d', '%s', '%s', '%s', '%d', '%s', '%s']);
+
         // Existing operation IDs are never reassigned on a repeated upgrade.
         $before = $wpdb->get_results("SELECT id, operation_id FROM {$jobsTable} ORDER BY id ASC", ARRAY_A);
         update_option(Install::DB_OPTION, '1.1.0', false);
@@ -549,6 +572,10 @@ final class MigrationTest extends StatefulTestCase
         $after = $wpdb->get_results("SELECT id, operation_id FROM {$jobsTable} ORDER BY id ASC", ARRAY_A);
         $this->assertSame($before, $after);
         $this->assertSame(WCTBP_DB_VERSION, (string) get_option(Install::DB_OPTION));
+        $keptSchedule = $wpdb->get_row($wpdb->prepare("SELECT * FROM {$schedulesTable} WHERE schedule_key = %s", 'sch_upgrade_preserve_0000000000000000'));
+        $this->assertNotNull($keptSchedule, 'repeated upgrade must preserve schedule rows');
+        $this->assertSame('scheduled', $keptSchedule->status);
+        $this->assertSame('2026-12-27 12:00:00', $keptSchedule->run_at);
     }
 
     public function testMigrationRefusesToRunWhileLegacyPluginIsActive(): void

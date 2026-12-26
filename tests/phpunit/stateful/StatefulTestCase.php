@@ -38,7 +38,7 @@ abstract class StatefulTestCase extends TestCase
     protected function resetWorld(): void
     {
         global $wpdb;
-        foreach (['events', 'tasks', 'jobs', 'product_state', 'templates', 'destinations'] as $table) {
+        foreach (['events', 'tasks', 'jobs', 'product_state', 'templates', 'destinations', 'schedules'] as $table) {
             $wpdb->query('DROP TABLE IF EXISTS ' . Plugin::table($table));
         }
         $this->dropLegacyTables();
@@ -60,7 +60,7 @@ abstract class StatefulTestCase extends TestCase
 
     protected function resetLegacy(): void
     {
-        foreach (['wctbp_process_job', 'wctbp_process_task', 'wctbp_recover', 'osh_process_task', 'osh_publish_job'] as $hook) {
+        foreach (['wctbp_process_job', 'wctbp_process_task', 'wctbp_recover', 'wctbp_reconcile', 'wctbp_run_schedule', 'osh_process_task', 'osh_publish_job'] as $hook) {
             wp_clear_scheduled_hook($hook);
         }
         if (function_exists('as_unschedule_all_actions')) {

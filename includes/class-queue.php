@@ -523,6 +523,7 @@ final class Queue
             }
             /* translators: %s: human-readable result label returned by the provider. */
             Events::log('job_success', 'info', sprintf(__('کار صف با نتیجه %s انجام شد.', 'woo-telegram-bale-publisher'), Admin::resultCodeLabel($resultCode !== '' ? $resultCode : 'ok')), $eventContext);
+            Schedules::syncFromJob($jobId, 'success', $resultCode !== '' ? $resultCode : 'ok', '');
 
             // If the product changed while the request was in flight, queue one follow-up sync.
             if (
@@ -633,6 +634,7 @@ final class Queue
                 ? __('نتیجه کار نامشخص است؛ ارسال مجدد خودکار انجام نمی‌شود: ', 'woo-telegram-bale-publisher')
                 : __('کار صف ناموفق بود: ', 'woo-telegram-bale-publisher')) . $error;
         Events::log($eventName, 'error', $eventMessage, $eventContext);
+        Schedules::syncFromJob($jobId, $final, $resultCode !== '' ? $resultCode : ($needsAction ? 'needs_action' : $final), $error);
         if ($needsAction) {
             do_action('wctbp_needs_action', (int) $job->destination_id, $productId, $variationId, $error, $eventContext);
         }
@@ -797,6 +799,7 @@ final class Queue
                     'variation_id' => (int) $job->variation_id,
                     'operation_id' => (string) ($job->operation_id ?? ''),
                 ]);
+                Schedules::syncFromJob($jobId, 'unknown', 'lease_expired', $message);
             } finally {
                 self::releaseLock($jobLock);
             }
@@ -842,6 +845,9 @@ final class Queue
                 wp_schedule_single_event(time() + 300, 'wctbp_reconcile');
             }
         }
+
+        // Stale schedule workers become failed (never auto-retried).
+        Schedules::recoverStale(600);
     }
 
     public static function acquireLock(string $name, int $timeout = 5): bool

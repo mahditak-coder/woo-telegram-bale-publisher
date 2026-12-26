@@ -34,6 +34,30 @@ abstract class Provider
     public const TEXT_LIMIT = 4096;
     public const CAPTION_LIMIT = 1024;
 
+    /** @var array<string, mixed> Per-destination transport route (Telegram only). */
+    protected array $route = [];
+
+    /**
+     * Returns a provider instance bound to the transport route of a concrete
+     * destination, so every request (send/edit/editMedia/delete/test) uses
+     * the route selected for that Telegram channel. Bale stays direct.
+     */
+    public function forDestination(object $destination): static
+    {
+        $clone = clone $this;
+        $clone->route = $this->routeForDestination($destination);
+        return $clone;
+    }
+
+    /** @return array<string, mixed> */
+    protected function routeForDestination(object $destination): array
+    {
+        if ($this->key() !== 'telegram') {
+            return ['provider' => $this->key(), 'mode' => Transport::ROUTE_DIRECT];
+        }
+        return Destinations::routeContext($destination);
+    }
+
     /** @return array<int, string> */
     public function mediaModes(): array
     {
@@ -68,6 +92,7 @@ abstract class Provider
         if ($token === '') {
             return ['ok' => false, 'status' => 'needs_reconnect', 'message' => __('توکن ذخیره‌شده قابل رمزگشایی نیست؛ توکن را دوباره وارد کنید.', 'woo-telegram-bale-publisher')];
         }
+        $this->route = $this->routeForDestination($destination);
         $me = $this->apiGet($token, 'getMe');
         if (empty($me['ok'])) {
             return ['ok' => false, 'status' => 'failed', 'message' => (string) $me['error']];
@@ -81,6 +106,12 @@ abstract class Provider
         $chatTitle = is_scalar($chat['result']['title'] ?? null) ? (string) $chat['result']['title'] : $chatId;
         /* translators: 1: bot username, 2: destination chat title. */
         $message = sprintf(__('اتصال برقرار شد؛ ربات «%1$s» و مقصد «%2$s» شناسایی شدند.', 'woo-telegram-bale-publisher'), (string) ($me['result']['username'] ?? $botId), $chatTitle);
+        $mode = (string) ($this->route['mode'] ?? Transport::ROUTE_DIRECT);
+        if ($this->key() === 'telegram' && $mode !== Transport::ROUTE_DIRECT) {
+            $message .= ' ' . ($mode === Transport::ROUTE_WORKER
+                ? __('مسیر استفاده‌شده: Cloudflare Worker شخصی (getMe از طریق Worker پاسخ داد).', 'woo-telegram-bale-publisher')
+                : __('مسیر استفاده‌شده: پراکسی HTTP استاندارد وردپرس (getMe از طریق پراکسی پاسخ داد).', 'woo-telegram-bale-publisher'));
+        }
         if ($botId > 0 && $this->supports('get_chat_member')) {
             $member = $this->apiGet($token, 'getChatMember', ['chat_id' => $chatId, 'user_id' => $botId]);
             if (!empty($member['ok'])) {
@@ -107,7 +138,7 @@ abstract class Provider
     /** @return array{ok:bool, result:array, error?:string, unsupported?:bool} */
     protected function apiGet(string $token, string $method, array $query = []): array
     {
-        $response = Transport::request('GET', $this->endpoint($token, $method), $query, 15, $token);
+        $response = Transport::request('GET', $this->endpoint($token, $method), $query, 15, $token, $this->route);
         if ($response['transport_error'] !== '') {
             return ['ok' => false, 'result' => [], 'error' => $response['transport_error']];
         }
@@ -209,10 +240,11 @@ abstract class Provider
                     'photo',
                     $multipartFile,
                     $timeout,
-                    $token
+                    $token,
+                    $this->route
                 );
             }
-            return Transport::request('POST', $this->endpoint($token, $method), $fields, $timeout, $token);
+            return Transport::request('POST', $this->endpoint($token, $method), $fields, $timeout, $token, $this->route);
         };
         $result = $this->classify($transmit($body), false, $token);
         if (empty($result['ok']) && $markup !== '' && $this->definitiveButtonFailure($result)) {
@@ -272,7 +304,7 @@ abstract class Provider
         if ($markup !== '') {
             $body['reply_markup'] = $markup;
         }
-        $result = $this->classify(Transport::request('POST', $this->endpoint($token, $method), $body, 20, $token), true, $token, $remoteId);
+        $result = $this->classify(Transport::request('POST', $this->endpoint($token, $method), $body, 20, $token, $this->route), true, $token, $remoteId);
         if (empty($result['ok']) && $markup !== '' && $this->definitiveButtonFailure($result)) {
             unset($body['reply_markup']);
             $fallbackText = trim($fallbackText);
@@ -286,7 +318,7 @@ abstract class Provider
                     }
                 }
             }
-            $retry = $this->classify(Transport::request('POST', $this->endpoint($token, $method), $body, 20, $token), true, $token, $remoteId);
+            $retry = $this->classify(Transport::request('POST', $this->endpoint($token, $method), $body, 20, $token, $this->route), true, $token, $remoteId);
             if (!empty($retry['ok'])) {
                 $retry['button_fallback'] = true;
             }
@@ -378,9 +410,9 @@ abstract class Provider
         }
         $transmit = function (array $input) use ($token, $upload, $file): array {
             if ($upload) {
-                return Transport::multipart($this->endpoint($token, 'editMessageMedia'), $input, 'photo', $file, 30, $token);
+                return Transport::multipart($this->endpoint($token, 'editMessageMedia'), $input, 'photo', $file, 30, $token, $this->route);
             }
-            return Transport::request('POST', $this->endpoint($token, 'editMessageMedia'), $input, 25, $token);
+            return Transport::request('POST', $this->endpoint($token, 'editMessageMedia'), $input, 25, $token, $this->route);
         };
         $result = $this->classify($transmit($fields), true, $token, $remoteId);
         if (empty($result['ok']) && $markup !== '' && $this->definitiveButtonFailure($result)) {
@@ -408,7 +440,7 @@ abstract class Provider
         $response = Transport::request('POST', $this->endpoint($token, 'deleteMessage'), [
             'chat_id' => $chatId,
             'message_id' => $remoteId,
-        ], 20, $token);
+        ], 20, $token, $this->route);
         $result = $this->classify($response, false, $token, $remoteId);
         if (empty($result['ok']) && !empty($result['definitive'])) {
             $error = (string) ($result['error'] ?? '');

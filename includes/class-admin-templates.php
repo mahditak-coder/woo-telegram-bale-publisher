@@ -659,7 +659,7 @@ final class Admin_Templates
         echo '</section>';
 
         // Shared provider settings separated from per-template editing.
-        echo '<section class="wctbp-panel"><h2>' . esc_html__('تنظیمات مشترک پیام ({cta})', 'woo-telegram-bale-publisher') . '</h2>';
+        echo '<details class="wctbp-panel wctbp-section" data-wctbp-section="templates-shared-settings" open><summary class="wctbp-section-summary"><span class="wctbp-section-title">' . esc_html__('تنظیمات مشترک پیام ({cta})', 'woo-telegram-bale-publisher') . '</span></summary>';
         echo '<p class="wctbp-muted">' . esc_html__('در تلگرام و بله دکمه شیشه‌ای پشتیبانی می‌شود؛ مسیر اصلی خرید فقط دکمه است و لینک متنی تکراری اضافه نمی‌شود. اگر قالب یا کپشن شامل {link} باشد، همان یک لینک متنی کوتاه نمایش داده می‌شود و دکمه اضافه نمی‌شود.', 'woo-telegram-bale-publisher') . '</p>';
         echo '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '" class="wctbp-form">';
         echo '<input type="hidden" name="action" value="wctbp_save_template_settings">';
@@ -668,11 +668,11 @@ final class Admin_Templates
         echo '<textarea id="wctbp-cta" name="cta" rows="3" class="large-text" maxlength="500">' . esc_textarea(Templates::ctaText()) . '</textarea>';
         echo '<p class="description">' . esc_html__('اگر خالی بماند، متن پیش‌فرض استفاده می‌شود. حداکثر ۵۰۰ کاراکتر.', 'woo-telegram-bale-publisher') . '</p>';
         submit_button(__('ذخیره متن دعوت', 'woo-telegram-bale-publisher'), 'secondary', 'submit', false);
-        echo '</form></section>';
+        echo '</form></details>';
         echo '</div></div>';
 
         // Registered templates.
-        echo '<section class="wctbp-panel"><div class="wctbp-panel-head"><h2>' . esc_html__('قالب‌های ثبت‌شده', 'woo-telegram-bale-publisher') . '</h2><span class="wctbp-count">' . esc_html((string) count($templates)) . '</span></div>';
+        echo '<details class="wctbp-panel wctbp-section" data-wctbp-section="templates-registered" open><summary class="wctbp-section-summary"><span class="wctbp-section-title">' . esc_html__('قالب‌های ثبت‌شده', 'woo-telegram-bale-publisher') . '</span> <span class="wctbp-count">' . esc_html((string) count($templates)) . '</span></summary>';
         echo '<div class="wctbp-table-wrap"><table class="widefat striped wctbp-table wctbp-table--responsive"><thead><tr><th>' . esc_html__('نام', 'woo-telegram-bale-publisher') . '</th><th>' . esc_html__('دامنه', 'woo-telegram-bale-publisher') . '</th><th>' . esc_html__('نوع', 'woo-telegram-bale-publisher') . '</th><th>' . esc_html__('وضعیت', 'woo-telegram-bale-publisher') . '</th><th>' . esc_html__('متن', 'woo-telegram-bale-publisher') . '</th><th>' . esc_html__('عملیات', 'woo-telegram-bale-publisher') . '</th></tr></thead><tbody>';
         foreach ($templates as $template) {
             echo '<tr>';
@@ -699,6 +699,6 @@ final class Admin_Templates
         echo '<button class="button">' . esc_html__('بازنشانی قالب‌های سیستمی (حفظ قالب‌های سفارشی)', 'woo-telegram-bale-publisher') . '</button></form>';
         echo '</div>';
         echo '<p class="description">' . esc_html__('بازنشانی فقط قالب‌های سیستمی (استاندارد، تخفیف، کوتاه) را به متن پیش‌فرض برمی‌گرداند؛ قالب‌های سفارشی شما بدون تغییر می‌مانند.', 'woo-telegram-bale-publisher') . '</p>';
-        echo '</section></div>';
+        echo '</details></div>';
     }
 }

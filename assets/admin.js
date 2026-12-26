@@ -404,7 +404,212 @@
         destinationSelect.addEventListener('change', refresh);
     }
 
+    /* ------------------------------------------ collapsible sections */
+    var SECTION_STORAGE_KEY = 'wctbp_sections_v1';
+
+    function sectionElements(root) {
+        return Array.prototype.slice.call((root || document).querySelectorAll('details[data-wctbp-section]'));
+    }
+
+    function readSectionState() {
+        try {
+            var raw = window.localStorage ? window.localStorage.getItem(SECTION_STORAGE_KEY) : null;
+            var parsed = raw ? JSON.parse(raw) : {};
+            return parsed && typeof parsed === 'object' ? parsed : {};
+        } catch (error) {
+            return {};
+        }
+    }
+
+    function writeSectionState(state) {
+        try {
+            if (window.localStorage) {
+                window.localStorage.setItem(SECTION_STORAGE_KEY, JSON.stringify(state));
+            }
+        } catch (error) {
+            // Private mode / storage disabled: state simply is not persisted.
+        }
+    }
+
+    function applyStoredSectionState() {
+        var state = readSectionState();
+        sectionElements().forEach(function (details) {
+            var id = details.getAttribute('data-wctbp-section');
+            if (!id) {
+                return;
+            }
+            if (Object.prototype.hasOwnProperty.call(state, id)) {
+                details.open = !!state[id];
+            }
+        });
+    }
+
+    function bindSectionPersistence() {
+        sectionElements().forEach(function (details) {
+            if (details.getAttribute('data-wctbp-section-bound') === '1') {
+                return;
+            }
+            details.setAttribute('data-wctbp-section-bound', '1');
+            details.addEventListener('toggle', function () {
+                var id = details.getAttribute('data-wctbp-section');
+                if (!id) {
+                    return;
+                }
+                var state = readSectionState();
+                state[id] = !!details.open;
+                writeSectionState(state);
+            });
+        });
+    }
+
+    function setAllSections(open) {
+        var state = readSectionState();
+        sectionElements().forEach(function (details) {
+            details.open = !!open;
+            var id = details.getAttribute('data-wctbp-section');
+            if (id) {
+                state[id] = !!open;
+            }
+        });
+        writeSectionState(state);
+    }
+
+    document.addEventListener('click', function (event) {
+        var target = event.target instanceof Element ? event.target : null;
+        if (!target) {
+            return;
+        }
+        if (target.closest('[data-wctbp-open-all]')) {
+            event.preventDefault();
+            setAllSections(true);
+        } else if (target.closest('[data-wctbp-close-all]')) {
+            event.preventDefault();
+            setAllSections(false);
+        }
+    });
+
+    /* ------------------------------------------- channel route UI */
+    function initProviderRouteUi() {
+        var providerInputs = document.querySelectorAll('input[name="provider"][type="radio"]');
+        function updateProviderFields() {
+            var selected = document.querySelector('input[name="provider"][type="radio"]:checked');
+            var provider = selected ? selected.value : 'telegram';
+            document.querySelectorAll('[data-wctbp-provider-fields]').forEach(function (element) {
+                var match = element.getAttribute('data-wctbp-provider-fields') === provider;
+                element.hidden = !match;
+                element.style.display = match ? '' : 'none';
+            });
+        }
+        if (providerInputs.length) {
+            providerInputs.forEach(function (input) {
+                input.addEventListener('change', updateProviderFields);
+            });
+            updateProviderFields();
+        }
+        var routeInputs = document.querySelectorAll('input[name="route_mode"]');
+        function updateRoutePanels() {
+            var selected = document.querySelector('input[name="route_mode"]:checked');
+            var mode = selected ? selected.value : 'direct';
+            document.querySelectorAll('[data-wctbp-route-panel]').forEach(function (element) {
+                var expected = element.getAttribute('data-wctbp-route-panel') || '';
+                var match = expected === '' || expected === mode;
+                element.hidden = !match;
+                element.style.display = match ? '' : 'none';
+            });
+        }
+        if (routeInputs.length) {
+            routeInputs.forEach(function (input) {
+                input.addEventListener('change', updateRoutePanels);
+            });
+            updateRoutePanels();
+        }
+    }
+
+    /* ------------------------------------------- schedule form UI */
+    function initScheduleForms() {
+        var forms = document.querySelectorAll('[data-wctbp-schedule-form]');
+        if (!forms.length) {
+            return;
+        }
+        var dt = window.WCTBPDateTime || null;
+        forms.forEach(function (form) {
+            var filter = form.querySelector('[data-wctbp-schedule-filter]');
+            if (filter) {
+                var items = form.querySelectorAll('[data-wctbp-schedule-search]');
+                filter.addEventListener('input', function () {
+                    var raw = dt ? dt.toLatinDigits(filter.value) : filter.value;
+                    var term = raw.trim().toLowerCase();
+                    items.forEach(function (item) {
+                        var hay = String(item.getAttribute('data-wctbp-schedule-search') || '').toLowerCase();
+                        var hide = term !== '' && hay.indexOf(term) === -1;
+                        item.hidden = hide;
+                        item.style.display = hide ? 'none' : '';
+                    });
+                });
+            }
+            var dateInput = form.querySelector('[data-wctbp-schedule-date]');
+            var timeInput = form.querySelector('[data-wctbp-schedule-time]');
+            var preview = form.querySelector('[data-wctbp-schedule-preview]');
+            if (!dateInput || !timeInput || !preview || !dt) {
+                return;
+            }
+            var refreshPreview = function () {
+                var dateValue = dateInput.value.trim();
+                var timeValue = timeInput.value.trim();
+                if (dateValue === '' && timeValue === '') {
+                    preview.textContent = '';
+                    preview.classList.remove('is-error');
+                    return;
+                }
+                var parsed = dt.parseLocal(dateValue, timeValue);
+                if (!parsed.ok) {
+                    preview.textContent = parsed.error || text('scheduleInvalid', 'تاریخ یا ساعت معتبر نیست.');
+                    preview.classList.add('is-error');
+                    return;
+                }
+                if (parsed.timestamp <= Math.floor(Date.now() / 1000)) {
+                    preview.textContent = text('schedulePast', 'زمان انتخاب‌شده گذشته است؛ تاریخ/ساعت آینده به وقت تهران وارد کنید.');
+                    preview.classList.add('is-error');
+                    return;
+                }
+                preview.classList.remove('is-error');
+                preview.textContent = text('schedulePreviewLabel', 'زمان اجرا به وقت تهران: ') + dt.formatUtc(parsed.utc, 'datetime');
+            };
+            dateInput.addEventListener('input', refreshPreview);
+            timeInput.addEventListener('input', refreshPreview);
+            dateInput.addEventListener('change', refreshPreview);
+            timeInput.addEventListener('change', refreshPreview);
+            refreshPreview();
+        });
+    }
+
+    function initScrollableTables() {
+        document.querySelectorAll('.wctbp-table-wrap').forEach(function (wrap) {
+            var update = function () {
+                if (wrap.scrollWidth > wrap.clientWidth + 1) {
+                    wrap.setAttribute('tabindex', '0');
+                    wrap.setAttribute('role', 'region');
+                    wrap.setAttribute('aria-label', text('scrollableTableLabel', 'جدول قابل پیمایش'));
+                } else {
+                    wrap.removeAttribute('tabindex');
+                    wrap.removeAttribute('role');
+                    wrap.removeAttribute('aria-label');
+                }
+            };
+            update();
+            window.addEventListener('resize', update);
+        });
+    }
+
     function init() {
+        if (window.WCTBPDateTime) {
+            window.WCTBPDateTime.enhance(document);
+        }
+        applyStoredSectionState();
+        bindSectionPersistence();
+        initProviderRouteUi();
+        initScheduleForms();
+        initScrollableTables();
         document.querySelectorAll('input[data-wctbp-search]').forEach(initSearch);
         initTemplatePreview();
         updateBulkUi();

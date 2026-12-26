@@ -144,49 +144,79 @@ final class States
     }
 
     /**
+     * Per-destination state counts used by the dashboard detail view. Each
+     * count is derived from that destination's own product_state rows only;
+     * orphan rows whose destination no longer exists are excluded.
+     *
+     * @return array<int, array{published:int, unpublished:int, needs_sync:int, error:int, needs_action:int, total:int}>
+     */
+    public static function statsByDestination(): array
+    {
+        global $wpdb;
+        $state = Plugin::table('product_state');
+        $dest = Plugin::table('destinations');
+        $rows = $wpdb->get_results(
+            "SELECT s.destination_id AS destination_id, s.state AS state,
+                    CASE WHEN s.remote_message_id <> '' AND s.state = 'published' THEN 1 ELSE 0 END AS has_published_remote,
+                    CASE WHEN s.last_error IS NOT NULL AND s.last_error <> '' THEN 1 ELSE 0 END AS has_error
+             FROM {$state} s INNER JOIN {$dest} d ON d.id = s.destination_id"
+        ) ?: [];
+        $out = [];
+        foreach ($rows as $row) {
+            $id = (int) $row->destination_id;
+            if (!isset($out[$id])) {
+                $out[$id] = ['published' => 0, 'unpublished' => 0, 'needs_sync' => 0, 'error' => 0, 'needs_action' => 0, 'total' => 0];
+            }
+            $stateName = (string) $row->state;
+            $out[$id]['total']++;
+            if ($stateName === 'published' && (int) $row->has_published_remote === 1) {
+                $out[$id]['published']++;
+            } elseif ($stateName === 'published') {
+                // Published state without a remote message id is inconsistent
+                // and needs a sync decision; never count it as published.
+                $out[$id]['needs_sync']++;
+            } elseif ($stateName === 'unpublished') {
+                $out[$id]['unpublished']++;
+            } elseif (in_array($stateName, ['pending', 'failed', 'unknown', 'needs_review', 'needs_action'], true) || (int) $row->has_error === 1) {
+                $out[$id]['needs_sync']++;
+            }
+            if ((int) $row->has_error === 1 || in_array($stateName, ['failed', 'needs_action', 'needs_review', 'unknown'], true)) {
+                $out[$id]['error']++;
+            }
+            if ($stateName === 'needs_action') {
+                $out[$id]['needs_action']++;
+            }
+        }
+        return $out;
+    }
+
+    /**
      * Per-provider state counts used by the dashboard. Each count is derived
-     * from actual product_state rows (never invented metrics).
+     * from actual product_state rows of destinations belonging to that
+     * provider only (never mixing Telegram and Bale).
      *
      * @return array<string, array{published:int, unpublished:int, needs_sync:int, error:int, needs_action:int, total:int}>
      */
     public static function statsByProvider(): array
     {
         global $wpdb;
-        $state = Plugin::table('product_state');
-        $dest = Plugin::table('destinations');
         $out = [];
         foreach (Plugin::providers() as $provider) {
             $out[$provider] = ['published' => 0, 'unpublished' => 0, 'needs_sync' => 0, 'error' => 0, 'needs_action' => 0, 'total' => 0];
         }
-        $rows = $wpdb->get_results(
-            "SELECT d.provider AS provider, s.state AS state,
-                    CASE WHEN s.remote_message_id <> '' AND s.state = 'published' THEN 1 ELSE 0 END AS has_published_remote,
-                    CASE WHEN s.last_error IS NOT NULL AND s.last_error <> '' THEN 1 ELSE 0 END AS has_error
-             FROM {$state} s INNER JOIN {$dest} d ON d.id = s.destination_id"
-        ) ?: [];
+        $perDestination = self::statsByDestination();
+        $rows = $wpdb->get_results('SELECT id, provider FROM ' . Plugin::table('destinations')) ?: [];
         foreach ($rows as $row) {
+            $destinationId = (int) $row->id;
+            if (!isset($perDestination[$destinationId])) {
+                continue;
+            }
             $provider = (string) $row->provider;
             if (!isset($out[$provider])) {
                 $out[$provider] = ['published' => 0, 'unpublished' => 0, 'needs_sync' => 0, 'error' => 0, 'needs_action' => 0, 'total' => 0];
             }
-            $state = (string) $row->state;
-            $out[$provider]['total']++;
-            if ($state === 'published' && (int) $row->has_published_remote === 1) {
-                $out[$provider]['published']++;
-            } elseif ($state === 'published') {
-                // Published state without a remote message id is inconsistent
-                // and needs a sync decision; never count it as published.
-                $out[$provider]['needs_sync']++;
-            } elseif ($state === 'unpublished') {
-                $out[$provider]['unpublished']++;
-            } elseif (in_array($state, ['pending', 'failed', 'unknown', 'needs_review', 'needs_action'], true) || (int) $row->has_error === 1) {
-                $out[$provider]['needs_sync']++;
-            }
-            if ((int) $row->has_error === 1 || in_array($state, ['failed', 'needs_action', 'needs_review', 'unknown'], true)) {
-                $out[$provider]['error']++;
-            }
-            if ($state === 'needs_action') {
-                $out[$provider]['needs_action']++;
+            foreach ($perDestination[$destinationId] as $key => $value) {
+                $out[$provider][$key] += (int) $value;
             }
         }
         return $out;

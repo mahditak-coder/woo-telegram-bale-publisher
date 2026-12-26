@@ -2,7 +2,7 @@
 # This file is distributed under the same license as the WooCommerce Telegram & Bale Publisher plugin (GPL-2.0-or-later).
 msgid ""
 msgstr ""
-"Project-Id-Version: WooCommerce Telegram & Bale Publisher 1.3.0\n"
+"Project-Id-Version: WooCommerce Telegram & Bale Publisher 1.4.0\n"
 "Report-Msgid-Bugs-To: https://github.com/mahditak-coder/woo-telegram-bale-publisher/issues\n"
 "POT-Creation-Date: 2026-12-25 00:00+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
@@ -15,486 +15,658 @@ msgstr ""
 "Plural-Forms: nplurals=2; plural=(n > 1);\n"
 "X-Domain: woo-telegram-bale-publisher\n"
 
-#: includes/class-admin-destinations.php:49
+#: includes/class-admin-destinations.php:52
 msgid "ذخیره کانال ناموفق بود."
 msgstr ""
 
-#: includes/class-admin-destinations.php:53
+#: includes/class-admin-destinations.php:56
 msgid "کانال ذخیره شد. حالا در کادر زیر «تست اتصال» را بزنید تا اتصال تأیید شود."
 msgstr ""
 
-#: includes/class-admin-destinations.php:55
+#: includes/class-admin-destinations.php:58
 msgid "تغییرات کانال ذخیره شد. در صورت تغییر توکن یا شناسه کانال، دوباره تست اتصال را اجرا کنید."
 msgstr ""
 
-#: includes/class-admin-destinations.php:67
+#: includes/class-admin-destinations.php:70
+#: includes/class-destinations.php:166
+#: includes/class-destinations.php:175
 msgid "کانال پیدا نشد."
 msgstr ""
 
-#: includes/class-admin-destinations.php:73
+#: includes/class-admin-destinations.php:76
 msgid "پیام‌رسان کانال پشتیبانی نمی‌شود."
 msgstr ""
 
-#: includes/class-admin-destinations.php:79
-#: includes/class-admin-destinations.php:321
-#: includes/class-admin-destinations.php:370
+#: includes/class-admin-destinations.php:83
+#: includes/class-admin-destinations.php:445
+#: includes/class-admin-destinations.php:498
 msgid "توکن ذخیره‌شده قابل رمزگشایی نیست؛ توکن ربات را دوباره وارد و ذخیره کنید."
 msgstr ""
 
-#: includes/class-admin-destinations.php:96
+#: includes/class-admin-destinations.php:99
+msgid "تغییر مسیر اتصال ناموفق بود."
+msgstr ""
+
+#: includes/class-admin-destinations.php:105
+msgid "مسیر اتصال تلگرام به حالت مستقیم برگشت و تنظیمات Worker پاک شد؛ لطفاً «تست اتصال واقعی» را دوباره اجرا کنید."
+msgstr ""
+
+#: includes/class-admin-destinations.php:106
+msgid "مسیر اتصال تلگرام از قبل مستقیم است؛ در صورت نیاز تست اتصال را دوباره اجرا کنید."
+msgstr ""
+
+#: includes/class-admin-destinations.php:113
 msgid "تغییر وضعیت کانال ناموفق بود."
 msgstr ""
 
-#: includes/class-admin-destinations.php:100
+#: includes/class-admin-destinations.php:117
 msgid "کانال فعال شد."
 msgstr ""
 
-#: includes/class-admin-destinations.php:100
+#: includes/class-admin-destinations.php:117
 msgid "کانال غیرفعال شد؛ صف‌های در انتظار آن لغو شدند و انتشار در آن مسدود است."
 msgstr ""
 
-#: includes/class-admin-destinations.php:104
+#: includes/class-admin-destinations.php:121
 msgid "برای حذف، نام کانال را دقیقاً وارد کنید."
 msgstr ""
 
-#: includes/class-admin-destinations.php:109
+#: includes/class-admin-destinations.php:126
 msgid "حذف کانال ناموفق بود."
 msgstr ""
 
-#: includes/class-admin-destinations.php:112
+#: includes/class-admin-destinations.php:129
 msgid "کانال و وضعیت‌های محلی آن حذف شد؛ تاریخچه رخدادها حفظ شد."
 msgstr ""
 
-#: includes/class-admin-destinations.php:115
+#: includes/class-admin-destinations.php:132
 #: includes/class-admin-products.php:516
 msgid "عملیات درخواستی معتبر نیست."
 msgstr ""
 
-#: includes/class-admin-destinations.php:126
+#: includes/class-admin-destinations.php:143
 msgid "کانال موردنظر برای ویرایش پیدا نشد."
 msgstr ""
 
-#: includes/class-admin-destinations.php:135
+#: includes/class-admin-destinations.php:152
 msgid "کانال‌های تلگرام و بله"
 msgstr ""
 
-#: includes/class-admin-destinations.php:136
+#: includes/class-admin-destinations.php:153
 msgid "چند کانال مستقل برای هر پیام‌رسان بسازید. توکن رمزنگاری‌شده ذخیره می‌شود و هرگز دوباره در صفحه یا گزارش نمایش داده نمی‌شود."
 msgstr ""
 
-#: includes/class-admin-destinations.php:143
+#: includes/class-admin-destinations.php:160
 msgid "محدودیت‌ها و پشتیبانی API پیام‌رسان‌ها"
 msgstr ""
 
-#: includes/class-admin-destinations.php:143
+#: includes/class-admin-destinations.php:160
 msgid "پیام‌رسان"
 msgstr ""
 
-#: includes/class-admin-destinations.php:143
+#: includes/class-admin-destinations.php:160
 msgid "حالت‌های رسانه"
 msgstr ""
 
-#: includes/class-admin-destinations.php:143
+#: includes/class-admin-destinations.php:160
 msgid "بررسی مجوز عضویت"
 msgstr ""
 
-#: includes/class-admin-destinations.php:143
+#: includes/class-admin-destinations.php:160
 msgid "محدودیت ارسال (پیش‌فرض)"
 msgstr ""
 
-#: includes/class-admin-destinations.php:146
+#: includes/class-admin-destinations.php:163
 msgid "پشتیبانی می‌شود"
 msgstr ""
 
-#: includes/class-admin-destinations.php:146
+#: includes/class-admin-destinations.php:163
 msgid "در API این پیام‌رسان ارائه نمی‌شود؛ با نخستین ارسال واقعی مشخص می‌شود"
 msgstr ""
 
-#: includes/class-admin-destinations.php:171
-#: includes/class-admin.php:414
+#: includes/class-admin-destinations.php:196
+#: includes/class-admin.php:482
 msgid "ویرایش کانال"
 msgstr ""
 
-#: includes/class-admin-destinations.php:171
+#: includes/class-admin-destinations.php:196
 msgid "افزودن کانال جدید"
 msgstr ""
 
-#: includes/class-admin-destinations.php:183
+#: includes/class-admin-destinations.php:208
 msgid "۱. پیام‌رسان و مشخصات کانال"
 msgstr ""
 
-#: includes/class-admin-destinations.php:184
+#: includes/class-admin-destinations.php:209
 msgid "۲. توکن ربات"
 msgstr ""
 
-#: includes/class-admin-destinations.php:185
+#: includes/class-admin-destinations.php:210
 msgid "۳. ذخیره کانال"
 msgstr ""
 
-#: includes/class-admin-destinations.php:186
+#: includes/class-admin-destinations.php:211
 msgid "۴. تست اتصال و تأیید"
 msgstr ""
 
-#: includes/class-admin-destinations.php:188
+#: includes/class-admin-destinations.php:213
 msgid "مراحل افزودن کانال"
 msgstr ""
 
-#: includes/class-admin-destinations.php:208
+#: includes/class-admin-destinations.php:233
 msgid "۱) پیام‌رسان و مشخصات کانال"
 msgstr ""
 
-#: includes/class-admin-destinations.php:210
+#: includes/class-admin-destinations.php:235
 msgid "پیام‌رسان:"
 msgstr ""
 
-#: includes/class-admin-destinations.php:210
+#: includes/class-admin-destinations.php:235
 msgid "(پیام‌رسان کانال موجود قابل تغییر نیست)"
 msgstr ""
 
-#: includes/class-admin-destinations.php:212
+#: includes/class-admin-destinations.php:237
 msgid "انتخاب پیام‌رسان"
 msgstr ""
 
-#: includes/class-admin-destinations.php:219
+#: includes/class-admin-destinations.php:244
 msgid "حالت‌های رسانه: %s"
 msgstr ""
 
-#: includes/class-admin-destinations.php:225
+#: includes/class-admin-destinations.php:250
 msgid "نام کانال"
 msgstr ""
 
-#: includes/class-admin-destinations.php:227
+#: includes/class-admin-destinations.php:252
 msgid "مثلاً کانال اصلی تلگرام یا گروه اطلاع‌رسانی بله."
 msgstr ""
 
-#: includes/class-admin-destinations.php:228
+#: includes/class-admin-destinations.php:253
 msgid "شناسه کانال (chat_id / شناسه مقصد)"
 msgstr ""
 
-#: includes/class-admin-destinations.php:230
+#: includes/class-admin-destinations.php:255
 msgid "شناسه عددی یا نام کاربری با @. می‌توانید چند کانال با شناسه‌های متفاوت بسازید."
 msgstr ""
 
-#: includes/class-admin-destinations.php:233
+#: includes/class-admin-destinations.php:258
 msgid "۲) توکن ربات"
 msgstr ""
 
-#: includes/class-admin-destinations.php:234
+#: includes/class-admin-destinations.php:259
 msgid "توکن ربات"
 msgstr ""
 
-#: includes/class-admin-destinations.php:235
+#: includes/class-admin-destinations.php:260
 msgid "برای حفظ توکن فعلی خالی بگذارید"
 msgstr ""
 
-#: includes/class-admin-destinations.php:235
+#: includes/class-admin-destinations.php:260
 msgid "توکن ربات را وارد کنید"
 msgstr ""
 
-#: includes/class-admin-destinations.php:239
+#: includes/class-admin-destinations.php:264
 msgid "توکن ذخیره و رمزنگاری شده است و دوباره نمایش داده نمی‌شود. برای جایگزینی، توکن جدید وارد کنید (تأییدیه اتصال پس از تعویض ریست می‌شود)."
 msgstr ""
 
-#: includes/class-admin-destinations.php:240
+#: includes/class-admin-destinations.php:265
 msgid "توکن ذخیره‌شده قابل رمزگشایی نیست یا وجود ندارد؛ توکن جدید وارد، ذخیره و سپس اتصال را تست کنید."
 msgstr ""
 
-#: includes/class-admin-destinations.php:242
+#: includes/class-admin-destinations.php:267
 msgid "توکن با کلید امنیتی وردپرس رمزنگاری می‌شود و هرگز در صفحه، گزارش یا لاگ نمایش داده نمی‌شود."
 msgstr ""
 
-#: includes/class-admin-destinations.php:246
+#: includes/class-admin-destinations.php:272
+msgid "کانال بله همیشه مستقیماً به API رسمی بله (tapi.bale.ai) متصل می‌شود و تنظیمات مسیر تلگرام هیچ اثری روی آن ندارد."
+msgstr ""
+
+#: includes/class-admin-destinations.php:277
 msgid "گزینه‌های پیشرفته (اختیاری)"
 msgstr ""
 
-#: includes/class-admin-destinations.php:247
+#: includes/class-admin-destinations.php:278
 msgid "رفتار محصول ناموجود"
 msgstr ""
 
-#: includes/class-admin-destinations.php:250
+#: includes/class-admin-destinations.php:281
 msgid "ویرایش پیام با برچسب «ناموجود»"
 msgstr ""
 
-#: includes/class-admin-destinations.php:251
+#: includes/class-admin-destinations.php:282
 msgid "حذف پیام از کانال (و بازگردانی پس از موجود شدن)"
 msgstr ""
 
-#: includes/class-admin-destinations.php:252
+#: includes/class-admin-destinations.php:283
 msgid "نگه‌داشتن پیام بدون تغییر"
 msgstr ""
 
-#: includes/class-admin-destinations.php:258
+#: includes/class-admin-destinations.php:289
 msgid "قالب پیش‌فرض کانال"
 msgstr ""
 
-#: includes/class-admin-destinations.php:259
+#: includes/class-admin-destinations.php:290
 msgid "انتخاب خودکار بر اساس قالب‌های فعال"
 msgstr ""
 
-#: includes/class-admin-destinations.php:261
+#: includes/class-admin-destinations.php:292
+#: includes/class-admin-schedules.php:274
+#: includes/class-admin-schedules.php:322
 #: includes/class-admin-templates.php:680
 msgid "عمومی"
 msgstr ""
 
-#: includes/class-admin-destinations.php:265
+#: includes/class-admin-destinations.php:296
 msgid "کانال فعال است (انتشار در این کانال مجاز باشد)"
 msgstr ""
 
-#: includes/class-admin-destinations.php:266
+#: includes/class-admin-destinations.php:297
 msgid "کانال غیرفعال در صفحه محصولات مشخص شده و انتشار در آن مسدود است؛ اما پیش‌نمایش با هشدار ممکن است."
 msgstr ""
 
-#: includes/class-admin-destinations.php:267
+#: includes/class-admin-destinations.php:298
 msgid "محصولات جدید منتشرشده به‌صورت خودکار در این کانال منتشر شوند"
 msgstr ""
 
-#: includes/class-admin-destinations.php:268
+#: includes/class-admin-destinations.php:299
 msgid "اگر خاموش باشد، انتشار و تغییرات فقط برای محصولاتی انجام می‌شود که قبلاً در این کانال منتشر شده‌اند."
 msgstr ""
 
-#: includes/class-admin-destinations.php:269
+#: includes/class-admin-destinations.php:300
 msgid "رفتار محصولات غیرمنتشرشده (پیش‌نویس/خصوصی/سطل زباله/بازیابی‌شده)"
 msgstr ""
 
-#: includes/class-admin-destinations.php:271
+#: includes/class-admin-destinations.php:302
 msgid "حذف پیام قبلی از کانال و جلوگیری از انتشار خودکار مجدد (پیش‌فرض)"
 msgstr ""
 
-#: includes/class-admin-destinations.php:272
+#: includes/class-admin-destinations.php:303
 msgid "نگه‌داشتن پیام قبلی بدون تغییر"
 msgstr ""
 
-#: includes/class-admin-destinations.php:273
+#: includes/class-admin-destinations.php:304
 msgid "در حالت پیش‌فرض، با خارج‌شدن محصول از وضعیت «منتشرشده» کار حذف پیام در صف قرار می‌گیرد و بازگشت به انتشار خودکار انجام نمی‌شود؛ انتشار مجدد نیازمند اقدام دستی است."
 msgstr ""
 
-#: includes/class-admin-destinations.php:274
+#: includes/class-admin-destinations.php:305
 msgid "با تغییر تصویر اصلی محصول، پیام تازه ارسال و سپس پیام قبلی حذف شود"
 msgstr ""
 
-#: includes/class-admin-destinations.php:275
+#: includes/class-admin-destinations.php:306
 msgid "هشدار: این گزینه پیش‌فرض خاموش است. در صورت روشن‌بودن، ابتدا پیام تازه ارسال می‌شود و فقط پس از موفقیت، پیام قبلی حذف می‌شود؛ اگر حذف ناموفق باشد هر دو شناسه ثبت و به مدیر اطلاع داده می‌شود. در تلگرام تغییر عکس در صورت پشتیبانی بدون ارسال تازه انجام می‌شود؛ در بله ویرایش رسانه پشتیبانی نمی‌شود."
 msgstr ""
 
-#: includes/class-admin-destinations.php:278
+#: includes/class-admin-destinations.php:309
 msgid "ذخیره تغییرات کانال"
 msgstr ""
 
-#: includes/class-admin-destinations.php:278
+#: includes/class-admin-destinations.php:309
 msgid "ذخیره کانال و ادامه به تست اتصال"
 msgstr ""
 
-#: includes/class-admin-destinations.php:283
+#: includes/class-admin-destinations.php:314
 msgid "۴) تست اتصال و وضعیت کانال"
 msgstr ""
 
-#: includes/class-admin-destinations.php:287
+#: includes/class-admin-destinations.php:318
 msgid "تست اتصال واقعی"
 msgstr ""
 
-#: includes/class-admin-destinations.php:288
+#: includes/class-admin-destinations.php:319
 msgid "غیرفعال‌سازی کانال"
 msgstr ""
 
-#: includes/class-admin-destinations.php:288
+#: includes/class-admin-destinations.php:319
 msgid "فعال‌سازی کانال"
 msgstr ""
 
-#: includes/class-admin-destinations.php:291
+#: includes/class-admin-destinations.php:321
+msgid "مسیر اتصال به مستقیم برگردد و تنظیمات Worker پاک شود؟"
+msgstr ""
+
+#: includes/class-admin-destinations.php:321
+msgid "بازگشت به اتصال مستقیم تلگرام"
+msgstr ""
+
+#: includes/class-admin-destinations.php:325
+msgid "مسیر فعلی تلگرام: "
+msgstr ""
+
+#: includes/class-admin-destinations.php:328
 msgid "این کانال غیرفعال است؛ انتشار در آن مسدود است. برای امکان انتشار، آن را فعال کنید."
 msgstr ""
 
-#: includes/class-admin-destinations.php:295
+#: includes/class-admin-destinations.php:332
 msgid "انصراف از ویرایش و ساخت کانال جدید"
 msgstr ""
 
-#: includes/class-admin-destinations.php:296
-#: includes/class-admin-destinations.php:302
-#: includes/class-admin.php:415
+#: includes/class-admin-destinations.php:333
+#: includes/class-admin-destinations.php:339
+#: includes/class-admin.php:483
 msgid "حذف کانال"
 msgstr ""
 
-#: includes/class-admin-destinations.php:297
+#: includes/class-admin-destinations.php:334
 msgid "حذف کانال، وضعیت‌های محلی آن را پاک می‌کند. مطمئن هستید؟"
 msgstr ""
 
-#: includes/class-admin-destinations.php:300
+#: includes/class-admin-destinations.php:337
 msgid "برای حذف کانال، نام آن را دقیقاً وارد کنید:"
 msgstr ""
 
-#: includes/class-admin-destinations.php:313
-#: includes/class-admin-destinations.php:354
-#: includes/class-admin.php:468
-msgid "متصل و تأییدشده"
-msgstr ""
-
-#: includes/class-admin-destinations.php:314
-#: includes/class-admin-destinations.php:355
-#: includes/class-admin.php:469
-msgid "خطا در اتصال"
-msgstr ""
-
-#: includes/class-admin-destinations.php:315
-msgid "هنوز تست نشده"
-msgstr ""
-
-#: includes/class-admin-destinations.php:316
-#: includes/class-admin-destinations.php:357
-msgid "نیازمند اتصال مجدد توکن"
-msgstr ""
-
-#: includes/class-admin-destinations.php:325
-msgid "کانال فعال"
-msgstr ""
-
-#: includes/class-admin-destinations.php:325
-#: includes/class-admin.php:464
-msgid "غیرفعال — انتشار مسدود است"
-msgstr ""
-
-#: includes/class-admin-destinations.php:326
-msgid "آخرین وضعیت اتصال: "
-msgstr ""
-
-#: includes/class-admin-destinations.php:329
-msgid "آخرین تست (UTC): "
-msgstr ""
-
-#: includes/class-admin-destinations.php:335
-msgid "ابتدا توکن ربات را در کادر «۲) توکن ربات» دوباره وارد و ذخیره کنید، سپس تست اتصال را اجرا کنید."
-msgstr ""
-
-#: includes/class-admin-destinations.php:337
-msgid "اتصال این کانال تأیید شده است."
-msgstr ""
-
-#: includes/class-admin-destinations.php:339
-msgid "برای تأیید دسترسی ربات به کانال، تست اتصال را اجرا کنید."
-msgstr ""
-
-#: includes/class-admin-destinations.php:347
-msgid "کانال‌های ثبت‌شده"
+#: includes/class-admin-destinations.php:348
+#: includes/class-admin-destinations.php:352
+msgid "مستقیم به Telegram Bot API"
 msgstr ""
 
 #: includes/class-admin-destinations.php:349
+msgid "Cloudflare Worker شخصی"
+msgstr ""
+
+#: includes/class-admin-destinations.php:350
+msgid "پراکسی HTTP استاندارد وردپرس"
+msgstr ""
+
+#: includes/class-admin-destinations.php:359
+msgid "مسیر: "
+msgstr ""
+
+#: includes/class-admin-destinations.php:377
+msgid "مسیر اتصال تلگرام (اختیاری)"
+msgstr ""
+
+#: includes/class-admin-destinations.php:378
+msgid "این تنظیم فقط برای کانال‌های تلگرام است. کانال‌های بله مستقل‌اند و همیشه به API رسمی بله متصل می‌شوند. در هر سه حالت گواهی SSL اعتبارسنجی می‌شود (sslverify فعال)."
+msgstr ""
+
+#: includes/class-admin-destinations.php:381
+msgid "اتصال مستقیم به Telegram Bot API (پیش‌فرض)"
+msgstr ""
+
+#: includes/class-admin-destinations.php:382
+msgid "Cloudflare Worker شخصی (اگر دسترسی مستقیم به تلگرام محدود است)"
+msgstr ""
+
+#: includes/class-admin-destinations.php:383
+msgid "پراکسی HTTP استاندارد وردپرس (WP_PROXY_HOST / WP_PROXY_PORT)"
+msgstr ""
+
+#: includes/class-admin-destinations.php:391
+msgid "نشانی Cloudflare Worker (HTTPS)"
+msgstr ""
+
+#: includes/class-admin-destinations.php:393
+msgid "فقط https و بدون query/fragment. نشانی باید متعلق به Worker شخصی خودتان باشد؛ سرویس واسط مشترک وجود ندارد."
+msgstr ""
+
+#: includes/class-admin-destinations.php:394
+msgid "رمز مشترک Worker (WCTBP_RELAY_SECRET)"
+msgstr ""
+
+#: includes/class-admin-destinations.php:395
+msgid "برای حفظ رمز فعلی خالی بگذارید"
+msgstr ""
+
+#: includes/class-admin-destinations.php:395
+msgid "حداقل ۱۶ کاراکتر بدون فاصله"
+msgstr ""
+
+#: includes/class-admin-destinations.php:397
+msgid "رمز مشترک Worker ذخیره و رمزنگاری شده و دوباره نمایش داده نمی‌شود. برای جایگزینی، مقدار جدید وارد کنید."
+msgstr ""
+
+#: includes/class-admin-destinations.php:398
+msgid "رمز مشترک با کلید امنیتی وردپرس رمزنگاری می‌شود و هرگز در صفحه، گزارش یا خطا نمایش داده نمی‌شود."
+msgstr ""
+
+#: includes/class-admin-destinations.php:401
+msgid "وضعیت پراکسی HTTP وردپرس برای api.telegram.org: "
+msgstr ""
+
+#: includes/class-admin-destinations.php:403
+#: includes/class-admin-destinations.php:506
+#: includes/class-admin-queue.php:429
+#: includes/class-admin-templates.php:682
+msgid "فعال"
+msgstr ""
+
+#: includes/class-admin-destinations.php:405
+msgid "مستثنا شده (WP_PROXY_BYPASS_HOSTS)"
+msgstr ""
+
+#: includes/class-admin-destinations.php:407
+msgid "تنظیم نشده"
+msgstr ""
+
+#: includes/class-admin-destinations.php:409
+msgid "برای این حالت ثابت‌های WP_PROXY_HOST و WP_PROXY_PORT در wp-config.php لازم است و api.telegram.org نباید در فهرست استثنا باشد."
+msgstr ""
+
+#: includes/class-admin-destinations.php:411
+msgid "راه‌اندازی Cloudflare Worker تلگرام (کد آماده و مراحل)"
+msgstr ""
+
+#: includes/class-admin-destinations.php:413
+msgid "در حساب Cloudflare خودتان: Workers & Pages → Create → Create Worker."
+msgstr ""
+
+#: includes/class-admin-destinations.php:414
+msgid "کد زیر را جایگزین کد پیش‌فرض کنید و Deploy کنید."
+msgstr ""
+
+#: includes/class-admin-destinations.php:415
+msgid "در Settings → Variables and Secrets یک Secret با نام WCTBP_RELAY_SECRET و یک مقدار تصادفی حداقل ۱۶ کاراکتری بسازید (نمونه: openssl rand -hex 32)."
+msgstr ""
+
+#: includes/class-admin-destinations.php:416
+msgid "نشانی Worker را در کادر بالا وارد و رمز مشترک را ذخیره کنید."
+msgstr ""
+
+#: includes/class-admin-destinations.php:417
+msgid "دکمه «تست اتصال واقعی» را بزنید؛ تست با getMe از طریق همان Worker انجام می‌شود و فقط با پاسخ واقعی تأیید می‌شود."
+msgstr ""
+
+#: includes/class-admin-destinations.php:418
+msgid "برای بازگشت، دکمه «بازگشت به اتصال مستقیم تلگرام» را بزنید، سپس اتصال را دوباره تست کنید."
+msgstr ""
+
+#: includes/class-admin-destinations.php:420
+msgid "Worker فقط درخواست‌های /bot... را به api.telegram.org هدایت می‌کند و به‌عنوان پراکسی باز عمل نمی‌کند. آپلود multipart عکس نیز همان‌طور که هست از Worker عبور می‌کند."
+msgstr ""
+
+#: includes/class-admin-destinations.php:421
+msgid "حالت پراکسی HTTP وردپرس فقط از پراکسی HTTP استاندارد وردپرس (CONNECT/HTTP) استفاده می‌کند؛ SOCKS5 پیاده‌سازی و آزمایش نشده و پشتیبانی نمی‌شود."
+msgstr ""
+
+#: includes/class-admin-destinations.php:425
+msgid "نمایش کد کامل Worker"
+msgstr ""
+
+#: includes/class-admin-destinations.php:437
+#: includes/class-admin-destinations.php:482
+#: includes/class-admin.php:543
+msgid "متصل و تأییدشده"
+msgstr ""
+
+#: includes/class-admin-destinations.php:438
+#: includes/class-admin-destinations.php:483
+#: includes/class-admin.php:544
+msgid "خطا در اتصال"
+msgstr ""
+
+#: includes/class-admin-destinations.php:439
+msgid "هنوز تست نشده"
+msgstr ""
+
+#: includes/class-admin-destinations.php:440
+#: includes/class-admin-destinations.php:485
+msgid "نیازمند اتصال مجدد توکن"
+msgstr ""
+
+#: includes/class-admin-destinations.php:449
+msgid "کانال فعال"
+msgstr ""
+
+#: includes/class-admin-destinations.php:449
+#: includes/class-admin.php:539
+msgid "غیرفعال — انتشار مسدود است"
+msgstr ""
+
+#: includes/class-admin-destinations.php:450
+msgid "آخرین وضعیت اتصال: "
+msgstr ""
+
+#: includes/class-admin-destinations.php:453
+msgid "آخرین تست (به وقت تهران): "
+msgstr ""
+
+#: includes/class-admin-destinations.php:457
+msgid "مسیر اتصال: "
+msgstr ""
+
+#: includes/class-admin-destinations.php:463
+msgid "ابتدا توکن ربات را در کادر «۲) توکن ربات» دوباره وارد و ذخیره کنید، سپس تست اتصال را اجرا کنید."
+msgstr ""
+
+#: includes/class-admin-destinations.php:465
+msgid "اتصال این کانال تأیید شده است."
+msgstr ""
+
+#: includes/class-admin-destinations.php:467
+msgid "برای تأیید دسترسی ربات به کانال، تست اتصال را اجرا کنید."
+msgstr ""
+
+#: includes/class-admin-destinations.php:475
+msgid "کانال‌های ثبت‌شده"
+msgstr ""
+
+#: includes/class-admin-destinations.php:477
 msgid "هنوز کانالی ثبت نشده است. از فرم کنار، اولین کانال تلگرام یا بله را بسازید."
 msgstr ""
 
-#: includes/class-admin-destinations.php:356
-#: includes/class-admin.php:470
+#: includes/class-admin-destinations.php:484
+#: includes/class-admin.php:545
 msgid "تست‌نشده"
 msgstr ""
 
-#: includes/class-admin-destinations.php:359
+#: includes/class-admin-destinations.php:487
 msgid "برچسب ناموجود"
 msgstr ""
 
-#: includes/class-admin-destinations.php:359
+#: includes/class-admin-destinations.php:487
 msgid "حذف پیام"
 msgstr ""
 
-#: includes/class-admin-destinations.php:359
+#: includes/class-admin-destinations.php:487
 #: includes/class-admin-products.php:936
-#: includes/class-admin-products.php:1072
+#: includes/class-admin-products.php:1075
 #: includes/class-admin-templates.php:265
 #: includes/class-admin-templates.php:462
 #: includes/class-admin-templates.php:525
-#: includes/class-admin.php:319
+#: includes/class-admin.php:371
 msgid "بدون تغییر"
 msgstr ""
 
-#: includes/class-admin-destinations.php:361
-#: includes/class-admin-destinations.php:373
+#: includes/class-admin-destinations.php:489
+#: includes/class-admin-destinations.php:501
 #: includes/class-admin-products.php:1004
-#: includes/class-admin-products.php:1065
-#: includes/class-admin-products.php:1074
-#: includes/class-admin-products.php:1127
-#: includes/class-admin-products.php:1135
-#: includes/class-admin-products.php:1419
-#: includes/class-admin-products.php:1440
-#: includes/class-admin-products.php:1821
-#: includes/class-admin-queue.php:253
-#: includes/class-admin-queue.php:272
-#: includes/class-admin-queue.php:412
+#: includes/class-admin-products.php:1009
+#: includes/class-admin-products.php:1068
+#: includes/class-admin-products.php:1077
+#: includes/class-admin-products.php:1130
+#: includes/class-admin-products.php:1138
+#: includes/class-admin-products.php:1423
+#: includes/class-admin-products.php:1444
+#: includes/class-admin-products.php:1825
+#: includes/class-admin-products.php:1830
+#: includes/class-admin-queue.php:259
+#: includes/class-admin-queue.php:278
+#: includes/class-admin-queue.php:419
+#: includes/class-admin-queue.php:429
+#: includes/class-admin-schedules.php:346
+#: includes/class-admin-schedules.php:377
 #: includes/class-admin-templates.php:469
 #: includes/class-admin-templates.php:480
 #: includes/class-admin-templates.php:518
 #: includes/class-admin-templates.php:527
+#: includes/class-admin.php:769
+#: includes/class-admin.php:773
 msgid "کانال"
 msgstr ""
 
-#: includes/class-admin-destinations.php:361
-#: includes/class-admin-destinations.php:374
+#: includes/class-admin-destinations.php:489
+#: includes/class-admin-destinations.php:506
 msgid "وضعیت کانال و اتصال"
 msgstr ""
 
-#: includes/class-admin-destinations.php:361
-#: includes/class-admin-destinations.php:382
+#: includes/class-admin-destinations.php:489
+#: includes/class-admin-destinations.php:514
 msgid "تنظیمات"
 msgstr ""
 
-#: includes/class-admin-destinations.php:361
-#: includes/class-admin-destinations.php:383
+#: includes/class-admin-destinations.php:489
+#: includes/class-admin-destinations.php:515
 #: includes/class-admin-products.php:993
-#: includes/class-admin-products.php:1419
-#: includes/class-admin-products.php:1448
-#: includes/class-admin-products.php:1672
-#: includes/class-admin-products.php:1785
-#: includes/class-admin-queue.php:253
-#: includes/class-admin-queue.php:273
+#: includes/class-admin-products.php:1423
+#: includes/class-admin-products.php:1452
+#: includes/class-admin-products.php:1676
+#: includes/class-admin-products.php:1789
+#: includes/class-admin-queue.php:259
+#: includes/class-admin-queue.php:279
+#: includes/class-admin-schedules.php:350
+#: includes/class-admin-schedules.php:399
 #: includes/class-admin-templates.php:676
 #: includes/class-admin-templates.php:685
 msgid "عملیات"
 msgstr ""
 
-#: includes/class-admin-destinations.php:374
-#: includes/class-admin-queue.php:422
-#: includes/class-admin-templates.php:682
-msgid "فعال"
-msgstr ""
-
-#: includes/class-admin-destinations.php:374
+#: includes/class-admin-destinations.php:506
 msgid "غیرفعال — انتشار مسدود"
 msgstr ""
 
-#: includes/class-admin-destinations.php:382
+#: includes/class-admin-destinations.php:508
+msgid "آخرین تست: "
+msgstr ""
+
+#: includes/class-admin-destinations.php:514
 msgid "ناموجود: "
 msgstr ""
 
-#: includes/class-admin-destinations.php:382
+#: includes/class-admin-destinations.php:514
 msgid "انتشار خودکار محصول جدید: "
 msgstr ""
 
-#: includes/class-admin-destinations.php:382
-#: includes/class-admin-settings.php:217
-#: includes/class-admin-settings.php:234
+#: includes/class-admin-destinations.php:514
+#: includes/class-admin-schedules.php:232
+#: includes/class-admin-settings.php:245
+#: includes/class-admin-settings.php:262
 #: includes/class-bale-provider.php:25
-#: includes/class-plugin.php:70
+#: includes/class-plugin.php:71
 msgid "بله"
 msgstr ""
 
-#: includes/class-admin-destinations.php:382
-#: includes/class-admin-settings.php:217
+#: includes/class-admin-destinations.php:514
+#: includes/class-admin-settings.php:245
 msgid "خیر"
 msgstr ""
 
-#: includes/class-admin-destinations.php:382
+#: includes/class-admin-destinations.php:514
 msgid "انتشار مجدد با تغییر تصویر: "
 msgstr ""
 
-#: includes/class-admin-destinations.php:382
+#: includes/class-admin-destinations.php:514
 msgid "روشن"
 msgstr ""
 
-#: includes/class-admin-destinations.php:382
+#: includes/class-admin-destinations.php:514
 msgid "خاموش"
 msgstr ""
 
-#: includes/class-admin-destinations.php:384
+#: includes/class-admin-destinations.php:516
 msgid "ویرایش و تست"
 msgstr ""
 
-#: includes/class-admin-destinations.php:388
+#: includes/class-admin-destinations.php:520
 msgid "تست اتصال"
 msgstr ""
 
@@ -515,16 +687,18 @@ msgid "بیرونی"
 msgstr ""
 
 #: includes/class-admin-products.php:47
-#: includes/class-admin-products.php:1734
-#: includes/class-admin.php:125
+#: includes/class-admin-products.php:1738
+#: includes/class-admin.php:139
 msgid "تنوع"
 msgstr ""
 
 #: includes/class-admin-products.php:55
-#: includes/class-admin.php:236
-#: includes/class-admin.php:268
-#: includes/class-admin.php:577
-#: includes/class-admin.php:610
+#: includes/class-admin.php:251
+#: includes/class-admin.php:283
+#: includes/class-admin.php:683
+#: includes/class-admin.php:742
+#: includes/class-admin.php:769
+#: includes/class-admin.php:774
 msgid "منتشرشده"
 msgstr ""
 
@@ -545,29 +719,29 @@ msgid "زباله‌دان"
 msgstr ""
 
 #: includes/class-admin-products.php:67
-#: includes/class-admin-products.php:1487
+#: includes/class-admin-products.php:1491
 #: includes/class-admin-templates.php:676
 #: includes/class-admin-templates.php:684
 msgid "متن"
 msgstr ""
 
 #: includes/class-admin-products.php:68
-#: includes/class-admin-products.php:1487
+#: includes/class-admin-products.php:1491
 msgid "عکس"
 msgstr ""
 
 #: includes/class-admin-products.php:69
-#: includes/class-admin-products.php:1487
+#: includes/class-admin-products.php:1491
 msgid "ویدیو"
 msgstr ""
 
 #: includes/class-admin-products.php:237
-#: includes/class-admin.php:133
+#: includes/class-admin.php:148
 msgid "شما اجازه دسترسی به این بخش را ندارید."
 msgstr ""
 
 #: includes/class-admin-products.php:238
-#: includes/class-admin.php:134
+#: includes/class-admin.php:149
 msgid "دسترسی غیرمجاز"
 msgstr ""
 
@@ -597,7 +771,7 @@ msgstr ""
 
 #: includes/class-admin-products.php:367
 #: includes/class-admin-products.php:368
-#: includes/class-admin-products.php:1286
+#: includes/class-admin-products.php:1290
 msgid "پیش‌نمایش پیام"
 msgstr ""
 
@@ -614,14 +788,14 @@ msgid "کانال انتخاب‌شده غیرفعال است؛ پیش‌نما�
 msgstr ""
 
 #: includes/class-admin-products.php:384
-#: includes/class-admin-products.php:1356
-#: includes/class-admin-products.php:1667
-#: includes/class-admin.php:553
+#: includes/class-admin-products.php:1360
+#: includes/class-admin-products.php:1671
+#: includes/class-admin.php:659
 msgid "مدیریت کانال‌ها"
 msgstr ""
 
 #: includes/class-admin-products.php:386
-#: includes/class-admin-products.php:1501
+#: includes/class-admin-products.php:1505
 msgid "اتصال این کانال نیازمند ورود مجدد توکن و تست دوباره است."
 msgstr ""
 
@@ -792,8 +966,10 @@ msgid "وظیفه گروهی #%1$d با %2$d کار در صف دسته‌ای س
 msgstr ""
 
 #: includes/class-admin-products.php:909
-#: includes/class-admin-products.php:1826
-#: includes/class-admin-queue.php:272
+#: includes/class-admin-products.php:1830
+#: includes/class-admin-queue.php:278
+#: includes/class-admin-schedules.php:294
+#: includes/class-admin-schedules.php:356
 #: includes/class-admin-templates.php:244
 #: includes/class-admin-templates.php:478
 msgid "کانال حذف‌شده"
@@ -823,7 +999,7 @@ msgid "نمونه خطاها: "
 msgstr ""
 
 #: includes/class-admin-products.php:984
-#: includes/class-admin-products.php:1345
+#: includes/class-admin-products.php:1349
 msgid "انتشار / همگام‌سازی"
 msgstr ""
 
@@ -832,8 +1008,8 @@ msgid "انتشار مجدد (ارسال تازه پیش از حذف قبلی)"
 msgstr ""
 
 #: includes/class-admin-products.php:986
-#: includes/class-admin-products.php:1347
-#: includes/class-admin-products.php:1655
+#: includes/class-admin-products.php:1351
+#: includes/class-admin-products.php:1659
 msgid "توقف/حذف پیام‌ها"
 msgstr ""
 
@@ -850,7 +1026,8 @@ msgid "تعداد محصول/تنوع"
 msgstr ""
 
 #: includes/class-admin-products.php:995
-#: includes/class-admin-products.php:1094
+#: includes/class-admin-products.php:1097
+#: includes/class-admin-products.php:1103
 msgid "تعداد کانال"
 msgstr ""
 
@@ -860,11 +1037,13 @@ msgstr ""
 
 #: includes/class-admin-products.php:997
 #: includes/class-admin-products.php:1004
+#: includes/class-admin-products.php:1010
 msgid "آماده انتشار/به‌روزرسانی"
 msgstr ""
 
 #: includes/class-admin-products.php:998
 #: includes/class-admin-products.php:1004
+#: includes/class-admin-products.php:1011
 msgid "منتشرشده قبلی"
 msgstr ""
 
@@ -885,10 +1064,12 @@ msgid "تفکیک هر کانال"
 msgstr ""
 
 #: includes/class-admin-products.php:1004
+#: includes/class-admin-products.php:1012
 msgid "مسدود"
 msgstr ""
 
 #: includes/class-admin-products.php:1004
+#: includes/class-admin-products.php:1013
 msgid "بدون پیام/وضعیت"
 msgstr ""
 
@@ -912,20 +1093,27 @@ msgstr ""
 msgid "نتیجه عملیات گروهی (به تفکیک محصول و کانال)"
 msgstr ""
 
-#: includes/class-admin-products.php:1060
+#: includes/class-admin-products.php:1059
+msgid "زمان اجرا (به وقت تهران): "
+msgstr ""
+
+#: includes/class-admin-products.php:1063
 #: includes/class-admin-templates.php:513
 msgid "در صف: %1$d · بدون تغییر: %2$d · ناموفق: %3$d"
 msgstr ""
 
-#: includes/class-admin-products.php:1065
-#: includes/class-admin-products.php:1073
-#: includes/class-admin-products.php:1094
-#: includes/class-admin-products.php:1099
-#: includes/class-admin-products.php:1127
-#: includes/class-admin-products.php:1134
-#: includes/class-admin-products.php:1821
-#: includes/class-admin-queue.php:253
-#: includes/class-admin-queue.php:267
+#: includes/class-admin-products.php:1068
+#: includes/class-admin-products.php:1076
+#: includes/class-admin-products.php:1097
+#: includes/class-admin-products.php:1102
+#: includes/class-admin-products.php:1130
+#: includes/class-admin-products.php:1137
+#: includes/class-admin-products.php:1825
+#: includes/class-admin-products.php:1829
+#: includes/class-admin-queue.php:259
+#: includes/class-admin-queue.php:273
+#: includes/class-admin-schedules.php:345
+#: includes/class-admin-schedules.php:376
 #: includes/class-admin-templates.php:469
 #: includes/class-admin-templates.php:479
 #: includes/class-admin-templates.php:518
@@ -933,636 +1121,677 @@ msgstr ""
 msgid "محصول / تنوع"
 msgstr ""
 
-#: includes/class-admin-products.php:1065
-#: includes/class-admin-products.php:1075
+#: includes/class-admin-products.php:1068
+#: includes/class-admin-products.php:1078
 #: includes/class-admin-templates.php:518
 #: includes/class-admin-templates.php:528
 msgid "نتیجه"
 msgstr ""
 
-#: includes/class-admin-products.php:1065
-#: includes/class-admin-products.php:1076
-#: includes/class-admin-queue.php:450
-#: includes/class-admin-queue.php:471
+#: includes/class-admin-products.php:1068
+#: includes/class-admin-products.php:1079
+#: includes/class-admin-queue.php:457
+#: includes/class-admin-queue.php:478
 #: includes/class-admin-templates.php:518
 #: includes/class-admin-templates.php:529
-#: includes/class-admin.php:728
+#: includes/class-admin.php:886
+#: includes/class-admin.php:904
 msgid "پیام"
 msgstr ""
 
-#: includes/class-admin-products.php:1072
+#: includes/class-admin-products.php:1075
 #: includes/class-admin-templates.php:525
 msgid "در صف"
 msgstr ""
 
-#: includes/class-admin-products.php:1072
-#: includes/class-admin-queue.php:335
-#: includes/class-admin-queue.php:341
-#: includes/class-admin-settings.php:231
+#: includes/class-admin-products.php:1075
+#: includes/class-admin-queue.php:342
+#: includes/class-admin-queue.php:348
+#: includes/class-admin-settings.php:181
+#: includes/class-admin-settings.php:259
 #: includes/class-admin-templates.php:525
-#: includes/class-admin.php:238
 #: includes/class-admin.php:253
-#: includes/class-admin.php:270
-#: includes/class-admin.php:284
+#: includes/class-admin.php:268
+#: includes/class-admin.php:285
+#: includes/class-admin.php:299
+#: includes/class-admin.php:329
 msgid "ناموفق"
 msgstr ""
 
-#: includes/class-admin-products.php:1092
+#: includes/class-admin-products.php:1095
 msgid "فهرست محصولات/تنوع‌های یکتای مدیریت‌شده"
 msgstr ""
 
-#: includes/class-admin-products.php:1092
-#: includes/class-admin-products.php:1123
+#: includes/class-admin-products.php:1095
+#: includes/class-admin-products.php:1126
 msgid "نمایش همه محصولات"
 msgstr ""
 
-#: includes/class-admin-products.php:1093
+#: includes/class-admin-products.php:1096
 msgid "تعداد جفت‌های یکتای محصول/تنوع دارای حداقل یک ردیف وضعیت در کانال‌های موجود (شامل کانال‌های غیرفعال)."
 msgstr ""
 
-#: includes/class-admin-products.php:1094
+#: includes/class-admin-products.php:1097
+#: includes/class-admin-products.php:1103
 msgid "وضعیت‌ها"
 msgstr ""
 
-#: includes/class-admin-products.php:1094
-msgid "آخرین به‌روزرسانی (UTC)"
+#: includes/class-admin-products.php:1097
+#: includes/class-admin-products.php:1107
+msgid "آخرین به‌روزرسانی (تهران)"
 msgstr ""
 
-#: includes/class-admin-products.php:1096
+#: includes/class-admin-products.php:1099
 msgid "موردی ثبت نشده است."
 msgstr ""
 
-#: includes/class-admin-products.php:1112
+#: includes/class-admin-products.php:1115
 msgid "پیام‌رسان: "
 msgstr ""
 
-#: includes/class-admin-products.php:1115
+#: includes/class-admin-products.php:1118
 msgid "وضعیت: "
 msgstr ""
 
-#: includes/class-admin-products.php:1118
-#: includes/class-admin.php:613
+#: includes/class-admin-products.php:1121
+#: includes/class-admin.php:745
+#: includes/class-admin.php:769
+#: includes/class-admin.php:777
 msgid "دارای خطا"
 msgstr ""
 
-#: includes/class-admin-products.php:1121
-#: includes/class-admin.php:612
+#: includes/class-admin-products.php:1124
+#: includes/class-admin.php:744
+#: includes/class-admin.php:769
+#: includes/class-admin.php:776
 msgid "نیازمند همگام‌سازی"
 msgstr ""
 
-#: includes/class-admin-products.php:1123
+#: includes/class-admin-products.php:1126
 msgid "فهرست فیلترشده داشبورد"
 msgstr ""
 
-#: includes/class-admin-products.php:1127
-#: includes/class-admin-products.php:1136
-#: includes/class-admin-products.php:1419
-#: includes/class-admin-products.php:1441
-#: includes/class-admin-products.php:1821
-#: includes/class-admin-queue.php:253
-#: includes/class-admin-queue.php:274
-#: includes/class-admin-queue.php:335
-#: includes/class-admin-queue.php:341
+#: includes/class-admin-products.php:1130
+#: includes/class-admin-products.php:1139
+#: includes/class-admin-products.php:1423
+#: includes/class-admin-products.php:1445
+#: includes/class-admin-products.php:1825
+#: includes/class-admin-products.php:1831
+#: includes/class-admin-queue.php:259
+#: includes/class-admin-queue.php:280
+#: includes/class-admin-queue.php:342
+#: includes/class-admin-queue.php:348
+#: includes/class-admin-schedules.php:344
+#: includes/class-admin-schedules.php:375
 #: includes/class-admin-templates.php:676
 #: includes/class-admin-templates.php:682
 msgid "وضعیت"
 msgstr ""
 
-#: includes/class-admin-products.php:1127
-#: includes/class-admin-products.php:1137
+#: includes/class-admin-products.php:1130
+#: includes/class-admin-products.php:1140
 msgid "شناسه پیام"
 msgstr ""
 
-#: includes/class-admin-products.php:1127
-#: includes/class-admin-products.php:1138
-#: includes/class-admin-products.php:1821
-#: includes/class-admin-queue.php:335
-#: includes/class-admin-queue.php:341
+#: includes/class-admin-products.php:1130
+#: includes/class-admin-products.php:1141
+#: includes/class-admin-products.php:1825
+#: includes/class-admin-products.php:1832
+#: includes/class-admin-queue.php:342
+#: includes/class-admin-queue.php:348
 msgid "خطای آخر"
 msgstr ""
 
-#: includes/class-admin-products.php:1127
-#: includes/class-admin-products.php:1139
-#: includes/class-admin-products.php:1821
-msgid "به‌روزرسانی (UTC)"
+#: includes/class-admin-products.php:1130
+#: includes/class-admin-products.php:1142
+#: includes/class-admin-products.php:1825
+#: includes/class-admin-products.php:1833
+msgid "به‌روزرسانی (تهران)"
 msgstr ""
 
-#: includes/class-admin-products.php:1129
+#: includes/class-admin-products.php:1132
 msgid "موردی با این فیلتر پیدا نشد."
 msgstr ""
 
-#: includes/class-admin-products.php:1148
+#: includes/class-admin-products.php:1151
 #: includes/class-admin-templates.php:342
 msgid "دسترسی مجاز نیست."
 msgstr ""
 
-#: includes/class-admin-products.php:1172
-#: includes/class-admin-products.php:1267
-#: includes/class-admin-products.php:1714
-#: includes/class-admin-products.php:1741
+#: includes/class-admin-products.php:1175
+#: includes/class-admin-products.php:1270
+#: includes/class-admin-products.php:1718
+#: includes/class-admin-products.php:1745
+#: includes/class-admin-schedules.php:134
+#: includes/class-admin-schedules.php:146
 #: includes/class-templates.php:815
 msgid "موجود"
 msgstr ""
 
-#: includes/class-admin-products.php:1173
-#: includes/class-admin-products.php:1267
-#: includes/class-admin-products.php:1714
-#: includes/class-admin-products.php:1741
+#: includes/class-admin-products.php:1176
+#: includes/class-admin-products.php:1270
+#: includes/class-admin-products.php:1718
+#: includes/class-admin-products.php:1745
+#: includes/class-admin-schedules.php:134
+#: includes/class-admin-schedules.php:146
 #: includes/class-templates.php:815
 msgid "ناموجود"
 msgstr ""
 
-#: includes/class-admin-products.php:1194
+#: includes/class-admin-products.php:1197
 msgid "محصولات و انتشار"
 msgstr ""
 
-#: includes/class-admin-products.php:1195
+#: includes/class-admin-products.php:1198
 msgid "محصول را جست‌وجو کنید (نام، SKU، شناسه عددی یا تنوع)، کانال را انتخاب کنید، پیش‌نمایش بگیرید و منتشر کنید. تغییرات بعدی محصول خودکار در صف قرار می‌گیرند."
 msgstr ""
 
-#: includes/class-admin-products.php:1232
+#: includes/class-admin-products.php:1235
 msgid "محصول انتخاب‌شده پیدا نشد."
 msgstr ""
 
-#: includes/class-admin-products.php:1232
+#: includes/class-admin-products.php:1235
 msgid "بازگشت به فهرست محصولات"
 msgstr ""
 
-#: includes/class-admin-products.php:1263
+#: includes/class-admin-products.php:1266
 msgid "نوع: %1$s · وضعیت: %2$s · قیمت: %3$s · موجودی: %4$s · SKU: %5$s"
 msgstr ""
 
-#: includes/class-admin-products.php:1271
+#: includes/class-admin-products.php:1274
 msgid "ویرایش در ووکامرس"
 msgstr ""
 
-#: includes/class-admin-products.php:1273
+#: includes/class-admin-products.php:1276
 msgid "مشاهده صفحه محصول"
 msgstr ""
 
-#: includes/class-admin-products.php:1274
+#: includes/class-admin-products.php:1277
+#: includes/class-admin-queue.php:232
+#: includes/class-admin-schedules.php:172
+#: includes/class-admin.php:835
+msgid "زمان‌بندی انتشار"
+msgstr ""
+
+#: includes/class-admin-products.php:1278
 msgid "بستن مدیریت محصول"
 msgstr ""
 
-#: includes/class-admin-products.php:1277
+#: includes/class-admin-products.php:1281
 msgid "این محصول متغیر هیچ تنوعی ندارد؛ هیچ انتشار مستقلی برای آن ممکن نیست."
 msgstr ""
 
-#: includes/class-admin-products.php:1280
+#: includes/class-admin-products.php:1284
 msgid "برای پیش‌نمایش و انتشار، ابتدا یک کانال تلگرام یا بله بسازید."
 msgstr ""
 
-#: includes/class-admin-products.php:1280
+#: includes/class-admin-products.php:1284
 #: includes/class-admin-templates.php:616
-#: includes/class-admin.php:654
+#: includes/class-admin.php:811
 msgid "افزودن کانال"
 msgstr ""
 
-#: includes/class-admin-products.php:1290
+#: includes/class-admin-products.php:1294
 msgid "محصول/تنوع هدف:"
 msgstr ""
 
-#: includes/class-admin-products.php:1300
-#: includes/class-admin-queue.php:241
-#: includes/class-admin-queue.php:439
-#: includes/class-admin-queue.php:459
+#: includes/class-admin-products.php:1304
+#: includes/class-admin-queue.php:245
+#: includes/class-admin-queue.php:446
+#: includes/class-admin-queue.php:466
+#: includes/class-admin-schedules.php:309
 #: includes/class-admin-templates.php:629
 msgid "کانال:"
 msgstr ""
 
-#: includes/class-admin-products.php:1303
+#: includes/class-admin-products.php:1307
 msgid "غیرفعال — فقط پیش‌نمایش"
 msgstr ""
 
-#: includes/class-admin-products.php:1305
-#: includes/class-admin.php:471
+#: includes/class-admin-products.php:1309
+#: includes/class-admin.php:546
 msgid "نیازمند اتصال مجدد"
 msgstr ""
 
-#: includes/class-admin-products.php:1309
-#: includes/class-admin-products.php:1325
+#: includes/class-admin-products.php:1313
+#: includes/class-admin-products.php:1329
+#: includes/class-admin-schedules.php:272
+#: includes/class-admin-schedules.php:317
 msgid "قالب (اختیاری):"
 msgstr ""
 
-#: includes/class-admin-products.php:1309
-#: includes/class-admin-products.php:1325
-#: includes/class-admin-products.php:1647
+#: includes/class-admin-products.php:1313
+#: includes/class-admin-products.php:1329
+#: includes/class-admin-products.php:1651
+#: includes/class-admin-schedules.php:272
+#: includes/class-admin-schedules.php:317
+#: includes/class-admin-schedules.php:357
 msgid "انتخاب خودکار"
 msgstr ""
 
-#: includes/class-admin-products.php:1314
+#: includes/class-admin-products.php:1318
 #: includes/class-admin-templates.php:647
 msgid "نمایش پیش‌نمایش"
 msgstr ""
 
-#: includes/class-admin-products.php:1318
+#: includes/class-admin-products.php:1322
 msgid "انتشار / همگام‌سازی / توقف"
 msgstr ""
 
-#: includes/class-admin-products.php:1320
+#: includes/class-admin-products.php:1324
 msgid "هیچ کانال فعالی وجود ندارد."
 msgstr ""
 
-#: includes/class-admin-products.php:1320
+#: includes/class-admin-products.php:1324
 msgid "فعال‌سازی کانال‌ها"
 msgstr ""
 
-#: includes/class-admin-products.php:1330
+#: includes/class-admin-products.php:1334
 msgid "هدف‌ها"
 msgstr ""
 
-#: includes/class-admin-products.php:1339
+#: includes/class-admin-products.php:1343
 msgid "کانال‌های فعال"
 msgstr ""
 
-#: includes/class-admin-products.php:1346
+#: includes/class-admin-products.php:1350
 msgid "پیام قبلی حذف و پیام تازه ارسال می‌شود. مطمئن هستید؟"
 msgstr ""
 
-#: includes/class-admin-products.php:1346
-#: includes/class-admin-products.php:1471
-#: includes/class-admin.php:298
+#: includes/class-admin-products.php:1350
+#: includes/class-admin-products.php:1475
+#: includes/class-admin.php:313
 #: includes/class-publisher.php:358
 msgid "انتشار مجدد"
 msgstr ""
 
-#: includes/class-admin-products.php:1347
+#: includes/class-admin-products.php:1351
 msgid "انتشار متوقف و پیام‌های شناخته‌شده حذف می‌شوند. مطمئن هستید؟"
 msgstr ""
 
-#: includes/class-admin-products.php:1348
-#: includes/class-admin-products.php:1659
+#: includes/class-admin-products.php:1352
+#: includes/class-admin-products.php:1663
 msgid "برای انتشار مجدد یا توقف/حذف، تأیید می‌کنم پیام‌های کانال تغییر می‌کنند."
 msgstr ""
 
-#: includes/class-admin-products.php:1349
+#: includes/class-admin-products.php:1353
 msgid "عملیات بیش از ۲۰ کار به‌صورت خودکار به وظیفه گروهی دسته‌ای تبدیل می‌شود. سقف ۵۰۰۰ کار است."
 msgstr ""
 
-#: includes/class-admin-products.php:1354
+#: includes/class-admin-products.php:1358
 msgid "کانال‌های غیرفعال (انتشار مسدود): %s"
 msgstr ""
 
-#: includes/class-admin-products.php:1361
+#: includes/class-admin-products.php:1365
 msgid "عملیات بیشتر"
 msgstr ""
 
-#: includes/class-admin-products.php:1361
+#: includes/class-admin-products.php:1365
 msgid "(شخصی‌سازی، انتشار مجدد، توقف/حذف و وضعیت هر کانال)"
 msgstr ""
 
-#: includes/class-admin-products.php:1362
+#: includes/class-admin-products.php:1366
 msgid "عملیات «انتشار مجدد» و «توقف/حذف» پیام‌های کانال را تغییر می‌دهند. پیش از اجرا هدف و کانال را دقیق بررسی کنید."
 msgstr ""
 
-#: includes/class-admin-products.php:1370
+#: includes/class-admin-products.php:1374
 msgid "شخصی‌سازی قالب، کپشن و ویدیو"
 msgstr ""
 
-#: includes/class-admin-products.php:1372
+#: includes/class-admin-products.php:1376
 msgid "هدف شخصی‌سازی:"
 msgstr ""
 
-#: includes/class-admin-products.php:1373
+#: includes/class-admin-products.php:1377
 msgid "کل محصول"
 msgstr ""
 
-#: includes/class-admin-products.php:1382
+#: includes/class-admin-products.php:1386
 msgid "قالب اختصاصی:"
 msgstr ""
 
-#: includes/class-admin-products.php:1382
+#: includes/class-admin-products.php:1386
 msgid "استفاده از قالب پیش‌فرض/کانال"
 msgstr ""
 
-#: includes/class-admin-products.php:1391
+#: includes/class-admin-products.php:1395
 msgid "کپشن اختصاصی %s (بدون قالب؛ حداکثر ۱۰۲۴ کاراکتر):"
 msgstr ""
 
-#: includes/class-admin-products.php:1395
+#: includes/class-admin-products.php:1399
 msgid "شناسه پیوست ویدیو:"
 msgstr ""
 
-#: includes/class-admin-products.php:1396
+#: includes/class-admin-products.php:1400
 msgid "یا نشانی مستقیم ویدیو (mp4/m4v/mov/webm):"
 msgstr ""
 
-#: includes/class-admin-products.php:1397
+#: includes/class-admin-products.php:1401
 msgid "اگر کپشن اختصاصی را خالی ذخیره کنید، قالب عادی استفاده می‌شود. ویدیو بر عکس اولویت دارد و فقط برای پیام‌رسان‌هایی که حالت ویدیو را پشتیبانی کنند ارسال می‌شود."
 msgstr ""
 
-#: includes/class-admin-products.php:1398
+#: includes/class-admin-products.php:1402
 msgid "ذخیره شخصی‌سازی"
 msgstr ""
 
-#: includes/class-admin-products.php:1413
+#: includes/class-admin-products.php:1417
 msgid "وضعیت این محصول در هر کانال"
 msgstr ""
 
-#: includes/class-admin-products.php:1415
+#: includes/class-admin-products.php:1419
 msgid "تنوعی برای نمایش وضعیت وجود ندارد."
 msgstr ""
 
-#: includes/class-admin-products.php:1419
-#: includes/class-admin-products.php:1439
+#: includes/class-admin-products.php:1423
+#: includes/class-admin-products.php:1443
 msgid "هدف"
 msgstr ""
 
-#: includes/class-admin-products.php:1419
-#: includes/class-admin-products.php:1446
+#: includes/class-admin-products.php:1423
+#: includes/class-admin-products.php:1450
 msgid "پیام راه دور"
 msgstr ""
 
-#: includes/class-admin-products.php:1419
-#: includes/class-admin-products.php:1447
+#: includes/class-admin-products.php:1423
+#: includes/class-admin-products.php:1451
 msgid "خطای آخر / زمان"
 msgstr ""
 
-#: includes/class-admin-products.php:1439
+#: includes/class-admin-products.php:1443
 msgid "محصول ساده"
 msgstr ""
 
-#: includes/class-admin-products.php:1443
+#: includes/class-admin-products.php:1447
 msgid "توقف خودکار"
 msgstr ""
 
-#: includes/class-admin-products.php:1450
+#: includes/class-admin-products.php:1451
+msgid "آخرین همگام‌سازی: "
+msgstr ""
+
+#: includes/class-admin-products.php:1451
+msgid "آخرین تغییر: "
+msgstr ""
+
+#: includes/class-admin-products.php:1454
 msgid "کانال غیرفعال؛ انتشار مسدود است."
 msgstr ""
 
-#: includes/class-admin-products.php:1450
+#: includes/class-admin-products.php:1454
 msgid "فعال‌سازی"
 msgstr ""
 
-#: includes/class-admin-products.php:1459
+#: includes/class-admin-products.php:1463
 msgid "تأیید عملیات حساس"
 msgstr ""
 
-#: includes/class-admin-products.php:1463
-#: includes/class-admin.php:296
+#: includes/class-admin-products.php:1467
+#: includes/class-admin.php:311
 #: includes/class-publisher.php:356
 msgid "انتشار"
 msgstr ""
 
-#: includes/class-admin-products.php:1466
+#: includes/class-admin-products.php:1470
 msgid "ادامه همگام‌سازی خودکار"
 msgstr ""
 
-#: includes/class-admin-products.php:1466
+#: includes/class-admin-products.php:1470
 msgid "ادامه همگام‌سازی"
 msgstr ""
 
-#: includes/class-admin-products.php:1468
+#: includes/class-admin-products.php:1472
 msgid "توقف همگام‌سازی خودکار"
 msgstr ""
 
-#: includes/class-admin-products.php:1468
+#: includes/class-admin-products.php:1472
+#: includes/class-admin.php:416
 msgid "توقف همگام‌سازی"
 msgstr ""
 
-#: includes/class-admin-products.php:1471
+#: includes/class-admin-products.php:1475
 msgid "حذف پیام شناخته‌شده و ارسال پیام تازه؟"
 msgstr ""
 
-#: includes/class-admin-products.php:1475
+#: includes/class-admin-products.php:1479
 msgid "توقف انتشار و حذف پیام از کانال؟"
 msgstr ""
 
-#: includes/class-admin-products.php:1475
-#: includes/class-admin.php:299
+#: includes/class-admin-products.php:1479
+#: includes/class-admin.php:314
 msgid "توقف/حذف"
 msgstr ""
 
-#: includes/class-admin-products.php:1479
+#: includes/class-admin-products.php:1483
 msgid "وضعیت این ارسال نامشخص است. ابتدا پیام کانال را بررسی کنید؛ سپس اگر پیام وجود دارد شناسه آن را ثبت کنید یا اگر مطمئنید پیامی نیست، «تأیید حذف/عدم انتشار» را بزنید. هرگز کورکورانه دوباره ارسال نکنید."
 msgstr ""
 
-#: includes/class-admin-products.php:1486
+#: includes/class-admin-products.php:1490
 msgid "شناسه پیام در کانال:"
 msgstr ""
 
-#: includes/class-admin-products.php:1487
-#: includes/class-admin-products.php:1614
+#: includes/class-admin-products.php:1491
+#: includes/class-admin-products.php:1618
 msgid "نوع:"
 msgstr ""
 
-#: includes/class-admin-products.php:1488
+#: includes/class-admin-products.php:1492
 msgid "تأیید منتشرشده"
 msgstr ""
 
-#: includes/class-admin-products.php:1489
+#: includes/class-admin-products.php:1493
 msgid "تأیید می‌کنید که پیامی در کانال وجود ندارد/حذف شده است؟"
 msgstr ""
 
-#: includes/class-admin-products.php:1489
+#: includes/class-admin-products.php:1493
 msgid "تأیید حذف/عدم انتشار"
 msgstr ""
 
-#: includes/class-admin-products.php:1498
+#: includes/class-admin-products.php:1502
 msgid "پاک‌کردن نمایش خطا"
 msgstr ""
 
-#: includes/class-admin-products.php:1501
+#: includes/class-admin-products.php:1505
 msgid "رفع مشکل اتصال"
 msgstr ""
 
-#: includes/class-admin-products.php:1507
+#: includes/class-admin-products.php:1511
 msgid "هنوز وضعیتی برای این محصول ثبت نشده است؛ از بخش بالا منتشر کنید."
 msgstr ""
 
-#: includes/class-admin-products.php:1589
+#: includes/class-admin-products.php:1593
 msgid "جست‌وجو و انتخاب محصول"
 msgstr ""
 
-#: includes/class-admin-products.php:1592
+#: includes/class-admin-products.php:1596
 msgid "مجموع محصولات مطابق: %d"
 msgstr ""
 
-#: includes/class-admin-products.php:1599
+#: includes/class-admin-products.php:1603
 msgid "جست‌وجوی محصول"
 msgstr ""
 
-#: includes/class-admin-products.php:1600
+#: includes/class-admin-products.php:1604
 msgid "نام، SKU، شناسه عددی، نام یا SKU تنوع…"
 msgstr ""
 
-#: includes/class-admin-products.php:1601
+#: includes/class-admin-products.php:1605
 msgid "جست‌وجو"
 msgstr ""
 
-#: includes/class-admin-products.php:1604
+#: includes/class-admin-products.php:1608
 msgid "دسته:"
 msgstr ""
 
-#: includes/class-admin-products.php:1604
+#: includes/class-admin-products.php:1608
 msgid "همه دسته‌ها"
 msgstr ""
 
-#: includes/class-admin-products.php:1609
-#: includes/class-admin-queue.php:233
+#: includes/class-admin-products.php:1613
+#: includes/class-admin-queue.php:237
 msgid "وضعیت:"
 msgstr ""
 
-#: includes/class-admin-products.php:1609
-#: includes/class-admin-queue.php:233
+#: includes/class-admin-products.php:1613
+#: includes/class-admin-queue.php:237
 msgid "همه وضعیت‌ها"
 msgstr ""
 
-#: includes/class-admin-products.php:1614
+#: includes/class-admin-products.php:1618
 msgid "همه نوع‌ها"
 msgstr ""
 
-#: includes/class-admin-products.php:1620
-#: includes/class-admin-products.php:1677
-#: includes/class-admin-queue.php:248
+#: includes/class-admin-products.php:1624
+#: includes/class-admin-products.php:1681
+#: includes/class-admin-queue.php:252
 msgid "حذف فیلترها"
 msgstr ""
 
-#: includes/class-admin-products.php:1623
+#: includes/class-admin-products.php:1627
 msgid "جست‌وجو هم در نام و SKU محصول و هم در نام/SKU/ویژگی تنوع‌ها انجام می‌شود. بدون جاوااسکریپت هم با دکمه جست‌وجو کار می‌کند."
 msgstr ""
 
-#: includes/class-admin-products.php:1624
+#: includes/class-admin-products.php:1628
 msgid "نتیجه جست‌وجوی سریع"
 msgstr ""
 
-#: includes/class-admin-products.php:1633
+#: includes/class-admin-products.php:1637
 msgid "عملیات گروهی روی محصولات/تنوع‌های انتخاب‌شده"
 msgstr ""
 
-#: includes/class-admin-products.php:1634
+#: includes/class-admin-products.php:1638
 msgid "۱) کانال‌ها:"
 msgstr ""
 
-#: includes/class-admin-products.php:1642
+#: includes/class-admin-products.php:1646
 msgid "کانال‌های غیرفعال (انتخاب‌نشدنی): %s"
 msgstr ""
 
-#: includes/class-admin-products.php:1647
+#: includes/class-admin-products.php:1651
 msgid "۲) قالب:"
 msgstr ""
 
-#: includes/class-admin-products.php:1652
+#: includes/class-admin-products.php:1656
 msgid "۳) عملیات:"
 msgstr ""
 
-#: includes/class-admin-products.php:1653
-#: includes/class-admin.php:302
+#: includes/class-admin-products.php:1657
+#: includes/class-admin.php:317
 msgid "انتشار/همگام‌سازی"
 msgstr ""
 
-#: includes/class-admin-products.php:1654
+#: includes/class-admin-products.php:1658
 msgid "انتشار مجدد (حذف و ارسال تازه)"
 msgstr ""
 
-#: includes/class-admin-products.php:1660
+#: includes/class-admin-products.php:1664
 msgid "تعداد کل عملیات: ۰"
 msgstr ""
 
-#: includes/class-admin-products.php:1661
+#: includes/class-admin-products.php:1665
 msgid "عملیات گروهی روی موارد انتخاب‌شده اجرا شود؟"
 msgstr ""
 
-#: includes/class-admin-products.php:1661
-#: includes/class-admin.php:440
+#: includes/class-admin-products.php:1665
+#: includes/class-admin.php:508
 msgid "اجرای عملیات گروهی"
 msgstr ""
 
-#: includes/class-admin-products.php:1664
+#: includes/class-admin-products.php:1668
 msgid "پیش از اجرا تعداد کل کارها نمایش داده می‌شود. عملیات بیش از ۲۰ کار به‌صورت خودکار به وظیفه گروهی پس‌زمینه تبدیل می‌شود و سقف آن ۵۰۰۰ کار است."
 msgstr ""
 
-#: includes/class-admin-products.php:1667
+#: includes/class-admin-products.php:1671
 msgid "برای عملیات گروهی، ابتدا یک کانال فعال بسازید."
 msgstr ""
 
-#: includes/class-admin-products.php:1671
+#: includes/class-admin-products.php:1675
 msgid "انتخاب همه"
 msgstr ""
 
-#: includes/class-admin-products.php:1672
-#: includes/class-admin-products.php:1727
+#: includes/class-admin-products.php:1676
+#: includes/class-admin-products.php:1731
 msgid "تصویر"
 msgstr ""
 
-#: includes/class-admin-products.php:1672
-#: includes/class-admin-products.php:1729
+#: includes/class-admin-products.php:1676
+#: includes/class-admin-products.php:1733
 msgid "محصول"
 msgstr ""
 
-#: includes/class-admin-products.php:1672
-#: includes/class-admin-products.php:1740
+#: includes/class-admin-products.php:1676
+#: includes/class-admin-products.php:1744
 msgid "قیمت / موجودی"
 msgstr ""
 
-#: includes/class-admin-products.php:1672
-#: includes/class-admin-products.php:1743
+#: includes/class-admin-products.php:1676
+#: includes/class-admin-products.php:1747
 msgid "وضعیت در کانال‌ها"
 msgstr ""
 
-#: includes/class-admin-products.php:1675
+#: includes/class-admin-products.php:1679
 msgid "محصولی با این فیلترها پیدا نشد."
 msgstr ""
 
-#: includes/class-admin-products.php:1690
+#: includes/class-admin-products.php:1694
 msgid "انتخاب"
 msgstr ""
 
-#: includes/class-admin-products.php:1697
+#: includes/class-admin-products.php:1701
 msgid "بدون تنوع"
 msgstr ""
 
-#: includes/class-admin-products.php:1701
+#: includes/class-admin-products.php:1705
 msgid "انتخاب تنوع‌ها (%d)"
 msgstr ""
 
-#: includes/class-admin-products.php:1717
+#: includes/class-admin-products.php:1721
 msgid "برای انتخاب تنوع‌های بیشتر، صفحه مدیریت محصول را باز کنید."
 msgstr ""
 
-#: includes/class-admin-products.php:1722
+#: includes/class-admin-products.php:1726
 msgid "انتخاب محصول"
 msgstr ""
 
-#: includes/class-admin-products.php:1732
+#: includes/class-admin-products.php:1736
 msgid "تنوع مطابق:"
 msgstr ""
 
-#: includes/class-admin-products.php:1745
-#: includes/class-admin-queue.php:418
+#: includes/class-admin-products.php:1749
+#: includes/class-admin-queue.php:425
 msgid "کانالی ثبت نشده است."
 msgstr ""
 
-#: includes/class-admin-products.php:1756
-#: includes/class-admin-queue.php:422
+#: includes/class-admin-products.php:1760
+#: includes/class-admin-queue.php:429
 #: includes/class-admin-templates.php:632
 #: includes/class-admin-templates.php:682
+#: includes/class-admin.php:773
 msgid "غیرفعال"
 msgstr ""
 
-#: includes/class-admin-products.php:1758
-#: includes/class-admin.php:234
-#: includes/class-admin.php:266
+#: includes/class-admin-products.php:1762
+#: includes/class-admin.php:249
+#: includes/class-admin.php:281
 msgid "بدون سابقه"
 msgstr ""
 
-#: includes/class-admin-products.php:1768
+#: includes/class-admin-products.php:1772
 msgid "موارد دیگر"
 msgstr ""
 
-#: includes/class-admin-products.php:1774
+#: includes/class-admin-products.php:1778
 msgid "%1$s (%2$d)"
 msgstr ""
 
-#: includes/class-admin-products.php:1785
+#: includes/class-admin-products.php:1789
 msgid "مدیریت و پیش‌نمایش"
 msgstr ""
 
-#: includes/class-admin-products.php:1820
+#: includes/class-admin-products.php:1824
 msgid "آخرین وضعیت‌های ثبت‌شده محصول در کانال‌ها"
 msgstr ""
 
-#: includes/class-admin-products.php:1827
+#: includes/class-admin-products.php:1831
 msgid "توقف"
 msgstr ""
 
@@ -1571,7 +1800,7 @@ msgid "بازیابی صف اجرا شد: قفل‌های منقضی به «نی
 msgstr ""
 
 #: includes/class-admin-queue.php:45
-#: includes/class-admin-queue.php:80
+#: includes/class-admin-queue.php:83
 msgid "کار صف پیدا نشد."
 msgstr ""
 
@@ -1579,345 +1808,570 @@ msgstr ""
 msgid "فقط کار «در انتظار» قابل لغو است."
 msgstr ""
 
-#: includes/class-admin-queue.php:59
+#: includes/class-admin-queue.php:62
 msgid "کار در انتظار به‌صورت دستی لغو شد."
 msgstr ""
 
-#: includes/class-admin-queue.php:67
+#: includes/class-admin-queue.php:70
 msgid "کار در انتظار لغو شد."
 msgstr ""
 
-#: includes/class-admin-queue.php:68
+#: includes/class-admin-queue.php:71
 msgid "وضعیت کار تغییر کرده بود؛ لغو انجام نشد."
 msgstr ""
 
-#: includes/class-admin-queue.php:105
+#: includes/class-admin-queue.php:108
 msgid "کار ناموفق با تلاش کنترل‌شده دستی دوباره در صف قرار گرفت."
 msgstr ""
 
-#: includes/class-admin-queue.php:106
+#: includes/class-admin-queue.php:109
 msgid "کار ناموفق دوباره در صف قرار گرفت (شمارنده تلاش صفر شد)."
 msgstr ""
 
-#: includes/class-admin-queue.php:108
+#: includes/class-admin-queue.php:111
 msgid "وضعیت کار تغییر کرده بود؛ دوباره تلاش نکنید."
 msgstr ""
 
-#: includes/class-admin-queue.php:115
+#: includes/class-admin-queue.php:118
 msgid "وضعیت این کار نامشخص است و هرگز به‌صورت خودکار تکرار نمی‌شود. برای اقدام، کادر تأیید آگاهانه را علامت بزنید."
 msgstr ""
 
-#: includes/class-admin-queue.php:119
+#: includes/class-admin-queue.php:122
 msgid "برای کار «توقف/حذف» با وضعیت نامشخص، وضعیت محصول در صفحه محصولات به‌صورت دستی تطبیق داده شود؛ انتشار مجدد خودکار انجام نمی‌شود."
 msgstr ""
 
-#: includes/class-admin-queue.php:124
+#: includes/class-admin-queue.php:127
 msgid "ساخت کار انتشار مجدد ناموفق بود."
 msgstr ""
 
-#: includes/class-admin-queue.php:127
+#: includes/class-admin-queue.php:130
 msgid "مدیر با تأیید آگاهانه برای کار نامشخص، انتشار مجدد (حذف پیام شناخته‌شده و ارسال تازه) را در صف قرار داد."
 msgstr ""
 
-#: includes/class-admin-queue.php:128
+#: includes/class-admin-queue.php:131
 msgid "انتشار مجدد با تأیید صریح در صف قرار گرفت؛ امکان وجود پیام تکراری در کانال را بررسی کنید."
 msgstr ""
 
-#: includes/class-admin-queue.php:136
+#: includes/class-admin-queue.php:139
 msgid "این کار نیازمند بررسی/اقدام دستی است. برای تلاش مجدد امن، کادر تأیید را علامت بزنید؛ پیام قبلی حفظ می‌شود."
 msgstr ""
 
-#: includes/class-admin-queue.php:140
+#: includes/class-admin-queue.php:143
 msgid "برای کار «توقف/حذف» نیازمند بررسی، کانال را دستی بررسی و وضعیت محصول را در صفحه محصولات تطبیق دهید؛ ارسال خودکار انجام نمی‌شود."
 msgstr ""
 
-#: includes/class-admin-queue.php:152
+#: includes/class-admin-queue.php:155
 msgid "تلاش مجدد ناموفق بود."
 msgstr ""
 
-#: includes/class-admin-queue.php:156
+#: includes/class-admin-queue.php:159
 msgid "مدیر تلاش مجدد دستی امن (حفظ پیام قبلی) را در صف قرار داد."
 msgstr ""
 
-#: includes/class-admin-queue.php:161
+#: includes/class-admin-queue.php:164
 msgid "تلاش مجدد امن در صف قرار گرفت (کار #%d). پیام قبلی تا موفقیت ویرایش حفظ می‌شود."
 msgstr ""
 
-#: includes/class-admin-queue.php:166
+#: includes/class-admin-queue.php:169
 msgid "کار جدیدی لازم نبود."
 msgstr ""
 
-#: includes/class-admin-queue.php:170
+#: includes/class-admin-queue.php:173
 msgid "فقط کارهای «ناموفق»، «نیازمند بررسی» و «نامشخص با تأیید» قابل اقدام دستی هستند."
 msgstr ""
 
-#: includes/class-admin-queue.php:218
+#: includes/class-admin-queue.php:221
 msgid "صف عملیات"
 msgstr ""
 
-#: includes/class-admin-queue.php:219
+#: includes/class-admin-queue.php:222
 msgid "صف با جلوگیری از ارسال تکراری، قفل، مهلت مالکیت و تلاش مجدد کنترل‌شده فقط برای خطاهای موقت کار می‌کند. نتیجه نامشخص هرگز خودکار تکرار نمی‌شود."
 msgstr ""
 
-#: includes/class-admin-queue.php:222
+#: includes/class-admin-queue.php:225
 msgid "Action Scheduler در دسترس نیست؛ زمان‌بندی روی WP-Cron انجام می‌شود و هیچ پردازش سنگینی در درخواست عادی اجرا نمی‌شود."
 msgstr ""
 
-#: includes/class-admin-queue.php:224
-#: includes/class-admin.php:680
+#: includes/class-admin-queue.php:227
+#: includes/class-admin.php:838
 msgid "وضعیت صف"
 msgstr ""
 
-#: includes/class-admin-queue.php:228
+#: includes/class-admin-queue.php:231
 msgid "بازیابی صف (آزادسازی قفل‌های منقضی)"
 msgstr ""
 
-#: includes/class-admin-queue.php:230
+#: includes/class-admin-queue.php:234
 msgid "«در حال ارسال» یعنی کار در صف پردازش است؛ «نیازمند بررسی» یعنی نتیجه نهایی نامشخص است و پیش از هر اقدام باید کانال بررسی شود."
 msgstr ""
 
-#: includes/class-admin-queue.php:232
+#: includes/class-admin-queue.php:236
 msgid "فیلتر کارها"
 msgstr ""
 
-#: includes/class-admin-queue.php:237
+#: includes/class-admin-queue.php:241
 msgid "عملیات:"
 msgstr ""
 
-#: includes/class-admin-queue.php:237
+#: includes/class-admin-queue.php:241
 msgid "همه عملیات"
 msgstr ""
 
-#: includes/class-admin-queue.php:241
-#: includes/class-admin-queue.php:439
+#: includes/class-admin-queue.php:245
+#: includes/class-admin-queue.php:446
 msgid "همه کانال‌ها"
 msgstr ""
 
-#: includes/class-admin-queue.php:246
-#: includes/class-admin-queue.php:445
+#: includes/class-admin-queue.php:250
+#: includes/class-admin-queue.php:452
 msgid "اعمال فیلتر"
 msgstr ""
 
-#: includes/class-admin-queue.php:253
-#: includes/class-admin-queue.php:279
+#: includes/class-admin-queue.php:257
+msgid "فهرست کارهای صف"
+msgstr ""
+
+#: includes/class-admin-queue.php:259
+#: includes/class-admin-queue.php:285
 msgid "تلاش"
 msgstr ""
 
-#: includes/class-admin-queue.php:253
-#: includes/class-admin-queue.php:280
-msgid "زمان بعدی / به‌روزرسانی (UTC)"
+#: includes/class-admin-queue.php:259
+#: includes/class-admin-queue.php:286
+msgid "زمان بعدی / به‌روزرسانی (تهران)"
 msgstr ""
 
-#: includes/class-admin-queue.php:253
-#: includes/class-admin-queue.php:281
+#: includes/class-admin-queue.php:259
+#: includes/class-admin-queue.php:287
 msgid "علت / راه‌حل"
 msgstr ""
 
-#: includes/class-admin-queue.php:253
-#: includes/class-admin-queue.php:292
+#: includes/class-admin-queue.php:259
+#: includes/class-admin-queue.php:298
 msgid "اقدام"
 msgstr ""
 
-#: includes/class-admin-queue.php:256
+#: includes/class-admin-queue.php:262
 msgid "کاری با این فیلتر پیدا نشد."
 msgstr ""
 
-#: includes/class-admin-queue.php:265
-#: includes/class-admin-queue.php:341
+#: includes/class-admin-queue.php:271
+#: includes/class-admin-queue.php:348
 msgid "#"
 msgstr ""
 
-#: includes/class-admin-queue.php:269
+#: includes/class-admin-queue.php:275
 msgid "شناسه عملیات یکتا"
 msgstr ""
 
-#: includes/class-admin-queue.php:297
+#: includes/class-admin-queue.php:303
 msgid "تلاش مجدد کنترل‌شده برای این کار ناموفق؟"
 msgstr ""
 
-#: includes/class-admin-queue.php:297
+#: includes/class-admin-queue.php:303
 msgid "تلاش مجدد"
 msgstr ""
 
-#: includes/class-admin-queue.php:302
+#: includes/class-admin-queue.php:308
 msgid "این کار در انتظار لغو شود؟"
 msgstr ""
 
-#: includes/class-admin-queue.php:302
-#: includes/class-admin.php:407
+#: includes/class-admin-queue.php:308
+#: includes/class-admin.php:475
 msgid "لغو کار"
 msgstr ""
 
-#: includes/class-admin-queue.php:304
+#: includes/class-admin-queue.php:310
 msgid "نتیجه ارسال نامشخص است؛ پیش از هر اقدامی، کانال را بررسی کنید: اگر پیام ارسال شده، در صفحه محصولات «تأیید منتشرشده» را ثبت کنید؛ در غیر این صورت می‌توانید با تأیید صریح انتشار مجدد را در صف قرار دهید."
 msgstr ""
 
-#: includes/class-admin-queue.php:309
+#: includes/class-admin-queue.php:315
 msgid "می‌دانم ممکن است پیام تکراری ایجاد شود؛ انتشار مجدد با حذف پیام شناخته‌شده"
 msgstr ""
 
-#: includes/class-admin-queue.php:310
+#: includes/class-admin-queue.php:316
 msgid "کار نامشخص با انتشار مجدد جبران شود؟"
 msgstr ""
 
-#: includes/class-admin-queue.php:310
+#: includes/class-admin-queue.php:316
 msgid "انتشار مجدد با تأیید"
 msgstr ""
 
-#: includes/class-admin-queue.php:312
-#: includes/class-admin-queue.php:324
+#: includes/class-admin-queue.php:318
+#: includes/class-admin-queue.php:330
 msgid "نیازمند تطبیق دستی در صفحه محصول"
 msgstr ""
 
-#: includes/class-admin-queue.php:312
-#: includes/class-admin-queue.php:324
+#: includes/class-admin-queue.php:318
+#: includes/class-admin-queue.php:330
 msgid "رفتن به محصول"
 msgstr ""
 
-#: includes/class-admin-queue.php:316
+#: includes/class-admin-queue.php:322
 msgid "پیام قبلی حفظ شده و همگام‌سازی خودکار متوقف است. تلاش مجدد دستی امن، پیام قبلی را حفظ و در صورت امکان همان پیام را ویرایش می‌کند."
 msgstr ""
 
-#: includes/class-admin-queue.php:321
+#: includes/class-admin-queue.php:327
 msgid "تلاش مجدد امن با حفظ پیام قبلی"
 msgstr ""
 
-#: includes/class-admin-queue.php:322
+#: includes/class-admin-queue.php:328
 msgid "تلاش مجدد امن انجام شود؟ پیام قبلی حفظ می‌شود."
 msgstr ""
 
-#: includes/class-admin-queue.php:322
+#: includes/class-admin-queue.php:328
 msgid "تلاش مجدد امن"
 msgstr ""
 
-#: includes/class-admin-queue.php:335
+#: includes/class-admin-queue.php:342
 msgid "عملیات‌های گروهی"
 msgstr ""
 
-#: includes/class-admin-queue.php:335
-#: includes/class-admin-queue.php:341
+#: includes/class-admin-queue.php:342
+#: includes/class-admin-queue.php:348
 #: includes/class-admin-templates.php:676
 #: includes/class-admin-templates.php:681
 msgid "نوع"
 msgstr ""
 
-#: includes/class-admin-queue.php:335
-#: includes/class-admin-queue.php:341
+#: includes/class-admin-queue.php:342
+#: includes/class-admin-queue.php:348
 msgid "پیشرفت"
 msgstr ""
 
-#: includes/class-admin-queue.php:335
-#: includes/class-admin-queue.php:341
-msgid "ایجاد (UTC)"
+#: includes/class-admin-queue.php:342
+#: includes/class-admin-queue.php:348
+msgid "ایجاد (تهران)"
 msgstr ""
 
-#: includes/class-admin-queue.php:337
+#: includes/class-admin-queue.php:344
 msgid "عملیات گروهی ثبت نشده است."
 msgstr ""
 
-#: includes/class-admin-queue.php:340
-#: includes/class-admin.php:301
+#: includes/class-admin-queue.php:347
+#: includes/class-admin.php:316
 msgid "عملیات گروهی"
 msgstr ""
 
-#: includes/class-admin-queue.php:400
+#: includes/class-admin-queue.php:407
 msgid "تاریخچه و گزارش"
 msgstr ""
 
-#: includes/class-admin-queue.php:401
+#: includes/class-admin-queue.php:408
 msgid "گزارش وضعیت هر کانال و تاریخچه رخدادهای پاک‌سازی‌شده از توکن و داده حساس."
 msgstr ""
 
-#: includes/class-admin-queue.php:412
+#: includes/class-admin-queue.php:419
 msgid "گزارش وضعیت کانال‌ها"
 msgstr ""
 
-#: includes/class-admin-queue.php:430
+#: includes/class-admin-queue.php:437
 msgid "فیلتر تاریخچه"
 msgstr ""
 
-#: includes/class-admin-queue.php:431
+#: includes/class-admin-queue.php:438
 msgid "شدت:"
 msgstr ""
 
-#: includes/class-admin-queue.php:431
+#: includes/class-admin-queue.php:438
 msgid "همه شدت‌ها"
 msgstr ""
 
-#: includes/class-admin-queue.php:435
+#: includes/class-admin-queue.php:442
 msgid "رخداد:"
 msgstr ""
 
-#: includes/class-admin-queue.php:435
+#: includes/class-admin-queue.php:442
 msgid "همه رخدادها"
 msgstr ""
 
-#: includes/class-admin-queue.php:443
+#: includes/class-admin-queue.php:450
 msgid "شناسه محصول:"
 msgstr ""
 
-#: includes/class-admin-queue.php:444
+#: includes/class-admin-queue.php:451
 msgid "جست‌وجو:"
 msgstr ""
 
-#: includes/class-admin-queue.php:444
+#: includes/class-admin-queue.php:451
 msgid "متن پیام…"
 msgstr ""
 
-#: includes/class-admin-queue.php:447
+#: includes/class-admin-queue.php:454
 msgid "مجموع رخدادها: %d"
 msgstr ""
 
-#: includes/class-admin-queue.php:449
+#: includes/class-admin-queue.php:456
 msgid "رخدادها"
 msgstr ""
 
-#: includes/class-admin-queue.php:450
-#: includes/class-admin-queue.php:468
-#: includes/class-admin.php:728
-msgid "زمان (UTC)"
+#: includes/class-admin-queue.php:457
+#: includes/class-admin-queue.php:475
+#: includes/class-admin.php:886
+#: includes/class-admin.php:901
+msgid "زمان (تهران)"
 msgstr ""
 
-#: includes/class-admin-queue.php:450
-#: includes/class-admin-queue.php:469
-#: includes/class-admin.php:728
+#: includes/class-admin-queue.php:457
+#: includes/class-admin-queue.php:476
+#: includes/class-admin.php:886
+#: includes/class-admin.php:902
 msgid "شدت"
 msgstr ""
 
-#: includes/class-admin-queue.php:450
-#: includes/class-admin-queue.php:470
-#: includes/class-admin.php:728
+#: includes/class-admin-queue.php:457
+#: includes/class-admin-queue.php:477
+#: includes/class-admin.php:886
+#: includes/class-admin.php:903
 msgid "رخداد"
 msgstr ""
 
-#: includes/class-admin-queue.php:450
-#: includes/class-admin-queue.php:472
+#: includes/class-admin-queue.php:457
+#: includes/class-admin-queue.php:479
 msgid "مرجع‌ها"
 msgstr ""
 
-#: includes/class-admin-queue.php:450
-#: includes/class-admin-queue.php:473
+#: includes/class-admin-queue.php:457
+#: includes/class-admin-queue.php:480
 msgid "جزئیات فنی"
 msgstr ""
 
-#: includes/class-admin-queue.php:452
+#: includes/class-admin-queue.php:459
 msgid "رخدادی با این فیلتر پیدا نشد."
 msgstr ""
 
-#: includes/class-admin-queue.php:462
+#: includes/class-admin-queue.php:469
 msgid "کار:"
 msgstr ""
 
-#: includes/class-admin-queue.php:465
+#: includes/class-admin-queue.php:472
 msgid "محصول:"
 msgstr ""
 
-#: includes/class-admin-queue.php:473
+#: includes/class-admin-queue.php:480
 msgid "نمایش"
 msgstr ""
 
-#: includes/class-admin-queue.php:488
+#: includes/class-admin-queue.php:495
 msgid "%d مورد"
+msgstr ""
+
+#: includes/class-admin-schedules.php:42
+msgid "%d زمان‌بندی انتشار با موفقیت ثبت شد."
+msgstr ""
+
+#: includes/class-admin-schedules.php:45
+msgid "موارد ثبت‌نشده: "
+msgstr ""
+
+#: includes/class-admin-schedules.php:48
+#: includes/class-schedules.php:200
+msgid "ثبت زمان‌بندی ناموفق بود."
+msgstr ""
+
+#: includes/class-admin-schedules.php:64
+msgid "زمان‌بندی ویرایش شد و زمان اجرای جدید ثبت گردید."
+msgstr ""
+
+#: includes/class-admin-schedules.php:67
+msgid "ویرایش زمان‌بندی ناموفق بود."
+msgstr ""
+
+#: includes/class-admin-schedules.php:76
+msgid "زمان‌بندی لغو شد و کار در انتظار آن (در صورت وجود) لغو گردید."
+msgstr ""
+
+#: includes/class-admin-schedules.php:77
+msgid "لغو زمان‌بندی ناموفق بود."
+msgstr ""
+
+#: includes/class-admin-schedules.php:90
+msgid "زمان‌بندی لغو و انتشار فوری آن در صف قرار گرفت (کار #%d)."
+msgstr ""
+
+#: includes/class-admin-schedules.php:93
+msgid "زمان‌بندی لغو شد؛ پیام از قبل همگام بود و کار تازه‌ای لازم نبود."
+msgstr ""
+
+#: includes/class-admin-schedules.php:96
+#: includes/class-schedules.php:463
+msgid "تبدیل به انتشار فوری ناموفق بود."
+msgstr ""
+
+#: includes/class-admin-schedules.php:101
+msgid "عملیات درخواستی زمان‌بندی معتبر نیست."
+msgstr ""
+
+#: includes/class-admin-schedules.php:173
+msgid "انتشار هر محصول/تنوع را در تلگرام و بله به‌صورت مستقل برای زمان دلخواه به وقت تهران برنامه‌ریزی کنید. زمان‌بندی روی همان صف و زمان‌بند Action Scheduler یا WP-Cron افزونه اجرا می‌شود."
+msgstr ""
+
+#: includes/class-admin-schedules.php:177
+msgid "زمان‌بندی موردنظر برای ویرایش پیدا نشد."
+msgstr ""
+
+#: includes/class-admin-schedules.php:182
+#: includes/class-schedules.php:290
+msgid "این زمان‌بندی در وضعیت فعلی قابل ویرایش نیست؛ فقط زمان‌بندی‌های در انتظار، در صف با کار در انتظار، یا ناموفق/ردشده قابل ویرایش‌اند."
+msgstr ""
+
+#: includes/class-admin-schedules.php:191
+msgid "زمان‌بندی‌های آینده"
+msgstr ""
+
+#: includes/class-admin-schedules.php:192
+msgid "زمان‌بندی‌های پایان‌یافته و اخیر"
+msgstr ""
+
+#: includes/class-admin-schedules.php:212
+msgid "زمان‌بندی انتشار جدید"
+msgstr ""
+
+#: includes/class-admin-schedules.php:213
+msgid "همه تاریخ‌ها و ساعت‌ها به وقت تهران (Asia/Tehran) و با تقویم شمسی وارد و نمایش داده می‌شوند. در زمان اجرا، محصول و کانال دوباره بررسی و پیام از آخرین داده ووکامرس از نو ساخته می‌شود. اگر کانال غیرفعال باشد یا محصول در وضعیت «منتشرشده» نباشد، زمان‌بندی با علت مشخص اجرا نمی‌شود و چیزی ارسال نمی‌گردد."
+msgstr ""
+
+#: includes/class-admin-schedules.php:219
+msgid "۱) کانال‌های مقصد (تلگرام و بله مستقل)"
+msgstr ""
+
+#: includes/class-admin-schedules.php:221
+#: includes/class-plugin.php:70
+#: includes/class-telegram-provider.php:25
+msgid "تلگرام"
+msgstr ""
+
+#: includes/class-admin-schedules.php:223
+msgid "هیچ کانال تلگرام فعالی وجود ندارد."
+msgstr ""
+
+#: includes/class-admin-schedules.php:234
+msgid "هیچ کانال بله فعالی وجود ندارد."
+msgstr ""
+
+#: includes/class-admin-schedules.php:244
+msgid "۲) محصولات/تنوع‌ها (انتخاب چندتایی)"
+msgstr ""
+
+#: includes/class-admin-schedules.php:246
+msgid "هیچ محصول منتشرشده‌ای در ووکامرس پیدا نشد."
+msgstr ""
+
+#: includes/class-admin-schedules.php:248
+msgid "فیلتر سریع محصولات:"
+msgstr ""
+
+#: includes/class-admin-schedules.php:249
+msgid "نام، SKU یا شناسه محصول…"
+msgstr ""
+
+#: includes/class-admin-schedules.php:260
+msgid "هر محصول/تنوع انتخاب‌شده برای هر کانال انتخاب‌شده یک زمان‌بندی مستقل می‌سازد. محصول متغیر خودش منتشر نمی‌شود؛ تنوع‌ها را جدا انتخاب کنید."
+msgstr ""
+
+#: includes/class-admin-schedules.php:264
+msgid "۳) زمان اجرا و قالب"
+msgstr ""
+
+#: includes/class-admin-schedules.php:266
+#: includes/class-admin-schedules.php:311
+msgid "تاریخ اجرا (شمسی، به وقت تهران)"
+msgstr ""
+
+#: includes/class-admin-schedules.php:268
+#: includes/class-admin-schedules.php:313
+msgid "ساعت اجرا (به وقت تهران)"
+msgstr ""
+
+#: includes/class-admin-schedules.php:278
+msgid "سقف ثبت در هر بار ۵۰۰ زمان‌بندی است. اعداد و تاریخ شمسی با ارقام فارسی یا لاتین پذیرفته می‌شوند و نمایش همیشه فارسی و به وقت تهران است."
+msgstr ""
+
+#: includes/class-admin-schedules.php:281
+#: includes/class-admin.php:509
+msgid "ثبت زمان‌بندی انتشار"
+msgstr ""
+
+#: includes/class-admin-schedules.php:298
+msgid "ویرایش زمان‌بندی #%d"
+msgstr ""
+
+#: includes/class-admin-schedules.php:301
+msgid "در صورت تغییر زمان یا قالب، کار در انتظار زمان‌بندی قبلی لغو می‌شود تا پس از ویرایش اجرا نشود."
+msgstr ""
+
+#: includes/class-admin-schedules.php:307
+msgid "مشخصات زمان‌بندی"
+msgstr ""
+
+#: includes/class-admin-schedules.php:308
+msgid "محصول / تنوع:"
+msgstr ""
+
+#: includes/class-admin-schedules.php:326
+msgid "ذخیره تغییرات زمان‌بندی"
+msgstr ""
+
+#: includes/class-admin-schedules.php:327
+msgid "انصراف از ویرایش"
+msgstr ""
+
+#: includes/class-admin-schedules.php:339
+msgid "موردی در این بخش وجود ندارد."
+msgstr ""
+
+#: includes/class-admin-schedules.php:343
+#: includes/class-admin-schedules.php:370
+msgid "زمان اجرا (تهران)"
+msgstr ""
+
+#: includes/class-admin-schedules.php:347
+#: includes/class-admin-schedules.php:378
+#: includes/class-admin-templates.php:459
+msgid "قالب"
+msgstr ""
+
+#: includes/class-admin-schedules.php:348
+#: includes/class-admin-schedules.php:379
+msgid "شناسه / کار"
+msgstr ""
+
+#: includes/class-admin-schedules.php:349
+#: includes/class-admin-schedules.php:388
+msgid "نتیجه / خطا"
+msgstr ""
+
+#: includes/class-admin-schedules.php:362
+msgid "قالب #%d (حذف‌شده)"
+msgstr ""
+
+#: includes/class-admin-schedules.php:372
+msgid "آخرین اجرا: "
+msgstr ""
+
+#: includes/class-admin-schedules.php:383
+msgid "کار #%d"
+msgstr ""
+
+#: includes/class-admin-schedules.php:402
+#: includes/class-admin-templates.php:685
+msgid "ویرایش"
+msgstr ""
+
+#: includes/class-admin-schedules.php:409
+msgid "این زمان‌بندی لغو شود؟ کار در انتظار آن نیز لغو می‌شود."
+msgstr ""
+
+#: includes/class-admin-schedules.php:409
+msgid "لغو"
+msgstr ""
+
+#: includes/class-admin-schedules.php:416
+msgid "این زمان‌بندی لغو و انتشار فوری آن در صف قرار گیرد؟"
+msgstr ""
+
+#: includes/class-admin-schedules.php:416
+msgid "انتشار فوری"
 msgstr ""
 
 #: includes/class-admin-settings.php:29
@@ -2021,244 +2475,309 @@ msgid "وضعیت محیط و امنیت"
 msgstr ""
 
 #: includes/class-admin-settings.php:116
-msgid "توکن ربات‌ها با کلید مشتق‌شده از AUTH_KEY و کتابخانه Sodium رمزنگاری می‌شود و در هیچ صفحه، گزارش، لاگ یا URL نمایش داده نمی‌شود. متن خطاهای API پیش از ذخیره/نمایش پاک‌سازی می‌شوند."
+msgid "توکن ربات‌ها و رمز Worker با کلید مشتق‌شده از AUTH_KEY و کتابخانه Sodium رمزنگاری می‌شوند و در هیچ صفحه، گزارش، لاگ یا URL نمایش داده نمی‌شوند."
 msgstr ""
 
 #: includes/class-admin-settings.php:117
-msgid "دامنه قابلیت‌های افزونه"
+msgid "توضیح کامل امنیت و دامنه قابلیت‌ها"
+msgstr ""
+
+#: includes/class-admin-settings.php:118
+msgid "متن خطاهای API پیش از ذخیره/نمایش پاک‌سازی می‌شوند و گواهی SSL در همه درخواست‌ها (از جمله مسیر Worker و پراکسی وردپرس) همیشه اعتبارسنجی می‌شود."
 msgstr ""
 
 #: includes/class-admin-settings.php:119
-msgid "منبع قیمت/محصول/موجودی فقط ووکامرس (بدون قیمت کانال یا کمپین)"
-msgstr ""
-
-#: includes/class-admin-settings.php:120
-msgid "چند کانال مستقل تلگرام و بله با توکن رمزنگاری‌شده و تست واقعی اتصال"
+msgid "دامنه قابلیت‌های افزونه"
 msgstr ""
 
 #: includes/class-admin-settings.php:121
-msgid "صف پایدار با جلوگیری از ارسال تکراری، قفل، مهلت مالکیت، تلاش مجدد کنترل‌شده و توقف روی نتیجه نامشخص"
+msgid "منبع قیمت/محصول/موجودی فقط ووکامرس (بدون قیمت کانال یا کمپین)"
 msgstr ""
 
 #: includes/class-admin-settings.php:122
-msgid "انتشار/ویرایش/توقف/انتشار مجدد، وضعیت هر محصول×کانال، تاریخچه و گزارش‌های پاک‌سازی‌شده"
+msgid "چند کانال مستقل تلگرام و بله با توکن رمزنگاری‌شده و تست واقعی اتصال"
 msgstr ""
 
 #: includes/class-admin-settings.php:123
+msgid "مسیرهای اتصال تلگرام: مستقیم، Cloudflare Worker شخصی مشتری، یا پراکسی HTTP استاندارد وردپرس؛ بله مستقل و همیشه مستقیم"
+msgstr ""
+
+#: includes/class-admin-settings.php:124
+msgid "زمان‌بندی مستقل انتشار تلگرام و بله با تاریخ شمسی به وقت تهران روی همان صف Action Scheduler/WP-Cron"
+msgstr ""
+
+#: includes/class-admin-settings.php:125
+msgid "صف پایدار با جلوگیری از ارسال تکراری، قفل، مهلت مالکیت، تلاش مجدد کنترل‌شده و توقف روی نتیجه نامشخص"
+msgstr ""
+
+#: includes/class-admin-settings.php:126
+msgid "انتشار/ویرایش/توقف/انتشار مجدد، وضعیت هر محصول×کانال، تاریخچه و گزارش‌های پاک‌سازی‌شده"
+msgstr ""
+
+#: includes/class-admin-settings.php:127
 msgid "قالب‌ها، شخصی‌سازی، عکس/ویدیو و کپشن، عملیات گروهی دسته‌ای و مهاجرت خواندنی یک‌باره"
 msgstr ""
 
-#: includes/class-admin-settings.php:130
+#: includes/class-admin-settings.php:134
 msgid "حذف داده هنگام حذف افزونه (Uninstall)"
 msgstr ""
 
-#: includes/class-admin-settings.php:131
-msgid "پیش‌فرض «خیر» است. در حالت «بله»، Uninstall فقط جدول‌ها، Optionها، Transientها، متاها و زمان‌بندی‌های همین افزونه را حذف می‌کند و هیچ‌گاه به داده‌های osh_* یا محصول دیگر دست نمی‌زند."
+#: includes/class-admin-settings.php:135
+msgid "هشدار: فقط در صورت انتخاب صریح «بله» و علامت‌زدن تأیید، حذف افزونه همه جدول‌ها و داده‌های این افزونه (از جمله زمان‌بندی‌ها) را برای همیشه پاک می‌کند. پیش‌فرض «خیر» است."
 msgstr ""
 
-#: includes/class-admin-settings.php:135
+#: includes/class-admin-settings.php:139
 msgid "در صورت حذف افزونه، داده‌های مستقل این افزونه برای همیشه حذف شوند"
 msgstr ""
 
-#: includes/class-admin-settings.php:136
+#: includes/class-admin-settings.php:140
 msgid "تأیید می‌کنم پیش از Uninstall پشتیبان گرفته‌ام و می‌دانم داده‌های این افزونه حذف می‌شوند (برای فعال‌کردن لازم است)"
 msgstr ""
 
-#: includes/class-admin-settings.php:137
-#: includes/class-admin.php:419
+#: includes/class-admin-settings.php:141
+#: includes/class-admin.php:487
 msgid "ذخیره تنظیمات"
 msgstr ""
 
-#: includes/class-admin-settings.php:139
+#: includes/class-admin-settings.php:143
 msgid "حذف داده در Uninstall فعال است"
 msgstr ""
 
-#: includes/class-admin-settings.php:139
+#: includes/class-admin-settings.php:143
 msgid "داده‌ها در Uninstall حفظ می‌شوند"
 msgstr ""
 
-#: includes/class-admin-settings.php:142
-msgid "پشتیبان‌گیری و بازگردانی"
-msgstr ""
-
-#: includes/class-admin-settings.php:143
-msgid "پیش از هر به‌روزرسانی از پایگاه‌داده و پوشه wp-content پشتیبان کامل بگیرید."
-msgstr ""
-
 #: includes/class-admin-settings.php:144
-msgid "ارتقای اسکیما در نسخه ۱.۳.۰ داده‌های موجود را حفظ می‌کند: مقصدها، توکن‌های رمزنگاری‌شده، وضعیت‌ها، صف، تاریخچه و قالب‌های سفارشی دست‌نخورده می‌مانند و ستون‌های تازه با مقادیر امن افزوده می‌شوند."
+msgid "توضیح دقیق حذف داده در Uninstall"
 msgstr ""
 
 #: includes/class-admin-settings.php:145
-msgid "برای بازگردانی به نسخه قبلی: افزونه را غیرفعال کنید، فایل‌های افزونه و پایگاه‌داده را از پشتیبان جایگزین کنید و کش را پاک کنید. گزینه داده‌های مستقل wctbp_* در این افزونه با پیشوند جدا ذخیره می‌شود."
+msgid "در حالت «بله»، Uninstall فقط جدول‌ها، Optionها، Transientها، متاها و زمان‌بندی‌های همین افزونه را حذف می‌کند و هیچ‌گاه به داده‌های osh_* یا محصول دیگر دست نمی‌زند."
 msgstr ""
 
-#: includes/class-admin-settings.php:146
-msgid "برای مهاجرت از داده‌های قدیمی osh_* یا عیب‌یابی، به صفحه «مهاجرت و عیب‌یابی» بروید."
-msgstr ""
-
-#: includes/class-admin-settings.php:146
-#: includes/class-admin-settings.php:168
-msgid "مهاجرت و عیب‌یابی"
+#: includes/class-admin-settings.php:148
+msgid "پشتیبان‌گیری و بازگردانی"
 msgstr ""
 
 #: includes/class-admin-settings.php:149
-msgid "راهنمای کوتاه Cutover"
-msgstr ""
-
-#: includes/class-admin-settings.php:150
-msgid "از پایگاه‌داده و فایل‌ها پشتیبان کامل بگیرید."
-msgstr ""
-
-#: includes/class-admin-settings.php:151
-msgid "افزونه قدیمی سازگار را غیرفعال کنید (نه حذف) و مطمئن شوید گزینه حذف داده آن خیر است."
+msgid "پیش از هر به‌روزرسانی از پایگاه‌داده و پوشه wp-content پشتیبان کامل بگیرید."
 msgstr ""
 
 #: includes/class-admin-settings.php:152
+msgid "ارتقای اسکیما در نسخه %s داده‌های موجود را حفظ می‌کند: مقصدها، توکن‌های رمزنگاری‌شده، وضعیت‌ها، صف، تاریخچه، زمان‌بندی‌ها و قالب‌های سفارشی دست‌نخورده می‌مانند و جدول/ستون‌های تازه بدون حذف داده افزوده می‌شوند."
+msgstr ""
+
+#: includes/class-admin-settings.php:155
+msgid "جدول جدید زمان‌بندی‌ها (wctbp_schedules) در نسخه ۱.۴.۰ به‌صورت افزایشی ساخته می‌شود؛ هیچ پیام منتشرشده یا رکورد تاریخچه‌ای حذف نمی‌شود."
+msgstr ""
+
+#: includes/class-admin-settings.php:156
+msgid "برای بازگردانی به نسخه قبلی: افزونه را غیرفعال کنید، فایل‌های افزونه و پایگاه‌داده را از پشتیبان جایگزین کنید و کش را پاک کنید. گزینه داده‌های مستقل wctbp_* در این افزونه با پیشوند جدا ذخیره می‌شود."
+msgstr ""
+
+#: includes/class-admin-settings.php:157
+msgid "برای مهاجرت از داده‌های قدیمی osh_* یا عیب‌یابی، به صفحه «مهاجرت و عیب‌یابی» بروید."
+msgstr ""
+
+#: includes/class-admin-settings.php:157
+#: includes/class-admin-settings.php:188
+msgid "مهاجرت و عیب‌یابی"
+msgstr ""
+
+#: includes/class-admin-settings.php:160
+msgid "راهنمای کوتاه Cutover"
+msgstr ""
+
+#: includes/class-admin-settings.php:161
+msgid "از پایگاه‌داده و فایل‌ها پشتیبان کامل بگیرید."
+msgstr ""
+
+#: includes/class-admin-settings.php:162
+msgid "افزونه قدیمی سازگار را غیرفعال کنید (نه حذف) و مطمئن شوید گزینه حذف داده آن خیر است."
+msgstr ""
+
+#: includes/class-admin-settings.php:163
 msgid "مهاجرت خواندنی یک‌باره این افزونه را اجرا کنید؛ پیش‌نیاز سخت غیرفعال بودن افزونه قدیمی است."
 msgstr ""
 
-#: includes/class-admin-settings.php:153
-msgid "کانال‌ها را تست اتصال کنید؛ وضعیت Verified قدیمی عمداً منتقل نمی‌شود."
+#: includes/class-admin-settings.php:164
+msgid "کانال‌ها را تست اتصال کنید؛ وضعیت Verified قدیمی عمداً منتقل نمی‌شود. برای کانال تلگرام در صورت نیاز مسیر اتصال (مستقیم/Worker/پراکسی وردپرس) را انتخاب و دوباره تست کنید."
 msgstr ""
 
-#: includes/class-admin-settings.php:154
+#: includes/class-admin-settings.php:165
 msgid "صف‌ها/وظیفه‌های قدیمی ناتمام فقط به‌عنوان تاریخچه/نیازمند بررسی منتقل می‌شوند و هرگز ادامه نمی‌یابند."
 msgstr ""
 
-#: includes/class-admin-settings.php:169
-msgid "ابزارهای تشخیصی و مهاجرت خواندنی یک‌باره از داده‌های قدیمی؛ هیچ ردیفی در جدول‌های قدیمی تغییر یا حذف نمی‌شود."
-msgstr ""
-
-#: includes/class-admin-settings.php:172
-msgid "تشخیص محیط"
-msgstr ""
-
-#: includes/class-admin-settings.php:174
-msgid "مشکلات رایج و راه‌حل"
-msgstr ""
-
-#: includes/class-admin-settings.php:177
-msgid "کانال «نیازمند اتصال مجدد» است"
+#: includes/class-admin-settings.php:166
+msgid "در صورت استفاده از زمان‌بندی انتشار، صفحه «زمان‌بندی انتشار» را بررسی کنید؛ زمان‌بندی‌های جدید به وقت تهران ثبت و با همان Action Scheduler/WP-Cron اجرا می‌شوند."
 msgstr ""
 
 #: includes/class-admin-settings.php:178
-msgid "توکن ذخیره‌شده قابل رمزگشایی نیست (مثلاً پس از تغییر AUTH_KEY) یا نامعتبر است. از صفحه «کانال‌ها»، توکن ربات را دوباره وارد و ذخیره کنید و سپس «تست اتصال واقعی» را اجرا کنید."
+msgid "شروع‌نشده"
 msgstr ""
 
-#: includes/class-admin-settings.php:181
-msgid "کانال غیرفعال است و انتشار انجام نمی‌شود"
+#: includes/class-admin-settings.php:179
+#: includes/class-admin.php:326
+msgid "در حال اجرا"
+msgstr ""
+
+#: includes/class-admin-settings.php:180
+msgid "تکمیل‌شده"
 msgstr ""
 
 #: includes/class-admin-settings.php:182
-msgid "کانال غیرفعال در صفحه محصولات مشخص است و انتشار/انتشار مجدد در آن مسدود است. از صفحه «کانال‌ها» کانال را فعال کنید. پیش‌نمایش با هشدار همچنان ممکن است."
-msgstr ""
-
-#: includes/class-admin-settings.php:185
-msgid "کار صف «نیازمند بررسی» یا «نامشخص» است"
-msgstr ""
-
-#: includes/class-admin-settings.php:186
-msgid "نتیجه ارسال نامشخص است و هرگز خودکار تکرار نمی‌شود. ابتدا پیام کانال را دستی بررسی کنید؛ اگر پیام هست، در صفحه محصولات «تأیید منتشرشده» را با شناسه پیام ثبت کنید؛ اگر نیست، «تأیید حذف/عدم انتشار» را بزنید یا از صفحه صف با تأیید صریح انتشار مجدد کنید. برای موارد «نیازمند اقدام دستی» پیام قبلی حفظ شده و می‌توانید از صفحه صف «تلاش مجدد امن» را اجرا کنید."
+msgid "متوقف‌شده"
 msgstr ""
 
 #: includes/class-admin-settings.php:189
-msgid "پیام جدید در کانال منتشر نمی‌شود"
+msgid "ابزارهای تشخیصی و مهاجرت خواندنی یک‌باره از داده‌های قدیمی؛ هیچ ردیفی در جدول‌های قدیمی تغییر یا حذف نمی‌شود."
 msgstr ""
 
-#: includes/class-admin-settings.php:190
-msgid "مطمئن شوید کانال فعال و اتصال آن تأییدشده است، گزینه «انتشار خودکار محصول جدید» برای محصولات تازه روشن است، و محصول در ووکامرس قیمت معتبر دارد. برای انتشار دستی از صفحه «محصولات» استفاده کنید."
-msgstr ""
-
-#: includes/class-admin-settings.php:193
-msgid "دکمه شیشه‌ای نمایش داده نمی‌شود"
+#: includes/class-admin-settings.php:192
+msgid "تشخیص محیط"
 msgstr ""
 
 #: includes/class-admin-settings.php:194
-msgid "در تلگرام و بله دکمه پشتیبانی می‌شود، اما اگر قالب یا کپشن شخصی شامل {link} یا نشانی محصول باشد، همان یک لینک متنی کوتاه نمایش داده می‌شود تا مسیر خرید تکراری نباشد."
+msgid "مشکلات رایج و راه‌حل"
+msgstr ""
+
+#: includes/class-admin-settings.php:197
+msgid "کانال «نیازمند اتصال مجدد» است"
+msgstr ""
+
+#: includes/class-admin-settings.php:198
+msgid "توکن ذخیره‌شده قابل رمزگشایی نیست (مثلاً پس از تغییر AUTH_KEY) یا نامعتبر است. از صفحه «کانال‌ها»، توکن ربات را دوباره وارد و ذخیره کنید و سپس «تست اتصال واقعی» را اجرا کنید."
+msgstr ""
+
+#: includes/class-admin-settings.php:201
+msgid "کانال غیرفعال است و انتشار انجام نمی‌شود"
 msgstr ""
 
 #: includes/class-admin-settings.php:202
-msgid "Wizard مهاجرت یک‌باره از داده قدیمی (فقط خواندنی)"
-msgstr ""
-
-#: includes/class-admin-settings.php:203
-msgid "مهاجرت فقط SELECT از جدول‌های قدیمی osh_* انجام می‌دهد و هیچ ردیفی را تغییر/حذف نمی‌کند. همه رکوردهای منتقل‌شده legacy_id یکتا دارند؛ اجرای مجدد یا قطع و ادامه، رکورد تکراری نمی‌سازد. رازها در گزارش چاپ نمی‌شوند."
+msgid "کانال غیرفعال در صفحه محصولات مشخص است و انتشار/انتشار مجدد در آن مسدود است. از صفحه «کانال‌ها» کانال را فعال کنید. پیش‌نمایش با هشدار همچنان ممکن است."
 msgstr ""
 
 #: includes/class-admin-settings.php:205
-msgid "افزونه قدیمی سازگار فعال است. پیش از مهاجرت آن را غیرفعال کنید (نه حذف) تا دو موتور قیمت/صف هم‌زمان عمل نکنند."
+msgid "کار صف «نیازمند بررسی» یا «نامشخص» است"
+msgstr ""
+
+#: includes/class-admin-settings.php:206
+msgid "نتیجه ارسال نامشخص است و هرگز خودکار تکرار نمی‌شود. ابتدا پیام کانال را دستی بررسی کنید؛ اگر پیام هست، در صفحه محصولات «تأیید منتشرشده» را با شناسه پیام ثبت کنید؛ اگر نیست، «تأیید حذف/عدم انتشار» را بزنید یا از صفحه صف با تأیید صریح انتشار مجدد کنید. برای موارد «نیازمند اقدام دستی» پیام قبلی حفظ شده و می‌توانید از صفحه صف «تلاش مجدد امن» را اجرا کنید."
+msgstr ""
+
+#: includes/class-admin-settings.php:209
+msgid "پیام جدید در کانال منتشر نمی‌شود"
 msgstr ""
 
 #: includes/class-admin-settings.php:210
-msgid "هشدار: %1$d کار ناتمام و %2$d کمپین فعال در داده قدیمی یافت شد. این موارد ادامه پیدا نمی‌کنند و باید دستی بررسی/تصمیم‌گیری شوند."
+msgid "مطمئن شوید کانال فعال و اتصال آن تأییدشده است، گزینه «انتشار خودکار محصول جدید» برای محصولات تازه روشن است، و محصول در ووکامرس قیمت معتبر دارد. برای انتشار دستی از صفحه «محصولات» استفاده کنید."
 msgstr ""
 
-#: includes/class-admin-settings.php:215
-msgid "جدول قدیمی (فقط خواندن)"
+#: includes/class-admin-settings.php:213
+msgid "دکمه شیشه‌ای نمایش داده نمی‌شود"
 msgstr ""
 
-#: includes/class-admin-settings.php:215
-msgid "وجود"
+#: includes/class-admin-settings.php:214
+msgid "در تلگرام و بله دکمه پشتیبانی می‌شود، اما اگر قالب یا کپشن شخصی شامل {link} یا نشانی محصول باشد، همان یک لینک متنی کوتاه نمایش داده می‌شود تا مسیر خرید تکراری نباشد."
 msgstr ""
 
-#: includes/class-admin-settings.php:215
-msgid "تعداد ردیف"
+#: includes/class-admin-settings.php:217
+msgid "اتصال تلگرام از طریق Cloudflare Worker یا پراکسی HTTP وردپرس برقرار نمی‌شود"
+msgstr ""
+
+#: includes/class-admin-settings.php:218
+msgid "برای حالت Worker، نشانی HTTPS بدون query/fragment، رمز مشترک حداقل ۱۶ کاراکتری و متغیر WCTBP_RELAY_SECRET در خود Worker را بررسی کنید و سپس «تست اتصال واقعی» را بزنید. برای حالت پراکسی وردپرس، ثابت‌های WP_PROXY_HOST و WP_PROXY_PORT را در wp-config.php تنظیم کنید و مطمئن شوید api.telegram.org در WP_PROXY_BYPASS_HOSTS نیست. کانال‌های بله مستقل‌اند و همیشه مستقیم به API بله وصل می‌شوند."
 msgstr ""
 
 #: includes/class-admin-settings.php:221
+msgid "زمان‌بندی انتشار اجرا نمی‌شود"
+msgstr ""
+
+#: includes/class-admin-settings.php:222
+msgid "در صفحه «زمان‌بندی انتشار» وضعیت و علت خطای هر زمان‌بندی را ببینید. کانال باید فعال و اتصال آن سالم باشد، محصول در ووکامرس «منتشرشده» باشد و زمان به وقت تهران در آینده ثبت شده باشد. زمان‌بندی‌ها با همان صف و Action Scheduler/WP-Cron اجرا می‌شوند؛ اگر Action Scheduler در دسترس نبود WP-Cron به‌کار می‌رود. زمان‌بندی‌های لغوشده یا ویرایش‌شده کار قبلی را اجرا نمی‌کنند و نتیجه‌های نامشخص هرگز خودکار تکرار نمی‌شوند."
+msgstr ""
+
+#: includes/class-admin-settings.php:230
+msgid "Wizard مهاجرت یک‌باره از داده قدیمی (فقط خواندنی)"
+msgstr ""
+
+#: includes/class-admin-settings.php:231
+msgid "مهاجرت فقط SELECT از جدول‌های قدیمی osh_* انجام می‌دهد و هیچ ردیفی را تغییر/حذف نمی‌کند. همه رکوردهای منتقل‌شده legacy_id یکتا دارند؛ اجرای مجدد یا قطع و ادامه، رکورد تکراری نمی‌سازد. رازها در گزارش چاپ نمی‌شوند."
+msgstr ""
+
+#: includes/class-admin-settings.php:233
+msgid "افزونه قدیمی سازگار فعال است. پیش از مهاجرت آن را غیرفعال کنید (نه حذف) تا دو موتور قیمت/صف هم‌زمان عمل نکنند."
+msgstr ""
+
+#: includes/class-admin-settings.php:238
+msgid "هشدار: %1$d کار ناتمام و %2$d کمپین فعال در داده قدیمی یافت شد. این موارد ادامه پیدا نمی‌کنند و باید دستی بررسی/تصمیم‌گیری شوند."
+msgstr ""
+
+#: includes/class-admin-settings.php:243
+msgid "جدول قدیمی (فقط خواندن)"
+msgstr ""
+
+#: includes/class-admin-settings.php:243
+msgid "وجود"
+msgstr ""
+
+#: includes/class-admin-settings.php:243
+msgid "تعداد ردیف"
+msgstr ""
+
+#: includes/class-admin-settings.php:249
 msgid "وضعیت Wizard: "
 msgstr ""
 
-#: includes/class-admin-settings.php:223
+#: includes/class-admin-settings.php:251
 msgid "شروع: "
 msgstr ""
 
-#: includes/class-admin-settings.php:226
+#: includes/class-admin-settings.php:254
 msgid "پایان: "
 msgstr ""
 
-#: includes/class-admin-settings.php:231
+#: includes/class-admin-settings.php:259
 msgid "گام"
 msgstr ""
 
-#: includes/class-admin-settings.php:231
+#: includes/class-admin-settings.php:259
 msgid "پایان‌یافته"
 msgstr ""
 
-#: includes/class-admin-settings.php:231
+#: includes/class-admin-settings.php:259
 msgid "پردازش"
 msgstr ""
 
-#: includes/class-admin-settings.php:231
+#: includes/class-admin-settings.php:259
 msgid "منتقل‌شده"
 msgstr ""
 
-#: includes/class-admin-settings.php:231
+#: includes/class-admin-settings.php:259
 msgid "ردشده"
 msgstr ""
 
-#: includes/class-admin-settings.php:231
+#: includes/class-admin-settings.php:259
 msgid "یادداشت‌ها"
 msgstr ""
 
-#: includes/class-admin-settings.php:234
+#: includes/class-admin-settings.php:262
 msgid "در حال انجام"
 msgstr ""
 
-#: includes/class-admin-settings.php:239
+#: includes/class-admin-settings.php:267
 msgid "مهاجرت تکمیل شده است. اجرای مجدد چیزی را تکرار نمی‌کند (legacy_id یکتا)."
 msgstr ""
 
-#: includes/class-admin-settings.php:244
+#: includes/class-admin-settings.php:272
 msgid "تأیید می‌کنم پشتیبان کامل گرفته‌ام و افزونه قدیمی غیرفعال است؛ مهاجرت خواندنی/یک‌باره را اجرا یا ادامه بده."
 msgstr ""
 
-#: includes/class-admin-settings.php:245
+#: includes/class-admin-settings.php:273
 msgid "اجرای دسته بعدی مهاجرت"
 msgstr ""
 
-#: includes/class-admin-settings.php:245
+#: includes/class-admin-settings.php:273
 msgid "شروع / اجرای مهاجرت"
 msgstr ""
 
@@ -2334,10 +2853,6 @@ msgstr ""
 
 #: includes/class-admin-templates.php:457
 msgid "این تغییر قالب روی پیام‌های زیر اثر دارد. هیچ پیامی پیش از تأیید شما تغییر نمی‌کند و محصول منتشرنشده‌ای با این عملیات منتشر نمی‌شود."
-msgstr ""
-
-#: includes/class-admin-templates.php:459
-msgid "قالب"
 msgstr ""
 
 #: includes/class-admin-templates.php:460
@@ -2429,7 +2944,7 @@ msgid "این قالب قابل انتخاب باشد"
 msgstr ""
 
 #: includes/class-admin-templates.php:604
-#: includes/class-admin.php:436
+#: includes/class-admin.php:504
 msgid "ذخیره قالب"
 msgstr ""
 
@@ -2507,16 +3022,12 @@ msgstr ""
 msgid "سفارشی"
 msgstr ""
 
-#: includes/class-admin-templates.php:685
-msgid "ویرایش"
-msgstr ""
-
 #: includes/class-admin-templates.php:687
 msgid "این قالب حذف شود؟"
 msgstr ""
 
 #: includes/class-admin-templates.php:690
-#: includes/class-admin.php:300
+#: includes/class-admin.php:315
 msgid "حذف"
 msgstr ""
 
@@ -2532,813 +3043,1050 @@ msgstr ""
 msgid "بازنشانی فقط قالب‌های سیستمی (استاندارد، تخفیف، کوتاه) را به متن پیش‌فرض برمی‌گرداند؛ قالب‌های سفارشی شما بدون تغییر می‌مانند."
 msgstr ""
 
-#: includes/class-admin.php:53
-#: includes/class-admin.php:54
+#: includes/class-admin.php:55
+#: includes/class-admin.php:56
 msgid "تلگرام و بله"
 msgstr ""
 
-#: includes/class-admin.php:113
+#: includes/class-admin.php:117
 msgid "این عملیات حذف/توقف را انجام می‌دهد. مطمئن هستید؟"
 msgstr ""
 
-#: includes/class-admin.php:114
-msgid "نام، SKU یا شناسه محصول یا تنوع را وارد کنید…"
-msgstr ""
-
-#: includes/class-admin.php:115
-msgid "محصولی پیدا نشد."
-msgstr ""
-
-#: includes/class-admin.php:116
-msgid "در حال جست‌وجو…"
-msgstr ""
-
-#: includes/class-admin.php:117
-msgid "جست‌وجو ناموفق بود؛ متن را وارد کرده و دکمه جست‌وجو را بزنید."
-msgstr ""
-
 #: includes/class-admin.php:118
-msgid "تعداد کل عملیات: "
+#: includes/class-admin.php:588
+msgid "باز کردن همه"
 msgstr ""
 
 #: includes/class-admin.php:119
-msgid "حداقل یک محصول/تنوع و یک کانال را انتخاب کنید."
+#: includes/class-admin.php:589
+msgid "بستن همه"
 msgstr ""
 
 #: includes/class-admin.php:120
-msgid "بیش از ۲۰ کار به‌صورت خودکار به وظیفه گروهی پس‌زمینه تبدیل می‌شود."
+msgid "زمان اجرا به وقت تهران: "
 msgstr ""
 
 #: includes/class-admin.php:121
-msgid "سقف مجاز ۵۰۰۰ کار است؛ انتخاب را کوچک‌تر کنید."
+msgid "زمان انتخاب‌شده گذشته است؛ تاریخ/ساعت آینده به وقت تهران وارد کنید."
 msgstr ""
 
 #: includes/class-admin.php:122
-msgid "برای انتشار مجدد یا توقف/حذف، کادر تأیید را علامت بزنید."
-msgstr ""
-
-#: includes/class-admin.php:123
-msgid "در حال ساخت پیش‌نمایش…"
+#: includes/class-schedules.php:150
+#: includes/class-schedules.php:294
+msgid "تاریخ یا ساعت معتبر نیست."
 msgstr ""
 
 #: includes/class-admin.php:124
+#: includes/class-dates.php:210
+msgid "تاریخ و ساعت را وارد کنید."
+msgstr ""
+
+#: includes/class-admin.php:125
+#: includes/class-dates.php:238
+msgid "تاریخ شمسی واردشده معتبر نیست؛ نمونه درست: ۱۴۰۵/۱۰/۰۵"
+msgstr ""
+
+#: includes/class-admin.php:126
+#: includes/class-dates.php:218
+#: includes/class-dates.php:227
+msgid "ساعت واردشده معتبر نیست؛ ساعت را به شکل ۲۰:۳۰ وارد کنید."
+msgstr ""
+
+#: includes/class-admin.php:128
+msgid "نام، SKU یا شناسه محصول یا تنوع را وارد کنید…"
+msgstr ""
+
+#: includes/class-admin.php:129
+msgid "محصولی پیدا نشد."
+msgstr ""
+
+#: includes/class-admin.php:130
+msgid "در حال جست‌وجو…"
+msgstr ""
+
+#: includes/class-admin.php:131
+msgid "جست‌وجو ناموفق بود؛ متن را وارد کرده و دکمه جست‌وجو را بزنید."
+msgstr ""
+
+#: includes/class-admin.php:132
+msgid "تعداد کل عملیات: "
+msgstr ""
+
+#: includes/class-admin.php:133
+msgid "حداقل یک محصول/تنوع و یک کانال را انتخاب کنید."
+msgstr ""
+
+#: includes/class-admin.php:134
+msgid "بیش از ۲۰ کار به‌صورت خودکار به وظیفه گروهی پس‌زمینه تبدیل می‌شود."
+msgstr ""
+
+#: includes/class-admin.php:135
+msgid "سقف مجاز ۵۰۰۰ کار است؛ انتخاب را کوچک‌تر کنید."
+msgstr ""
+
+#: includes/class-admin.php:136
+msgid "برای انتشار مجدد یا توقف/حذف، کادر تأیید را علامت بزنید."
+msgstr ""
+
+#: includes/class-admin.php:137
+msgid "در حال ساخت پیش‌نمایش…"
+msgstr ""
+
+#: includes/class-admin.php:138
 msgid "ساخت پیش‌نمایش ناموفق بود."
 msgstr ""
 
-#: includes/class-admin.php:204
+#: includes/class-admin.php:140
+msgid "جدول قابل پیمایش"
+msgstr ""
+
+#: includes/class-admin.php:219
 msgid "بخش‌های افزونه"
 msgstr ""
 
-#: includes/class-admin.php:214
+#: includes/class-admin.php:229
 msgid "ابزارهای پیشرفته"
 msgstr ""
 
-#: includes/class-admin.php:235
 #: includes/class-admin.php:250
-#: includes/class-admin.php:267
-#: includes/class-admin.php:281
+#: includes/class-admin.php:265
+#: includes/class-admin.php:282
+#: includes/class-admin.php:296
 msgid "در انتظار"
 msgstr ""
 
-#: includes/class-admin.php:237
-#: includes/class-admin.php:269
+#: includes/class-admin.php:252
+#: includes/class-admin.php:284
 msgid "منتشرنشده/حذف‌شده"
 msgstr ""
 
-#: includes/class-admin.php:239
-#: includes/class-admin.php:240
 #: includes/class-admin.php:254
 #: includes/class-admin.php:255
-#: includes/class-admin.php:271
-#: includes/class-admin.php:272
-#: includes/class-admin.php:285
+#: includes/class-admin.php:269
+#: includes/class-admin.php:270
 #: includes/class-admin.php:286
+#: includes/class-admin.php:287
+#: includes/class-admin.php:300
+#: includes/class-admin.php:301
+#: includes/class-admin.php:331
+#: includes/class-admin.php:332
 msgid "نیازمند بررسی"
 msgstr ""
 
-#: includes/class-admin.php:241
 #: includes/class-admin.php:256
-#: includes/class-admin.php:273
-#: includes/class-admin.php:287
-#: includes/class-admin.php:348
-#: includes/class-admin.php:425
+#: includes/class-admin.php:271
+#: includes/class-admin.php:288
+#: includes/class-admin.php:302
+#: includes/class-admin.php:401
+#: includes/class-admin.php:493
 msgid "نیازمند اقدام دستی"
 msgstr ""
 
-#: includes/class-admin.php:243
-#: includes/class-admin.php:259
-#: includes/class-admin.php:275
-#: includes/class-plugin.php:70
+#: includes/class-admin.php:258
+#: includes/class-admin.php:274
+#: includes/class-admin.php:290
+#: includes/class-plugin.php:71
 msgid "نامشخص"
 msgstr ""
 
-#: includes/class-admin.php:251
-#: includes/class-admin.php:282
+#: includes/class-admin.php:266
+#: includes/class-admin.php:297
 msgid "در حال ارسال"
 msgstr ""
 
-#: includes/class-admin.php:252
-#: includes/class-admin.php:283
+#: includes/class-admin.php:267
+#: includes/class-admin.php:298
 msgid "موفق"
 msgstr ""
 
-#: includes/class-admin.php:257
-#: includes/class-admin.php:288
+#: includes/class-admin.php:272
+#: includes/class-admin.php:303
 msgid "لغوشده"
 msgstr ""
 
-#: includes/class-admin.php:297
+#: includes/class-admin.php:312
 #: includes/class-publisher.php:357
 msgid "ویرایش پیام"
 msgstr ""
 
-#: includes/class-admin.php:310
-msgid "انجام شد"
-msgstr ""
-
-#: includes/class-admin.php:311
-msgid "از قبل همگام است"
-msgstr ""
-
-#: includes/class-admin.php:312
-msgid "ناموجود؛ پیام قبلی حفظ شد"
-msgstr ""
-
-#: includes/class-admin.php:313
-msgid "ناموجود؛ منتشر نشد"
-msgstr ""
-
-#: includes/class-admin.php:314
-msgid "ویرایش شد"
-msgstr ""
-
-#: includes/class-admin.php:315
-msgid "حذف شد"
-msgstr ""
-
-#: includes/class-admin.php:316
-msgid "از قبل حذف شده بود"
-msgstr ""
-
-#: includes/class-admin.php:317
-msgid "به‌دلیل ناموجودی حذف شد"
-msgstr ""
-
-#: includes/class-admin.php:318
-msgid "پیام راه دوری وجود نداشت"
-msgstr ""
-
-#: includes/class-admin.php:320
-msgid "لغو دستی"
-msgstr ""
-
-#: includes/class-admin.php:321
-#: includes/class-admin.php:406
-msgid "تلاش مجدد دستی"
-msgstr ""
-
-#: includes/class-admin.php:322
-msgid "جایگزین شد"
-msgstr ""
-
-#: includes/class-admin.php:323
-msgid "کانال غیرفعال شد"
-msgstr ""
-
-#: includes/class-admin.php:324
-msgid "کانال غیرفعال است"
-msgstr ""
-
 #: includes/class-admin.php:325
-msgid "کانال حذف شده است"
-msgstr ""
-
-#: includes/class-admin.php:326
-msgid "خطای ارتباطی؛ وضعیت نامشخص"
+msgid "زمان‌بندی‌شده"
 msgstr ""
 
 #: includes/class-admin.php:327
-msgid "پاسخ نامشخص از سرویس"
+#: includes/class-admin.php:411
+msgid "در صف ارسال"
 msgstr ""
 
 #: includes/class-admin.php:328
-msgid "پاسخ نامشخص HTTP"
-msgstr ""
-
-#: includes/class-admin.php:329
-msgid "ارسال نامشخص"
+#: includes/class-admin.php:362
+msgid "انجام شد"
 msgstr ""
 
 #: includes/class-admin.php:330
-msgid "ویرایش نامشخص"
-msgstr ""
-
-#: includes/class-admin.php:331
-msgid "حذف نامشخص"
-msgstr ""
-
-#: includes/class-admin.php:332
-msgid "رد توسط سرویس پیام‌رسان"
+msgid "لغو‌شده"
 msgstr ""
 
 #: includes/class-admin.php:333
-msgid "پاسخ نامعتبر سرویس"
+msgid "اجرا نشد"
 msgstr ""
 
-#: includes/class-admin.php:334
-msgid "محدودیت نرخ ارسال"
-msgstr ""
-
-#: includes/class-admin.php:335
-msgid "تعویق به‌دلیل محدودیت نرخ"
-msgstr ""
-
-#: includes/class-admin.php:336
-msgid "قفل کار منقضی شد"
-msgstr ""
-
-#: includes/class-admin.php:337
-msgid "خطای پیش‌بینی‌نشده"
-msgstr ""
-
-#: includes/class-admin.php:338
-msgid "خطا در ویرایش"
-msgstr ""
-
-#: includes/class-admin.php:339
-msgid "حذف رد شد"
-msgstr ""
-
-#: includes/class-admin.php:340
-msgid "ارسال رد شد"
-msgstr ""
-
-#: includes/class-admin.php:341
-msgid "ارسال با لینک متنی جایگزین دکمه"
-msgstr ""
-
-#: includes/class-admin.php:342
-msgid "نیازمند تلاش مجدد"
-msgstr ""
-
-#: includes/class-admin.php:343
-msgid "رسانه پیام ویرایش شد"
-msgstr ""
-
-#: includes/class-admin.php:344
-msgid "پیام تازه ارسال و پیام قبلی حذف شد"
-msgstr ""
-
-#: includes/class-admin.php:345
-msgid "پیام تازه ارسال شد اما حذف پیام قبلی ناموفق بود"
-msgstr ""
-
-#: includes/class-admin.php:346
-msgid "تغییر رسانه درجا پشتیبانی نمی‌شود؛ نیازمند اقدام دستی"
-msgstr ""
-
-#: includes/class-admin.php:347
-msgid "نیازمند انتشار مجدد با تأیید"
-msgstr ""
-
-#: includes/class-admin.php:349
-msgid "ویرایش رسانه در این پیام‌رسان پشتیبانی نمی‌شود"
-msgstr ""
-
-#: includes/class-admin.php:350
-msgid "رسانه نامعتبر است"
-msgstr ""
-
-#: includes/class-admin.php:351
-msgid "رسانه برای ویرایش موجود نیست"
-msgstr ""
-
-#: includes/class-admin.php:352
-msgid "ارسال پیام تازه رد شد؛ پیام قبلی حفظ شد"
-msgstr ""
-
-#: includes/class-admin.php:353
-msgid "ارسال پیام تازه بدون شناسه؛ نیازمند بررسی"
-msgstr ""
-
-#: includes/class-admin.php:354
-msgid "ویرایش رسانه توسط API رد شد"
-msgstr ""
-
-#: includes/class-admin.php:355
-msgid "ویرایش پیام توسط API رد شد"
-msgstr ""
-
-#: includes/class-admin.php:356
-msgid "رد شد: محصول در وضعیت انتشار نیست"
-msgstr ""
-
-#: includes/class-admin.php:357
-msgid "به‌روزرسانی قالب"
+#: includes/class-admin.php:363
+msgid "از قبل همگام است"
 msgstr ""
 
 #: includes/class-admin.php:364
-msgid "خطای HTTP %s"
+msgid "ناموجود؛ پیام قبلی حفظ شد"
+msgstr ""
+
+#: includes/class-admin.php:365
+msgid "ناموجود؛ منتشر نشد"
+msgstr ""
+
+#: includes/class-admin.php:366
+msgid "ویرایش شد"
+msgstr ""
+
+#: includes/class-admin.php:367
+msgid "حذف شد"
+msgstr ""
+
+#: includes/class-admin.php:368
+msgid "از قبل حذف شده بود"
+msgstr ""
+
+#: includes/class-admin.php:369
+msgid "به‌دلیل ناموجودی حذف شد"
+msgstr ""
+
+#: includes/class-admin.php:370
+msgid "پیام راه دوری وجود نداشت"
+msgstr ""
+
+#: includes/class-admin.php:372
+msgid "لغو دستی"
 msgstr ""
 
 #: includes/class-admin.php:373
-msgid "کانال را از صفحه کانال‌ها فعال و اتصال آن را تست کنید."
+#: includes/class-admin.php:474
+msgid "تلاش مجدد دستی"
+msgstr ""
+
+#: includes/class-admin.php:374
+msgid "جایگزین شد"
+msgstr ""
+
+#: includes/class-admin.php:375
+msgid "کانال غیرفعال شد"
 msgstr ""
 
 #: includes/class-admin.php:376
-msgid "پیش از هر اقدام، وضعیت پیام در کانال را دستی بررسی کنید؛ ارسال نامشخص هرگز خودکار تکرار نمی‌شود."
+msgid "کانال غیرفعال است"
+msgstr ""
+
+#: includes/class-admin.php:377
+#: includes/class-admin.php:378
+msgid "کانال حذف شده است"
 msgstr ""
 
 #: includes/class-admin.php:379
-msgid "توکن ربات، عضویت ربات در کانال و شناسه کانال را بررسی کنید و اتصال را دوباره تست کنید."
+msgid "خطای ارتباطی؛ وضعیت نامشخص"
+msgstr ""
+
+#: includes/class-admin.php:380
+msgid "پاسخ نامشخص از سرویس"
+msgstr ""
+
+#: includes/class-admin.php:381
+msgid "پاسخ نامشخص HTTP"
 msgstr ""
 
 #: includes/class-admin.php:382
-msgid "محدودیت ارسال سرویس؛ کمی بعد دوباره تلاش کنید."
+msgid "ارسال نامشخص"
+msgstr ""
+
+#: includes/class-admin.php:383
+msgid "ویرایش نامشخص"
+msgstr ""
+
+#: includes/class-admin.php:384
+msgid "حذف نامشخص"
 msgstr ""
 
 #: includes/class-admin.php:385
-msgid "پیام قبلی در کانال حفظ شده است؛ مشکل را بررسی و از «تلاش مجدد دستی» یا «انتشار مجدد با تأیید» استفاده کنید."
+msgid "رد توسط سرویس پیام‌رسان"
+msgstr ""
+
+#: includes/class-admin.php:386
+msgid "پاسخ نامعتبر سرویس"
+msgstr ""
+
+#: includes/class-admin.php:387
+msgid "محدودیت نرخ ارسال"
 msgstr ""
 
 #: includes/class-admin.php:388
-msgid "توکن ربات را دوباره وارد، ذخیره و اتصال را تست کنید."
+msgid "تعویق به‌دلیل محدودیت نرخ"
+msgstr ""
+
+#: includes/class-admin.php:389
+msgid "قفل کار منقضی شد"
+msgstr ""
+
+#: includes/class-admin.php:390
+msgid "خطای پیش‌بینی‌نشده"
+msgstr ""
+
+#: includes/class-admin.php:391
+msgid "خطا در ویرایش"
+msgstr ""
+
+#: includes/class-admin.php:392
+msgid "حذف رد شد"
+msgstr ""
+
+#: includes/class-admin.php:393
+msgid "ارسال رد شد"
+msgstr ""
+
+#: includes/class-admin.php:394
+msgid "ارسال با لینک متنی جایگزین دکمه"
+msgstr ""
+
+#: includes/class-admin.php:395
+msgid "نیازمند تلاش مجدد"
 msgstr ""
 
 #: includes/class-admin.php:396
-msgid "در صف انتشار"
+msgid "رسانه پیام ویرایش شد"
 msgstr ""
 
 #: includes/class-admin.php:397
-msgid "در صف انتشار مجدد"
+msgid "پیام تازه ارسال و پیام قبلی حذف شد"
 msgstr ""
 
 #: includes/class-admin.php:398
-msgid "در صف توقف/حذف"
+msgid "پیام تازه ارسال شد اما حذف پیام قبلی ناموفق بود"
 msgstr ""
 
 #: includes/class-admin.php:399
-msgid "توقف بدون پیام راه دور"
+msgid "تغییر رسانه درجا پشتیبانی نمی‌شود؛ نیازمند اقدام دستی"
 msgstr ""
 
 #: includes/class-admin.php:400
-msgid "توقف مسدود شد"
-msgstr ""
-
-#: includes/class-admin.php:401
-msgid "توقف به‌دلیل خطا"
+msgid "نیازمند انتشار مجدد با تأیید"
 msgstr ""
 
 #: includes/class-admin.php:402
-msgid "کار موفق"
+msgid "ویرایش رسانه در این پیام‌رسان پشتیبانی نمی‌شود"
 msgstr ""
 
 #: includes/class-admin.php:403
-msgid "تلاش مجدد خودکار"
+msgid "رسانه نامعتبر است"
 msgstr ""
 
 #: includes/class-admin.php:404
-msgid "کار ناموفق"
+msgid "رسانه برای ویرایش موجود نیست"
 msgstr ""
 
 #: includes/class-admin.php:405
-msgid "نتیجه نامشخص"
+msgid "ارسال پیام تازه رد شد؛ پیام قبلی حفظ شد"
+msgstr ""
+
+#: includes/class-admin.php:406
+msgid "ارسال پیام تازه بدون شناسه؛ نیازمند بررسی"
+msgstr ""
+
+#: includes/class-admin.php:407
+msgid "ویرایش رسانه توسط API رد شد"
 msgstr ""
 
 #: includes/class-admin.php:408
-msgid "انقضای قفل کار"
+msgid "ویرایش پیام توسط API رد شد"
 msgstr ""
 
 #: includes/class-admin.php:409
-msgid "انتشار مجدد پس از وضعیت نامشخص"
+msgid "رد شد: محصول در وضعیت انتشار نیست"
 msgstr ""
 
 #: includes/class-admin.php:410
-msgid "توقف همگام‌سازی محصول"
-msgstr ""
-
-#: includes/class-admin.php:411
-msgid "ذخیره شخصی‌سازی محصول"
+msgid "به‌روزرسانی قالب"
 msgstr ""
 
 #: includes/class-admin.php:412
-msgid "تطبیق دستی وضعیت"
+msgid "اجرای زمان‌بندی"
 msgstr ""
 
 #: includes/class-admin.php:413
-msgid "ثبت کانال"
+msgid "لغو زمان‌بندی"
 msgstr ""
 
-#: includes/class-admin.php:416
-msgid "تغییر وضعیت کانال"
+#: includes/class-admin.php:414
+msgid "ویرایش زمان‌بندی"
+msgstr ""
+
+#: includes/class-admin.php:415
+msgid "تبدیل به انتشار فوری"
 msgstr ""
 
 #: includes/class-admin.php:417
-msgid "تست اتصال کانال"
+msgid "محصول حذف شده است"
 msgstr ""
 
 #: includes/class-admin.php:418
-msgid "ذخیره تنظیمات قالب"
+msgid "توکن مقصد در دسترس نیست"
+msgstr ""
+
+#: includes/class-admin.php:419
+msgid "پیام‌رسان پشتیبانی نمی‌شود"
 msgstr ""
 
 #: includes/class-admin.php:420
-msgid "شروع مهاجرت"
+msgid "عملیات ناشناخته"
 msgstr ""
 
 #: includes/class-admin.php:421
-msgid "پایان مهاجرت"
+msgid "رندر پیام ناموفق بود"
 msgstr ""
 
 #: includes/class-admin.php:422
-msgid "ساخت عملیات گروهی"
+msgid "کانال زمان‌بندی حذف یا غیرفعال شده است"
 msgstr ""
 
 #: includes/class-admin.php:423
-msgid "پایان عملیات گروهی"
+msgid "محصول زمان‌بندی در وضعیت انتشار نیست"
 msgstr ""
 
 #: includes/class-admin.php:424
-msgid "هشدار رندر"
+msgid "وضعیت محصول نیازمند بررسی است"
 msgstr ""
 
-#: includes/class-admin.php:426
-msgid "کار نیازمند اقدام دستی"
-msgstr ""
-
-#: includes/class-admin.php:427
-msgid "حذف پیام قبلی ناموفق"
-msgstr ""
-
-#: includes/class-admin.php:428
-msgid "خروج از انتشار با سیاست حذف"
-msgstr ""
-
-#: includes/class-admin.php:429
-msgid "خروج از انتشار با سیاست نگه‌داشتن"
-msgstr ""
-
-#: includes/class-admin.php:430
-msgid "بازگشت محصول به انتشار"
-msgstr ""
-
-#: includes/class-admin.php:431
-msgid "مرز فروش ویژه شناسایی شد"
+#: includes/class-admin.php:425
+msgid "اجرای زمان‌بندی نیمه‌کاره ماند"
 msgstr ""
 
 #: includes/class-admin.php:432
-msgid "آستانه فروش ویژه"
+msgid "خطای HTTP %s"
 msgstr ""
 
-#: includes/class-admin.php:433
-msgid "تطبیق دوره‌ای انجام شد"
+#: includes/class-admin.php:441
+msgid "کانال را از صفحه کانال‌ها فعال و اتصال آن را تست کنید."
 msgstr ""
 
-#: includes/class-admin.php:434
-msgid "هشدار تطبیق دوره‌ای"
+#: includes/class-admin.php:444
+msgid "پیش از هر اقدام، وضعیت پیام در کانال را دستی بررسی کنید؛ ارسال نامشخص هرگز خودکار تکرار نمی‌شود."
 msgstr ""
 
-#: includes/class-admin.php:435
-msgid "رخداد آزمایشی"
-msgstr ""
-
-#: includes/class-admin.php:437
-msgid "به‌روزرسانی گروهی پیام‌ها پس از تغییر قالب"
-msgstr ""
-
-#: includes/class-admin.php:438
-msgid "نیازمند تأیید تغییر قالب"
-msgstr ""
-
-#: includes/class-admin.php:439
-msgid "نیازمند تأیید عملیات گروهی"
-msgstr ""
-
-#: includes/class-admin.php:448
-msgid "اطلاع"
-msgstr ""
-
-#: includes/class-admin.php:449
-msgid "هشدار"
+#: includes/class-admin.php:447
+msgid "توکن ربات، عضویت ربات در کانال و شناسه کانال را بررسی کنید و اتصال را دوباره تست کنید."
 msgstr ""
 
 #: includes/class-admin.php:450
-msgid "خطا"
+msgid "محدودیت ارسال سرویس؛ کمی بعد دوباره تلاش کنید."
+msgstr ""
+
+#: includes/class-admin.php:453
+msgid "پیام قبلی در کانال حفظ شده است؛ مشکل را بررسی و از «تلاش مجدد دستی» یا «انتشار مجدد با تأیید» استفاده کنید."
+msgstr ""
+
+#: includes/class-admin.php:456
+msgid "توکن ربات را دوباره وارد، ذخیره و اتصال را تست کنید."
+msgstr ""
+
+#: includes/class-admin.php:464
+msgid "در صف انتشار"
+msgstr ""
+
+#: includes/class-admin.php:465
+msgid "در صف انتشار مجدد"
+msgstr ""
+
+#: includes/class-admin.php:466
+msgid "در صف توقف/حذف"
+msgstr ""
+
+#: includes/class-admin.php:467
+msgid "توقف بدون پیام راه دور"
+msgstr ""
+
+#: includes/class-admin.php:468
+msgid "توقف مسدود شد"
+msgstr ""
+
+#: includes/class-admin.php:469
+msgid "توقف به‌دلیل خطا"
+msgstr ""
+
+#: includes/class-admin.php:470
+msgid "کار موفق"
+msgstr ""
+
+#: includes/class-admin.php:471
+msgid "تلاش مجدد خودکار"
+msgstr ""
+
+#: includes/class-admin.php:472
+msgid "کار ناموفق"
+msgstr ""
+
+#: includes/class-admin.php:473
+msgid "نتیجه نامشخص"
+msgstr ""
+
+#: includes/class-admin.php:476
+msgid "انقضای قفل کار"
+msgstr ""
+
+#: includes/class-admin.php:477
+msgid "انتشار مجدد پس از وضعیت نامشخص"
+msgstr ""
+
+#: includes/class-admin.php:478
+msgid "توقف همگام‌سازی محصول"
+msgstr ""
+
+#: includes/class-admin.php:479
+msgid "ذخیره شخصی‌سازی محصول"
+msgstr ""
+
+#: includes/class-admin.php:480
+msgid "تطبیق دستی وضعیت"
+msgstr ""
+
+#: includes/class-admin.php:481
+msgid "ثبت کانال"
 msgstr ""
 
 #: includes/class-admin.php:484
-#: includes/class-admin.php:492
-msgid "محصول #%d"
+msgid "تغییر وضعیت کانال"
+msgstr ""
+
+#: includes/class-admin.php:485
+msgid "تست اتصال کانال"
+msgstr ""
+
+#: includes/class-admin.php:486
+msgid "ذخیره تنظیمات قالب"
+msgstr ""
+
+#: includes/class-admin.php:488
+msgid "شروع مهاجرت"
 msgstr ""
 
 #: includes/class-admin.php:489
-msgid "محصول #%1$d / تنوع #%2$d"
+msgid "پایان مهاجرت"
 msgstr ""
 
-#: includes/class-admin.php:543
-msgid "داشبورد تلگرام و بله"
+#: includes/class-admin.php:490
+msgid "ساخت عملیات گروهی"
 msgstr ""
 
-#: includes/class-admin.php:544
-msgid "منبع قیمت، محصول و موجودی فقط ووکامرس است؛ این افزونه پیام‌ها را در چند کانال مستقل منتشر و همگام می‌کند."
+#: includes/class-admin.php:491
+msgid "پایان عملیات گروهی"
 msgstr ""
 
-#: includes/class-admin.php:550
-msgid "توکن ذخیره‌شده در %d کانال قابل رمزگشایی نیست (مثلاً پس از تغییر AUTH_KEY). تا ورود مجدد توکن، ارسالی انجام نمی‌شود."
+#: includes/class-admin.php:492
+msgid "هشدار رندر"
+msgstr ""
+
+#: includes/class-admin.php:494
+msgid "کار نیازمند اقدام دستی"
+msgstr ""
+
+#: includes/class-admin.php:495
+msgid "حذف پیام قبلی ناموفق"
+msgstr ""
+
+#: includes/class-admin.php:496
+msgid "خروج از انتشار با سیاست حذف"
+msgstr ""
+
+#: includes/class-admin.php:497
+msgid "خروج از انتشار با سیاست نگه‌داشتن"
+msgstr ""
+
+#: includes/class-admin.php:498
+msgid "بازگشت محصول به انتشار"
+msgstr ""
+
+#: includes/class-admin.php:499
+msgid "مرز فروش ویژه شناسایی شد"
+msgstr ""
+
+#: includes/class-admin.php:500
+msgid "آستانه فروش ویژه"
+msgstr ""
+
+#: includes/class-admin.php:501
+msgid "تطبیق دوره‌ای انجام شد"
+msgstr ""
+
+#: includes/class-admin.php:502
+msgid "هشدار تطبیق دوره‌ای"
+msgstr ""
+
+#: includes/class-admin.php:503
+msgid "رخداد آزمایشی"
+msgstr ""
+
+#: includes/class-admin.php:505
+msgid "به‌روزرسانی گروهی پیام‌ها پس از تغییر قالب"
+msgstr ""
+
+#: includes/class-admin.php:506
+msgid "نیازمند تأیید تغییر قالب"
+msgstr ""
+
+#: includes/class-admin.php:507
+msgid "نیازمند تأیید عملیات گروهی"
+msgstr ""
+
+#: includes/class-admin.php:510
+msgid "ویرایش زمان‌بندی انتشار"
+msgstr ""
+
+#: includes/class-admin.php:511
+msgid "لغو زمان‌بندی انتشار"
+msgstr ""
+
+#: includes/class-admin.php:512
+msgid "اجرای زمان‌بندی انتشار"
+msgstr ""
+
+#: includes/class-admin.php:513
+msgid "خطای زمان‌بندی انتشار"
+msgstr ""
+
+#: includes/class-admin.php:514
+msgid "رد شدن اجرای زمان‌بندی"
+msgstr ""
+
+#: includes/class-admin.php:515
+msgid "تبدیل زمان‌بندی به انتشار فوری"
+msgstr ""
+
+#: includes/class-admin.php:523
+msgid "اطلاع"
+msgstr ""
+
+#: includes/class-admin.php:524
+msgid "هشدار"
+msgstr ""
+
+#: includes/class-admin.php:525
+msgid "خطا"
 msgstr ""
 
 #: includes/class-admin.php:559
-msgid "%d کانال غیرفعال است؛ پیش‌نمایش نمایش داده می‌شود اما انتشار در آن مسدود است."
-msgstr ""
-
-#: includes/class-admin.php:562
-msgid "مشاهده کانال‌ها"
-msgstr ""
-
 #: includes/class-admin.php:567
-msgid "وضعیت اتصال کانال‌ها"
+msgid "محصول #%d"
 msgstr ""
 
-#: includes/class-admin.php:569
-msgid "تأییدشده: "
-msgstr ""
-
-#: includes/class-admin.php:570
-msgid "تست‌نشده: "
-msgstr ""
-
-#: includes/class-admin.php:571
-msgid "نیازمند اتصال مجدد: "
-msgstr ""
-
-#: includes/class-admin.php:572
-msgid "غیرفعال: "
-msgstr ""
-
-#: includes/class-admin.php:579
-msgid "کل انتشارهای دارای شناسه پیام راه دور در همه کانال‌ها (یک محصول در دو کانال = دو انتشار)"
-msgstr ""
-
-#: includes/class-admin.php:584
-#: includes/class-admin.php:636
-msgid "عملیات در انتظار"
-msgstr ""
-
-#: includes/class-admin.php:586
-msgid "در انتظار: "
+#: includes/class-admin.php:564
+msgid "محصول #%1$d / تنوع #%2$d"
 msgstr ""
 
 #: includes/class-admin.php:587
-msgid "در حال ارسال: "
+msgid "کنترل بخش‌های بازشو"
 msgstr ""
 
-#: includes/class-admin.php:592
-msgid "نیازمند بررسی / خطا"
+#: includes/class-admin.php:649
+msgid "داشبورد تلگرام و بله"
 msgstr ""
 
-#: includes/class-admin.php:594
-msgid "نامشخص یا نیازمند بررسی: "
+#: includes/class-admin.php:650
+msgid "منبع قیمت، محصول و موجودی فقط ووکامرس است؛ این افزونه پیام‌ها را در چند کانال مستقل منتشر و همگام می‌کند."
 msgstr ""
 
-#: includes/class-admin.php:595
-msgid "ناموفق: "
+#: includes/class-admin.php:656
+msgid "توکن ذخیره‌شده در %d کانال قابل رمزگشایی نیست (مثلاً پس از تغییر AUTH_KEY). تا ورود مجدد توکن، ارسالی انجام نمی‌شود."
 msgstr ""
 
-#: includes/class-admin.php:601
-msgid "آمار مستقل تلگرام و بله"
+#: includes/class-admin.php:665
+msgid "%d کانال غیرفعال است؛ پیش‌نمایش نمایش داده می‌شود اما انتشار در آن مسدود است."
 msgstr ""
 
-#: includes/class-admin.php:602
-msgid "هر عدد از ردیف‌های واقعی وضعیت محصول/تنوع در پایگاه‌داده و شناسه پیام راه دور محاسبه می‌شود. برای دیدن فهرست فیلترشده روی هر عدد کلیک کنید."
+#: includes/class-admin.php:668
+msgid "مشاهده کانال‌ها"
 msgstr ""
 
-#: includes/class-admin.php:610
-msgid "وضعیت منتشرشده با شناسه پیام راه دور معتبر"
+#: includes/class-admin.php:673
+msgid "وضعیت اتصال کانال‌ها"
 msgstr ""
 
-#: includes/class-admin.php:611
-msgid "منتشرنشده"
+#: includes/class-admin.php:675
+msgid "تأییدشده: "
 msgstr ""
 
-#: includes/class-admin.php:611
-msgid "منتشرنشده یا حذف‌شده از کانال"
-msgstr ""
-
-#: includes/class-admin.php:612
-msgid "در انتظار، ناموفق، نامشخص، نیازمند بررسی/اقدام یا دارای خطای ثبت‌شده"
-msgstr ""
-
-#: includes/class-admin.php:613
-msgid "دارای متن خطای آخر یا وضعیت ناموفق/نامشخص/نیازمند اقدام"
-msgstr ""
-
-#: includes/class-admin.php:624
-msgid "%1$s: %2$d مورد نیازمند اقدام دستی"
-msgstr ""
-
-#: includes/class-admin.php:634
-msgid "محصولات/تنوع‌های یکتای مدیریت‌شده"
-msgstr ""
-
-#: includes/class-admin.php:634
-msgid "تعداد جفت‌های یکتای محصول/تنوع دارای حداقل یک ردیف وضعیت در هر کانال (شامل کانال‌های غیرفعال؛ کانال‌های حذف‌شده محاسبه نمی‌شوند)"
-msgstr ""
-
-#: includes/class-admin.php:635
-msgid "کل انتشارها"
-msgstr ""
-
-#: includes/class-admin.php:635
-msgid "تعداد پیام‌های منتشرشده با شناسه راه دور در همه کانال‌ها"
-msgstr ""
-
-#: includes/class-admin.php:636
-msgid "کارهای صف با وضعیت در انتظار یا در حال ارسال"
-msgstr ""
-
-#: includes/class-admin.php:637
-msgid "عملیات نیازمند اقدام"
-msgstr ""
-
-#: includes/class-admin.php:637
-msgid "مواردی که همگام‌سازی خودکار آن‌ها متوقف و نیازمند تصمیم دستی مدیر است"
-msgstr ""
-
-#: includes/class-admin.php:644
-msgid "تعریف دقیق شاخص‌ها و محدودیت‌ها"
-msgstr ""
-
-#: includes/class-admin.php:645
-msgid "محصول ساده یک ردیف وضعیت دارد؛ محصول متغیر خودش مستقل منتشر نمی‌شود و هر تنوع جداگانه شمرده و منتشر می‌شود. متغیر بدون تنوع منتشر نمی‌شود."
-msgstr ""
-
-#: includes/class-admin.php:646
-msgid "وضعیت «نامشخص» یعنی پاسخ API مبهم بوده و هرگز خودکار تکرار نمی‌شود؛ «نیازمند بررسی» یعنی نتیجه پیش از توقف نیازمند بررسی است؛ «نیازمند اقدام دستی» یعنی ویرایش/رسانه رد شده و پیام قبلی حفظ شده و همگام‌سازی خودکار متوقف است."
-msgstr ""
-
-#: includes/class-admin.php:647
-msgid "کانال غیرفعال در آمار وضعیت‌ها می‌ماند اما انتشار در آن مسدود است. ردیف‌های مربوط به کانال حذف‌شده در آمار هر پیام‌رسان شمرده نمی‌شوند. محصول حذف‌شده/نامعتبر ممکن است ردیف تاریخی داشته باشد اما در فهرست محصولات قابل انتشار دیده نمی‌شود."
-msgstr ""
-
-#: includes/class-admin.php:653
-msgid "هنوز کانالی ثبت نشده است. از صفحه «کانال‌ها» یک ربات تلگرام یا بله اضافه کنید و اتصال را تست کنید."
-msgstr ""
-
-#: includes/class-admin.php:658
-msgid "گام‌های بعدی"
-msgstr ""
-
-#: includes/class-admin.php:660
-msgid "یک کانال تلگرام یا بله ثبت کنید و توکن ربات را وارد کنید."
-msgstr ""
-
-#: includes/class-admin.php:663
-msgid "توکن کانال‌های نیازمند اتصال مجدد را دوباره وارد و ذخیره کنید."
-msgstr ""
-
-#: includes/class-admin.php:666
-msgid "اتصال کانال‌های تست‌نشده را با دکمه «تست اتصال» تأیید کنید."
-msgstr ""
-
-#: includes/class-admin.php:669
-msgid "در صفحه «محصولات» جست‌وجو کنید، مقصد را انتخاب کنید، پیش‌نمایش بگیرید و منتشر کنید."
-msgstr ""
-
-#: includes/class-admin.php:671
-msgid "صف عملیات و خطاهای نیازمند بررسی را در بخش «صف عملیات» پیگیری کنید."
-msgstr ""
-
-#: includes/class-admin.php:674
-msgid "همه‌چیز آماده است؛ محصولی را جست‌وجو کرده و در کانال‌های فعال منتشر کنید."
+#: includes/class-admin.php:676
+msgid "تست‌نشده: "
 msgstr ""
 
 #: includes/class-admin.php:677
-msgid "رفتن به محصولات"
+msgid "نیازمند اتصال مجدد: "
 msgstr ""
 
 #: includes/class-admin.php:678
-msgid "مدیریت قالب‌ها"
-msgstr ""
-
-#: includes/class-admin.php:682
-msgid "مدیریت صف"
+msgid "غیرفعال: "
 msgstr ""
 
 #: includes/class-admin.php:685
+msgid "کل انتشارهای دارای شناسه پیام راه دور در همه کانال‌ها (یک محصول در دو کانال = دو انتشار)"
+msgstr ""
+
+#: includes/class-admin.php:690
+#: includes/class-admin.php:789
+msgid "عملیات در انتظار"
+msgstr ""
+
+#: includes/class-admin.php:692
+msgid "در انتظار: "
+msgstr ""
+
+#: includes/class-admin.php:693
+msgid "در حال ارسال: "
+msgstr ""
+
+#: includes/class-admin.php:698
+msgid "نیازمند بررسی / خطا"
+msgstr ""
+
+#: includes/class-admin.php:700
+msgid "نامشخص یا نیازمند بررسی: "
+msgstr ""
+
+#: includes/class-admin.php:701
+msgid "ناموفق: "
+msgstr ""
+
+#: includes/class-admin.php:708
+msgid "آمار مستقل تلگرام و بله"
+msgstr ""
+
+#: includes/class-admin.php:708
+msgid "(روی هر کارت برای جزئیات کامل بزنید)"
+msgstr ""
+
+#: includes/class-admin.php:709
+msgid "هر عدد فقط از ردیف‌های واقعی وضعیت محصول/تنوع همان پیام‌رسان و کانال‌های خودش در پایگاه‌داده و شناسه پیام راه دور محاسبه می‌شود؛ اعداد تلگرام و بله هرگز با هم ترکیب نمی‌شوند. برای دیدن فهرست فیلترشده روی هر عدد کلیک کنید."
+msgstr ""
+
+#: includes/class-admin.php:720
+msgid "منتشرشده: %d"
+msgstr ""
+
+#: includes/class-admin.php:725
+msgid "منتشرنشده: %d"
+msgstr ""
+
+#: includes/class-admin.php:730
+msgid "نیازمند همگام‌سازی: %d"
+msgstr ""
+
+#: includes/class-admin.php:735
+msgid "دارای خطا: %d"
+msgstr ""
+
+#: includes/class-admin.php:742
+msgid "وضعیت منتشرشده با شناسه پیام راه دور معتبر"
+msgstr ""
+
+#: includes/class-admin.php:743
+#: includes/class-admin.php:769
+#: includes/class-admin.php:775
+msgid "منتشرنشده"
+msgstr ""
+
+#: includes/class-admin.php:743
+msgid "منتشرنشده یا حذف‌شده از کانال"
+msgstr ""
+
+#: includes/class-admin.php:744
+msgid "در انتظار، ناموفق، نامشخص، نیازمند بررسی/اقدام یا دارای خطای ثبت‌شده"
+msgstr ""
+
+#: includes/class-admin.php:745
+msgid "دارای متن خطای آخر یا وضعیت ناموفق/نامشخص/نیازمند اقدام"
+msgstr ""
+
+#: includes/class-admin.php:756
+msgid "%1$s: %2$d مورد نیازمند اقدام دستی"
+msgstr ""
+
+#: includes/class-admin.php:764
+msgid "تفکیک کانال‌های این پیام‌رسان"
+msgstr ""
+
+#: includes/class-admin.php:766
+msgid "هنوز کانالی برای این پیام‌رسان ثبت نشده است."
+msgstr ""
+
+#: includes/class-admin.php:787
+msgid "محصولات/تنوع‌های یکتای مدیریت‌شده"
+msgstr ""
+
+#: includes/class-admin.php:787
+msgid "تعداد جفت‌های یکتای محصول/تنوع دارای حداقل یک ردیف وضعیت در هر کانال (شامل کانال‌های غیرفعال؛ کانال‌های حذف‌شده محاسبه نمی‌شوند)"
+msgstr ""
+
+#: includes/class-admin.php:788
+msgid "کل انتشارها"
+msgstr ""
+
+#: includes/class-admin.php:788
+msgid "تعداد پیام‌های منتشرشده با شناسه راه دور در همه کانال‌ها"
+msgstr ""
+
+#: includes/class-admin.php:789
+msgid "کارهای صف با وضعیت در انتظار یا در حال ارسال"
+msgstr ""
+
+#: includes/class-admin.php:790
+msgid "عملیات نیازمند اقدام"
+msgstr ""
+
+#: includes/class-admin.php:790
+msgid "مواردی که همگام‌سازی خودکار آن‌ها متوقف و نیازمند تصمیم دستی مدیر است"
+msgstr ""
+
+#: includes/class-admin.php:791
+#: includes/class-admin.php:795
+msgid "زمان‌بندی‌های فعال"
+msgstr ""
+
+#: includes/class-admin.php:791
+msgid "زمان‌بندی‌های در انتظار، در صف یا در حال اجرا"
+msgstr ""
+
+#: includes/class-admin.php:801
+msgid "تعریف دقیق شاخص‌ها و محدودیت‌ها"
+msgstr ""
+
+#: includes/class-admin.php:802
+msgid "محصول ساده یک ردیف وضعیت دارد؛ محصول متغیر خودش مستقل منتشر نمی‌شود و هر تنوع جداگانه شمرده و منتشر می‌شود. متغیر بدون تنوع منتشر نمی‌شود."
+msgstr ""
+
+#: includes/class-admin.php:803
+msgid "وضعیت «نامشخص» یعنی پاسخ API مبهم بوده و هرگز خودکار تکرار نمی‌شود؛ «نیازمند بررسی» یعنی نتیجه پیش از توقف نیازمند بررسی است؛ «نیازمند اقدام دستی» یعنی ویرایش/رسانه رد شده و پیام قبلی حفظ شده و همگام‌سازی خودکار متوقف است."
+msgstr ""
+
+#: includes/class-admin.php:804
+msgid "کانال غیرفعال در آمار وضعیت‌ها می‌ماند اما انتشار در آن مسدود است. ردیف‌های مربوط به کانال حذف‌شده در آمار هر پیام‌رسان شمرده نمی‌شوند. محصول حذف‌شده/نامعتبر ممکن است ردیف تاریخی داشته باشد اما در فهرست محصولات قابل انتشار دیده نمی‌شود."
+msgstr ""
+
+#: includes/class-admin.php:810
+msgid "هنوز کانالی ثبت نشده است. از صفحه «کانال‌ها» یک ربات تلگرام یا بله اضافه کنید و اتصال را تست کنید."
+msgstr ""
+
+#: includes/class-admin.php:815
+msgid "گام‌های بعدی"
+msgstr ""
+
+#: includes/class-admin.php:817
+msgid "یک کانال تلگرام یا بله ثبت کنید و توکن ربات را وارد کنید."
+msgstr ""
+
+#: includes/class-admin.php:820
+msgid "توکن کانال‌های نیازمند اتصال مجدد را دوباره وارد و ذخیره کنید."
+msgstr ""
+
+#: includes/class-admin.php:823
+msgid "اتصال کانال‌های تست‌نشده را با دکمه «تست اتصال» تأیید کنید."
+msgstr ""
+
+#: includes/class-admin.php:826
+msgid "در صفحه «محصولات» جست‌وجو کنید، مقصد را انتخاب کنید، پیش‌نمایش بگیرید و منتشر کنید."
+msgstr ""
+
+#: includes/class-admin.php:828
+msgid "صف عملیات و خطاهای نیازمند بررسی را در بخش «صف عملیات» پیگیری کنید."
+msgstr ""
+
+#: includes/class-admin.php:831
+msgid "همه‌چیز آماده است؛ محصولی را جست‌وجو کرده و در کانال‌های فعال منتشر کنید."
+msgstr ""
+
+#: includes/class-admin.php:834
+msgid "رفتن به محصولات"
+msgstr ""
+
+#: includes/class-admin.php:836
+msgid "مدیریت قالب‌ها"
+msgstr ""
+
+#: includes/class-admin.php:840
+msgid "مدیریت صف"
+msgstr ""
+
+#: includes/class-admin.php:843
 msgid "فعالیت‌های اخیر"
 msgstr ""
 
-#: includes/class-admin.php:687
+#: includes/class-admin.php:845
 msgid "مشاهده همه رخدادها"
 msgstr ""
 
-#: includes/class-admin.php:710
+#: includes/class-admin.php:868
 msgid "هنوز کاری در صف ثبت نشده است."
 msgstr ""
 
-#: includes/class-admin.php:724
+#: includes/class-admin.php:882
 msgid "رخدادی ثبت نشده است."
 msgstr ""
 
-#: includes/class-admin.php:728
+#: includes/class-admin.php:886
+#: includes/class-admin.php:905
 msgid "مرجع"
 msgstr ""
 
-#: includes/class-admin.php:736
+#: includes/class-admin.php:894
 msgid "کانال #%d"
 msgstr ""
 
-#: includes/class-destinations.php:137
+#: includes/class-dates.php:215
+msgid "تاریخ واردشده معتبر نیست؛ تاریخ شمسی را به شکل ۱۴۰۵/۱۰/۰۵ وارد کنید."
+msgstr ""
+
+#: includes/class-dates.php:231
+msgid "تاریخ میلادی واردشده معتبر نیست."
+msgstr ""
+
+#: includes/class-dates.php:248
+msgid "ساخت زمان انتخاب‌شده ناموفق بود."
+msgstr ""
+
+#: includes/class-destinations.php:170
+msgid "کانال در حال پردازش است؛ چند لحظه بعد دوباره تلاش کنید."
+msgstr ""
+
+#: includes/class-destinations.php:178
+msgid "بازگشت به اتصال مستقیم فقط برای کانال‌های تلگرام است؛ کانال بله همیشه مستقیماً به API بله متصل می‌شود."
+msgstr ""
+
+#: includes/class-destinations.php:200
+msgid "ذخیره تغییر مسیر اتصال ناموفق بود."
+msgstr ""
+
+#: includes/class-destinations.php:209
+msgid "مسیر اتصال تلگرام بررسی/تغییر شد؛ تست اتصال واقعی دوباره لازم است."
+msgstr ""
+
+#: includes/class-destinations.php:262
 msgid "توکن ذخیره‌شده قابل رمزگشایی نیست؛ توکن ربات را دوباره وارد و اتصال را تست کنید."
 msgstr ""
 
-#: includes/class-destinations.php:168
+#: includes/class-destinations.php:296
 msgid "پیام‌رسان انتخاب‌شده معتبر نیست."
 msgstr ""
 
-#: includes/class-destinations.php:171
+#: includes/class-destinations.php:299
 msgid "نام مقصد الزامی است و نباید بیش از ۱۹۰ کاراکتر باشد."
 msgstr ""
 
-#: includes/class-destinations.php:174
+#: includes/class-destinations.php:302
 msgid "شناسه کانال (chat_id) معتبر نیست؛ نمونه: -1001234567890 یا @channelname"
 msgstr ""
 
-#: includes/class-destinations.php:185
+#: includes/class-destinations.php:313
 msgid "قالب پیش‌فرض انتخاب‌شده برای این پیام‌رسان معتبر یا فعال نیست."
 msgstr ""
 
-#: includes/class-destinations.php:191
-#: includes/class-destinations.php:209
+#: includes/class-destinations.php:319
+#: includes/class-destinations.php:337
 msgid "مقصد موردنظر پیدا نشد."
 msgstr ""
 
-#: includes/class-destinations.php:194
-#: includes/class-destinations.php:212
+#: includes/class-destinations.php:322
+#: includes/class-destinations.php:340
 msgid "پیام‌رسان یک مقصد موجود قابل تغییر نیست؛ مقصد جدید بسازید."
 msgstr ""
 
-#: includes/class-destinations.php:201
+#: includes/class-destinations.php:329
 msgid "مقصد در حال پردازش است؛ چند لحظه بعد دوباره برای ذخیره تلاش کنید."
 msgstr ""
 
-#: includes/class-destinations.php:220
+#: includes/class-destinations.php:348
 msgid "رمزنگاری امن در دسترس نیست؛ توکن ذخیره نشد. کلید امنیتی وردپرس و افزونه Sodium را بررسی کنید."
 msgstr ""
 
-#: includes/class-destinations.php:223
+#: includes/class-destinations.php:351
 msgid "توکن ربات معتبر نیست."
 msgstr ""
 
-#: includes/class-destinations.php:227
+#: includes/class-destinations.php:355
 msgid "رمزنگاری توکن ناموفق بود؛ توکن ذخیره نشد."
 msgstr ""
 
-#: includes/class-destinations.php:230
+#: includes/class-destinations.php:358
 msgid "توکن ربات برای مقصد جدید الزامی است."
 msgstr ""
 
-#: includes/class-destinations.php:232
+#: includes/class-destinations.php:360
 msgid "توکن ذخیره‌شده قابل رمزگشایی نیست (برای نمونه پس از تغییر AUTH_KEY)؛ برای ذخیره باید توکن جدید ربات را وارد کنید."
 msgstr ""
 
-#: includes/class-destinations.php:237
+#: includes/class-destinations.php:365
 msgid "این کانال قبلاً برای همین پیام‌رسان ثبت شده است."
 msgstr ""
 
-#: includes/class-destinations.php:273
+#: includes/class-destinations.php:376
+msgid "مسیر اتصال تلگرام معتبر نیست."
+msgstr ""
+
+#: includes/class-destinations.php:384
+msgid "نشانی Cloudflare Worker تلگرام باید یک نشانی HTTPS معتبر بدون query یا fragment باشد و نمی‌تواند دامنه تلگرام باشد."
+msgstr ""
+
+#: includes/class-destinations.php:389
+msgid "رمزنگاری امن در دسترس نیست؛ رمز Worker ذخیره نشد. کلید امنیتی وردپرس و افزونه Sodium را بررسی کنید."
+msgstr ""
+
+#: includes/class-destinations.php:392
+msgid "رمز مشترک Worker باید بین ۱۶ تا ۲۵۶ کاراکتر ASCII بدون فاصله باشد."
+msgstr ""
+
+#: includes/class-destinations.php:396
+msgid "رمزنگاری رمز Worker ناموفق بود؛ ذخیره انجام نشد."
+msgstr ""
+
+#: includes/class-destinations.php:400
+msgid "برای حالت Cloudflare Worker وارد کردن رمز مشترک Worker الزامی است."
+msgstr ""
+
+#: includes/class-destinations.php:456
 msgid "ذخیره مقصد ناموفق بود."
 msgstr ""
 
-#: includes/class-destinations.php:294
+#: includes/class-destinations.php:477
 msgid "ساخت مقصد ناموفق بود."
 msgstr ""
 
-#: includes/class-destinations.php:339
-#: includes/class-destinations.php:348
-#: includes/class-destinations.php:390
-#: includes/class-destinations.php:399
+#: includes/class-destinations.php:525
+#: includes/class-destinations.php:534
+#: includes/class-destinations.php:576
+#: includes/class-destinations.php:585
 #: includes/class-publisher.php:233
 #: includes/class-publisher.php:432
 msgid "مقصد پیدا نشد."
 msgstr ""
 
-#: includes/class-destinations.php:343
+#: includes/class-destinations.php:529
 msgid "مقصد در حال پردازش است؛ چند لحظه بعد دوباره برای تغییر وضعیت تلاش کنید."
 msgstr ""
 
-#: includes/class-destinations.php:351
+#: includes/class-destinations.php:537
 msgid "توکن ذخیره‌شده قابل رمزگشایی نیست؛ پیش از فعال‌سازی، توکن ربات را دوباره وارد و ذخیره کنید."
 msgstr ""
 
-#: includes/class-destinations.php:362
+#: includes/class-destinations.php:548
 msgid "تغییر وضعیت مقصد ناموفق بود."
 msgstr ""
 
-#: includes/class-destinations.php:394
+#: includes/class-destinations.php:580
 msgid "مقصد در حال پردازش است؛ چند لحظه بعد دوباره برای حذف تلاش کنید."
 msgstr ""
 
-#: includes/class-destinations.php:407
+#: includes/class-destinations.php:593
 msgid "مقصد هنگام اجرای کار حذف شد؛ نتیجه راه دور نامشخص است و کانال باید دستی بررسی شود."
 msgstr ""
 
@@ -3550,11 +4298,6 @@ msgstr ""
 msgid "افزونه WooCommerce Telegram & Bale Publisher برای کار به ووکامرس فعال نیاز دارد."
 msgstr ""
 
-#: includes/class-plugin.php:69
-#: includes/class-telegram-provider.php:25
-msgid "تلگرام"
-msgstr ""
-
 #: includes/class-price.php:28
 #: includes/class-templates.php:430
 msgid "محصول موجود نیست."
@@ -3572,124 +4315,132 @@ msgstr ""
 msgid "قیمت فعلی محصول معتبر نیست."
 msgstr ""
 
-#: includes/class-provider.php:69
+#: includes/class-provider.php:93
 msgid "توکن ذخیره‌شده قابل رمزگشایی نیست؛ توکن را دوباره وارد کنید."
 msgstr ""
 
-#: includes/class-provider.php:79
+#: includes/class-provider.php:104
 msgid "توکن معتبر است اما کانال مقصد پیدا نشد: "
 msgstr ""
 
-#: includes/class-provider.php:83
+#: includes/class-provider.php:108
 msgid "اتصال برقرار شد؛ ربات «%1$s» و مقصد «%2$s» شناسایی شدند."
 msgstr ""
 
-#: includes/class-provider.php:89
-msgid "ربات عضو یا مدیر این مقصد نیست؛ مجوز ارسال وجود ندارد."
+#: includes/class-provider.php:112
+msgid "مسیر استفاده‌شده: Cloudflare Worker شخصی (getMe از طریق Worker پاسخ داد)."
 msgstr ""
 
-#: includes/class-provider.php:92
-msgid "مجوز عضویت/مدیریت ربات در مقصد تأیید شد."
-msgstr ""
-
-#: includes/class-provider.php:94
-msgid "وضعیت عضویت ربات در پاسخ getChatMember مشخص نبود؛ مجوز انتشار فقط با نخستین ارسال واقعی تأیید می‌شود."
-msgstr ""
-
-#: includes/class-provider.php:97
-msgid "این API بررسی مجوز ارسال (getChatMember) را ارائه نکرد؛ مجوز انتشار فقط با نخستین ارسال واقعی مشخص می‌شود."
-msgstr ""
-
-#: includes/class-provider.php:99
-msgid "بررسی مجوز ارسال نامشخص ماند: "
-msgstr ""
-
-#: includes/class-provider.php:102
-msgid "این پیام‌رسان بررسی مجوز عضویت (getChatMember) را ارائه نمی‌کند؛ مجوز انتشار فقط با نخستین ارسال واقعی مشخص می‌شود."
+#: includes/class-provider.php:113
+msgid "مسیر استفاده‌شده: پراکسی HTTP استاندارد وردپرس (getMe از طریق پراکسی پاسخ داد)."
 msgstr ""
 
 #: includes/class-provider.php:120
+msgid "ربات عضو یا مدیر این مقصد نیست؛ مجوز ارسال وجود ندارد."
+msgstr ""
+
+#: includes/class-provider.php:123
+msgid "مجوز عضویت/مدیریت ربات در مقصد تأیید شد."
+msgstr ""
+
+#: includes/class-provider.php:125
+msgid "وضعیت عضویت ربات در پاسخ getChatMember مشخص نبود؛ مجوز انتشار فقط با نخستین ارسال واقعی تأیید می‌شود."
+msgstr ""
+
+#: includes/class-provider.php:128
+msgid "این API بررسی مجوز ارسال (getChatMember) را ارائه نکرد؛ مجوز انتشار فقط با نخستین ارسال واقعی مشخص می‌شود."
+msgstr ""
+
+#: includes/class-provider.php:130
+msgid "بررسی مجوز ارسال نامشخص ماند: "
+msgstr ""
+
+#: includes/class-provider.php:133
+msgid "این پیام‌رسان بررسی مجوز عضویت (getChatMember) را ارائه نمی‌کند؛ مجوز انتشار فقط با نخستین ارسال واقعی مشخص می‌شود."
+msgstr ""
+
+#: includes/class-provider.php:151
 msgid "HTTP %d با پاسخ نامعتبر"
 msgstr ""
 
-#: includes/class-provider.php:134
+#: includes/class-provider.php:165
 msgid "این حالت رسانه در API این پیام‌رسان پشتیبانی نمی‌شود."
 msgstr ""
 
-#: includes/class-provider.php:140
+#: includes/class-provider.php:171
 msgid "متن پیام خالی یا بیش از محدودیت مجاز است."
 msgstr ""
 
-#: includes/class-provider.php:167
+#: includes/class-provider.php:198
 msgid "نشانی عکس برای ارسال معتبر نیست."
 msgstr ""
 
-#: includes/class-provider.php:180
+#: includes/class-provider.php:211
 msgid "نشانی ویدیو برای ارسال معتبر نیست."
 msgstr ""
 
-#: includes/class-provider.php:248
+#: includes/class-provider.php:280
 msgid "رسانه پیام منتشرشده با رسانه فعلی محصول یکی نیست. ویرایش، عکس یا ویدیو را تغییر نمی‌دهد؛ ابتدا پیام قبلی را از کانال بردارید و سپس دوباره منتشر کنید."
 msgstr ""
 
-#: includes/class-provider.php:251
+#: includes/class-provider.php:283
 msgid "نوع پیام منتشرشده نامشخص است؛ حذف و انتشار مجدد لازم است."
 msgstr ""
 
-#: includes/class-provider.php:256
-#: includes/class-provider.php:331
+#: includes/class-provider.php:288
+#: includes/class-provider.php:363
 msgid "متن ویرایش خالی یا بیش از محدودیت مجاز است."
 msgstr ""
 
-#: includes/class-provider.php:323
+#: includes/class-provider.php:355
 msgid "این پیام‌رسان ویرایش رسانه پیام موجود (editMessageMedia) را پشتیبانی نمی‌کند."
 msgstr ""
 
-#: includes/class-provider.php:326
+#: includes/class-provider.php:358
 msgid "ویرایش این حالت رسانه پشتیبانی نمی‌شود."
 msgstr ""
 
-#: includes/class-provider.php:353
+#: includes/class-provider.php:385
 msgid "نشانی عکس برای ویرایش معتبر نیست."
 msgstr ""
 
-#: includes/class-provider.php:359
+#: includes/class-provider.php:391
 msgid "نشانی ویدیو برای ویرایش معتبر نیست."
 msgstr ""
 
-#: includes/class-provider.php:427
+#: includes/class-provider.php:459
 msgid "مشاهده محصول و ثبت سفارش"
 msgstr ""
 
-#: includes/class-provider.php:458
+#: includes/class-provider.php:490
 msgid "ارتباط با API قطع یا نامشخص شد؛ نتیجه ارسال معلوم نیست و ارسال مجدد خودکار انجام نمی‌شود: "
 msgstr ""
 
-#: includes/class-provider.php:499
+#: includes/class-provider.php:531
 msgid "محدودیت نرخ API؛ تلاش مجدد کنترل‌شده"
 msgstr ""
 
-#: includes/class-provider.php:510
+#: includes/class-provider.php:542
 msgid "API درخواست را رد کرد."
 msgstr ""
 
-#: includes/class-provider.php:521
+#: includes/class-provider.php:553
 msgid "پاسخ API خالی یا JSON نامعتبر بود؛ نتیجه ارسال نامشخص است و ارسال مجدد خودکار انجام نمی‌شود."
 msgstr ""
 
-#: includes/class-provider.php:544
+#: includes/class-provider.php:576
 msgid "محدودیت نرخ API (HTTP 429)"
 msgstr ""
 
-#: includes/class-provider.php:555
+#: includes/class-provider.php:587
 msgid "خطای موقت/نامشخص HTTP "
 msgstr ""
 
-#: includes/class-provider.php:555
+#: includes/class-provider.php:587
 msgid "نتیجه ارسال نامشخص است؛ برای جلوگیری از ارسال تکراری Retry خودکار انجام نشد."
 msgstr ""
 
-#: includes/class-provider.php:566
+#: includes/class-provider.php:598
 msgid "API با HTTP %d درخواست را رد کرد."
 msgstr ""
 
@@ -3719,7 +4470,7 @@ msgstr ""
 
 #: includes/class-publisher.php:282
 #: includes/class-publisher.php:388
-#: includes/class-publisher.php:766
+#: includes/class-publisher.php:770
 msgid "رندر پیام ناموفق بود."
 msgstr ""
 
@@ -3766,73 +4517,73 @@ msgstr ""
 msgid "پیام‌رسان مقصد پشتیبانی نمی‌شود."
 msgstr ""
 
-#: includes/class-publisher.php:702
+#: includes/class-publisher.php:706
 #: includes/class-queue.php:445
 msgid "مقصد غیرفعال است؛ ارسال انجام نشد."
 msgstr ""
 
-#: includes/class-publisher.php:705
+#: includes/class-publisher.php:709
 msgid "عملیات صف ناشناخته است."
 msgstr ""
 
-#: includes/class-publisher.php:710
+#: includes/class-publisher.php:714
 msgid "محصول یا تنوع حذف شده است."
 msgstr ""
 
-#: includes/class-publisher.php:748
+#: includes/class-publisher.php:752
 msgid "توکن مقصد در دسترس نیست یا قابل رمزگشایی نیست؛ توکن را دوباره وارد و تست کنید."
 msgstr ""
 
-#: includes/class-publisher.php:875
+#: includes/class-publisher.php:879
 msgid "نوع یا حالت رسانه پیام با رسانه فعلی محصول متفاوت است و ویرایش درجا ممکن نیست. پیام قبلی حفظ شد؛ برای ارسال پیام تازه، سیاست «انتشار مجدد با تغییر تصویر» را فعال کنید یا از انتشار مجدد با تأیید استفاده کنید."
 msgstr ""
 
-#: includes/class-publisher.php:876
+#: includes/class-publisher.php:880
 msgid "این پیام‌رسان ویرایش رسانه پیام موجود (editMessageMedia) را پشتیبانی نمی‌کند. پیام قبلی حفظ شد؛ برای جایگزینی، سیاست «انتشار مجدد با تغییر تصویر» را فعال کنید یا از انتشار مجدد با تأیید استفاده کنید."
 msgstr ""
 
-#: includes/class-publisher.php:989
+#: includes/class-publisher.php:993
 msgid "ویرایش پیام توسط API رد شد."
 msgstr ""
 
-#: includes/class-publisher.php:1111
+#: includes/class-publisher.php:1115
 msgid "ارسال پیام تازه ناموفق بود."
 msgstr ""
 
-#: includes/class-publisher.php:1158
+#: includes/class-publisher.php:1162
 msgid "پیام تازه ارسال شد اما شناسه پیام از پاسخ API دریافت نشد؛ برای جلوگیری از ارسال تکراری اقدام خودکار انجام نمی‌شود."
 msgstr ""
 
-#: includes/class-publisher.php:1183
+#: includes/class-publisher.php:1187
 msgid "حذف پیام قبلی ناموفق بود."
 msgstr ""
 
-#: includes/class-publisher.php:1214
+#: includes/class-publisher.php:1218
 msgid "پیام تازه (#%1$s) ارسال شد اما حذف پیام قبلی (#%2$s) ناموفق بود: %3$s. هر دو شناسه ثبت شد؛ پیام قبلی را دستی از کانال حذف کنید."
 msgstr ""
 
-#: includes/class-publisher.php:1339
+#: includes/class-publisher.php:1343
 msgid "نتیجه ارسال نامشخص است."
 msgstr ""
 
-#: includes/class-publisher.php:1346
+#: includes/class-publisher.php:1350
 msgid "نتیجه ارسال نامشخص است؛ ارسال مجدد خودکار انجام نمی‌شود."
 msgstr ""
 
-#: includes/class-publisher.php:1358
-#: includes/class-publisher.php:1366
+#: includes/class-publisher.php:1362
+#: includes/class-publisher.php:1370
 msgid "محدودیت نرخ API"
 msgstr ""
 
-#: includes/class-publisher.php:1371
+#: includes/class-publisher.php:1375
 msgid "ارسال توسط API رد شد."
 msgstr ""
 
-#: includes/class-publisher.php:1404
+#: includes/class-publisher.php:1408
 msgid "توکن مقصد در دسترس نیست؛ حذف پیام انجام نشد و توکن باید دوباره وارد شود."
 msgstr ""
 
-#: includes/class-publisher.php:1452
+#: includes/class-publisher.php:1456
 msgid "حذف پیام راه دور ناموفق بود."
 msgstr ""
 
@@ -3856,23 +4607,23 @@ msgstr ""
 msgid "کار صف با نتیجه %s انجام شد."
 msgstr ""
 
-#: includes/class-queue.php:590
+#: includes/class-queue.php:591
 msgid "تلاش مجدد کنترل‌شده پس از %1$d ثانیه: %2$s"
 msgstr ""
 
-#: includes/class-queue.php:631
+#: includes/class-queue.php:632
 msgid "نیازمند اقدام دستی مدیر: پیام قبلی حفظ شد و همگام‌سازی خودکار متوقف است: "
 msgstr ""
 
-#: includes/class-queue.php:633
+#: includes/class-queue.php:634
 msgid "نتیجه کار نامشخص است؛ ارسال مجدد خودکار انجام نمی‌شود: "
 msgstr ""
 
-#: includes/class-queue.php:634
+#: includes/class-queue.php:635
 msgid "کار صف ناموفق بود: "
 msgstr ""
 
-#: includes/class-queue.php:765
+#: includes/class-queue.php:767
 msgid "اجرای کار پیش از پایان مهلت Lease قطع شد؛ نتیجه نامشخص است و ارسال مجدد خودکار انجام نمی‌شود."
 msgstr ""
 
@@ -3882,6 +4633,172 @@ msgstr ""
 
 #: includes/class-reconciler.php:213
 msgid "تطبیق دوره‌ای %d مورد تغییر یا مرز زمان‌بندی‌شده را بررسی و در صف قرار داد."
+msgstr ""
+
+#: includes/class-schedules.php:135
+msgid "حداقل یک محصول یا تنوع را برای زمان‌بندی انتخاب کنید."
+msgstr ""
+
+#: includes/class-schedules.php:138
+msgid "حداقل یک کانال تلگرام یا بله را برای زمان‌بندی انتخاب کنید."
+msgstr ""
+
+#: includes/class-schedules.php:144
+msgid "حداکثر %d زمان‌بندی در هر بار مجاز است؛ تعداد انتخاب‌ها را کوچک‌تر کنید."
+msgstr ""
+
+#: includes/class-schedules.php:155
+#: includes/class-schedules.php:298
+msgid "زمان انتخاب‌شده گذشته است؛ تاریخ و ساعت آینده به وقت تهران وارد کنید."
+msgstr ""
+
+#: includes/class-schedules.php:161
+msgid "قالب انتخاب‌شده برای زمان‌بندی معتبر یا فعال نیست."
+msgstr ""
+
+#: includes/class-schedules.php:172
+msgid "کانال #%d پیدا نشد."
+msgstr ""
+
+#: includes/class-schedules.php:180
+msgid "کانال «%s» غیرفعال است؛ در آن زمان‌بندی ساخته نشد."
+msgstr ""
+
+#: includes/class-schedules.php:188
+msgid "قالب «%1$s» برای پیام‌رسان کانال «%2$s» مجاز نیست."
+msgstr ""
+
+#: includes/class-schedules.php:224
+msgid "برای «%1$s» در کانال «%2$s» از قبل یک زمان‌بندی فعال وجود دارد؛ ابتدا آن را ویرایش یا لغو کنید."
+msgstr ""
+
+#: includes/class-schedules.php:252
+msgid "ثبت زمان‌بندی ناموفق بود؛ ممکن است زمان‌بندی فعالی برای این محصول و کانال وجود داشته باشد."
+msgstr ""
+
+#: includes/class-schedules.php:258
+msgid "زمان‌بندی انتشار برای «%1$s» در کانال «%2$s» ثبت شد: %3$s (به وقت تهران)."
+msgstr ""
+
+#: includes/class-schedules.php:287
+#: includes/class-schedules.php:377
+#: includes/class-schedules.php:440
+msgid "زمان‌بندی موردنظر پیدا نشد."
+msgstr ""
+
+#: includes/class-schedules.php:304
+msgid "قالب انتخاب‌شده برای این زمان‌بندی معتبر یا فعال نیست."
+msgstr ""
+
+#: includes/class-schedules.php:309
+#: includes/class-schedules.php:384
+#: includes/class-schedules.php:447
+msgid "این زمان‌بندی در حال پردازش است؛ چند لحظه بعد دوباره تلاش کنید."
+msgstr ""
+
+#: includes/class-schedules.php:314
+msgid "وضعیت این زمان‌بندی تغییر کرده و قابل ویرایش نیست."
+msgstr ""
+
+#: includes/class-schedules.php:319
+msgid "کار این زمان‌بندی در حال ارسال است و قابل ویرایش نیست."
+msgstr ""
+
+#: includes/class-schedules.php:347
+msgid "ذخیره زمان‌بندی ناموفق بود؛ ممکن است زمان‌بندی فعال دیگری برای این محصول و کانال وجود داشته باشد."
+msgstr ""
+
+#: includes/class-schedules.php:352
+msgid "زمان‌بندی #%d ویرایش شد و زمان اجرای جدید ثبت گردید."
+msgstr ""
+
+#: includes/class-schedules.php:380
+msgid "این زمان‌بندی قابل لغو نیست؛ فقط زمان‌بندی‌های در انتظار یا در صف با کار در انتظار قابل لغو هستند."
+msgstr ""
+
+#: includes/class-schedules.php:389
+msgid "وضعیت این زمان‌بندی تغییر کرده و قابل لغو نیست."
+msgstr ""
+
+#: includes/class-schedules.php:394
+msgid "کار این زمان‌بندی در حال ارسال است و قابل لغو نیست؛ نتیجه را از صفحه صف عملیات پیگیری کنید."
+msgstr ""
+
+#: includes/class-schedules.php:415
+msgid "زمان‌بندی #%d لغو شد و کار در انتظار آن (در صورت وجود) لغو گردید."
+msgstr ""
+
+#: includes/class-schedules.php:443
+msgid "فقط زمان‌بندی‌های در انتظار یا ناموفق/ردشده قابل تبدیل به انتشار فوری هستند."
+msgstr ""
+
+#: includes/class-schedules.php:452
+msgid "وضعیت این زمان‌بندی تغییر کرده است؛ صفحه را دوباره بارگذاری کنید."
+msgstr ""
+
+#: includes/class-schedules.php:493
+msgid "زمان‌بندی #%1$d به انتشار فوری تبدیل شد (کار #%2$d)."
+msgstr ""
+
+#: includes/class-schedules.php:556
+msgid "کانال زمان‌بندی‌شده حذف شده است؛ زمان‌بندی اجرا نشد و چیزی ارسال نشد."
+msgstr ""
+
+#: includes/class-schedules.php:560
+msgid "پیام‌رسان کانال زمان‌بندی‌شده تغییر کرده است؛ زمان‌بندی اجرا نشد."
+msgstr ""
+
+#: includes/class-schedules.php:566
+msgid "کانال «%s» غیرفعال است؛ زمان‌بندی اجرا نشد و چیزی ارسال نشد."
+msgstr ""
+
+#: includes/class-schedules.php:574
+msgid "توکن کانال «%s» قابل رمزگشایی نیست؛ زمان‌بندی اجرا نشد و چیزی ارسال نشد."
+msgstr ""
+
+#: includes/class-schedules.php:581
+msgid "محصول یا تنوع زمان‌بندی‌شده پیدا نشد یا حذف شده است؛ زمان‌بندی اجرا نشد و چیزی ارسال نشد."
+msgstr ""
+
+#: includes/class-schedules.php:585
+msgid "محصول در ووکامرس در وضعیت «منتشرشده» نیست؛ زمان‌بندی اجرا نشد و چیزی ارسال نشد."
+msgstr ""
+
+#: includes/class-schedules.php:590
+#: includes/class-schedules.php:714
+msgid "وضعیت فعلی این محصول در کانال نیازمند بررسی یا اقدام دستی است؛ زمان‌بندی خودکار اجرا یا تکرار نشد."
+msgstr ""
+
+#: includes/class-schedules.php:610
+msgid "اجرای زمان‌بندی ناموفق بود."
+msgstr ""
+
+#: includes/class-schedules.php:639
+msgid "زمان‌بندی #%1$d برای «%2$s» اجرا شد و کار #%3$d در صف ارسال قرار گرفت."
+msgstr ""
+
+#: includes/class-schedules.php:671
+msgid "زمان‌بندی #%1$d برای «%2$s» بررسی شد؛ پیام از قبل همگام بود و ارسال تازه‌ای لازم نبود."
+msgstr ""
+
+#: includes/class-schedules.php:711
+msgid "همگام‌سازی خودکار این محصول در کانال متوقف (Pause) است؛ زمان‌بندی اجرا نشد و چیزی ارسال نشد."
+msgstr ""
+
+#: includes/class-schedules.php:719
+msgid "زمان‌بندی اجرا نشد و چیزی ارسال نشد: %s"
+msgstr ""
+
+#: includes/class-schedules.php:749
+msgid "زمان‌بندی #%1$d اجرا نشد: %2$s"
+msgstr ""
+
+#: includes/class-schedules.php:892
+msgid "اجرای زمان‌بندی پیش از پایان کامل نشد؛ اجرای مجدد خودکار انجام نمی‌شود و باید صفحه زمان‌بندی را دستی بررسی کنید."
+msgstr ""
+
+#: includes/class-schedules.php:910
+msgid "زمان‌بندی #%d به‌دلیل پایان ناگهانی اجرا ناموفق ثبت شد و خودکار تکرار نمی‌شود."
 msgstr ""
 
 #: includes/class-templates.php:28
@@ -4000,18 +4917,42 @@ msgstr ""
 msgid "متن پیام از محدودیت %d کاراکتری این حالت رسانه بیشتر است؛ قالب را کوتاه‌تر کنید."
 msgstr ""
 
-#: includes/class-transport.php:55
+#: includes/class-transport.php:88
 msgid "فایل محلی رسانه برای ارسال پیدا نشد یا خواندنی نیست."
 msgstr ""
 
-#: includes/class-transport.php:59
+#: includes/class-transport.php:92
 msgid "فایل رسانه خالی یا نامعتبر است."
 msgstr ""
 
-#: includes/class-transport.php:62
+#: includes/class-transport.php:95
 msgid "حجم فایل رسانه از حد مجاز ۱۰ مگابایت برای ارسال بیشتر است."
 msgstr ""
 
-#: includes/class-transport.php:66
+#: includes/class-transport.php:99
 msgid "خواندن فایل رسانه برای ارسال ناموفق بود."
+msgstr ""
+
+#: includes/class-transport.php:175
+msgid "نشانی Cloudflare Worker تلگرام معتبر نیست؛ باید یک نشانی HTTPS متعلق به Worker شخصی شما باشد."
+msgstr ""
+
+#: includes/class-transport.php:184
+msgid "رمز مشترک Cloudflare Worker تلگرام تنظیم نشده یا معتبر نیست."
+msgstr ""
+
+#: includes/class-transport.php:193
+msgid "مسیر درخواست تلگرام برای ارسال از طریق Worker معتبر نیست."
+msgstr ""
+
+#: includes/class-transport.php:210
+msgid "میزبان api.telegram.org در WP_PROXY_BYPASS_HOSTS فهرست شده و پراکسی HTTP وردپرس برای آن اعمال نمی‌شود؛ این میزبان را از فهرست استثنا حذف کنید."
+msgstr ""
+
+#: includes/class-transport.php:211
+msgid "مسیر «پراکسی HTTP وردپرس» انتخاب شده اما پراکسی استاندارد وردپرس فعال نیست؛ ثابت‌های WP_PROXY_HOST و WP_PROXY_PORT را در wp-config.php تنظیم کنید."
+msgstr ""
+
+#: includes/class-transport.php:220
+msgid "مسیر اتصال تلگرام نامعتبر است."
 msgstr ""

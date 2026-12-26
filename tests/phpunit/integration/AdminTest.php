@@ -7,6 +7,7 @@ use WCTBP\Admin;
 use WCTBP\Admin_Destinations;
 use WCTBP\Admin_Products;
 use WCTBP\Admin_Queue;
+use WCTBP\Admin_Schedules;
 use WCTBP\Admin_Settings;
 use WCTBP\Admin_Templates;
 use WCTBP\Destinations;
@@ -38,6 +39,7 @@ final class AdminTest extends IntegrationTestCase
             ['wctbp_retry_job', [Admin_Queue::class, 'handleRetryJob']],
             ['wctbp_cancel_job', [Admin_Queue::class, 'handleCancelJob']],
             ['wctbp_recover_queue', [Admin_Queue::class, 'handleRecover']],
+            ['wctbp_schedule_action', [Admin_Schedules::class, 'handleAction']],
             ['wctbp_save_settings', [Admin_Settings::class, 'handleSaveSettings']],
             ['wctbp_migration_run', [Admin_Settings::class, 'handleMigrationRun']],
         ];

@@ -142,8 +142,10 @@ if (!function_exists('home_url')) {
 require_once __DIR__ . '/stubs/class-wc-product-stub.php';
 require_once $root . '/includes/class-str.php';
 require_once $root . '/includes/class-crypto.php';
+require_once $root . '/includes/class-dates.php';
 require_once $root . '/includes/class-price.php';
 require_once $root . '/includes/class-media.php';
+require_once $root . '/includes/class-transport.php';
 require_once $root . '/includes/class-message.php';
 require_once $root . '/includes/class-templates.php';
 require_once $root . '/includes/class-provider.php';

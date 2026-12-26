@@ -36,6 +36,9 @@ final class Admin_Destinations
             'default_template_id' => max(0, (int) ($_POST['default_template_id'] ?? 0)),
             'republish_on_media_change' => !empty($_POST['republish_on_media_change']),
             'non_publish_action' => sanitize_key((string) ($_POST['non_publish_action'] ?? 'delete')),
+            'route_mode' => sanitize_key((string) ($_POST['route_mode'] ?? '')),
+            'worker_url' => sanitize_text_field(wp_unslash((string) ($_POST['worker_url'] ?? ''))),
+            'worker_secret' => trim((string) ($_POST['worker_secret'] ?? '')),
         ];
         $isNew = $input['id'] === 0;
         if ($input['id'] > 0) {
@@ -74,20 +77,34 @@ final class Admin_Destinations
                 Admin::redirect('wctbp-channels');
             }
             $expectedCredentials = (string) $destination->credentials_enc;
+            $expectedRoute = Destinations::routeFingerprint($destination);
             $token = Destinations::token($id);
             if ($token === '') {
                 $message = __('توکن ذخیره‌شده قابل رمزگشایی نیست؛ توکن ربات را دوباره وارد و ذخیره کنید.', 'woo-telegram-bale-publisher');
-                Destinations::recordTest($id, false, 'needs_reconnect', $message, '', $expectedCredentials);
+                Destinations::recordTest($id, false, 'needs_reconnect', $message, '', $expectedCredentials, $expectedRoute);
                 Events::log('destination_tested', 'warning', $message, ['destination_id' => $id]);
                 Admin::flash('error', $message);
                 Admin::redirect('wctbp-channels', ['edit' => $id]);
             }
             $result = $provider->test($destination, $token);
             $message = Crypto::redact((string) ($result['message'] ?? ''), $token);
-            Destinations::recordTest($id, !empty($result['ok']), (string) ($result['status'] ?? 'failed'), $message, $token, $expectedCredentials);
+            Destinations::recordTest($id, !empty($result['ok']), (string) ($result['status'] ?? 'failed'), $message, $token, $expectedCredentials, $expectedRoute);
             Events::log('destination_tested', !empty($result['ok']) ? 'info' : 'warning', $message, ['destination_id' => $id]);
             unset($token);
             Admin::flash(!empty($result['ok']) ? 'success' : 'error', $message);
+            Admin::redirect('wctbp-channels', ['edit' => $id]);
+        } elseif ($action === 'route_direct') {
+            $result = Destinations::setRouteDirect($id);
+            if (empty($result['ok'])) {
+                Admin::flash('error', (string) ($result['error'] ?? __('تغییر مسیر اتصال ناموفق بود.', 'woo-telegram-bale-publisher')));
+                Admin::redirect('wctbp-channels', ['edit' => $id]);
+            }
+            Admin::flash(
+                'success',
+                !empty($result['changed'])
+                    ? __('مسیر اتصال تلگرام به حالت مستقیم برگشت و تنظیمات Worker پاک شد؛ لطفاً «تست اتصال واقعی» را دوباره اجرا کنید.', 'woo-telegram-bale-publisher')
+                    : __('مسیر اتصال تلگرام از قبل مستقیم است؛ در صورت نیاز تست اتصال را دوباره اجرا کنید.', 'woo-telegram-bale-publisher')
+            );
             Admin::redirect('wctbp-channels', ['edit' => $id]);
         } elseif ($action === 'activate' || $action === 'deactivate') {
             $active = $action === 'activate';
@@ -140,7 +157,7 @@ final class Admin_Destinations
         self::renderList($destinations);
         echo '</div>';
 
-        echo '<details class="wctbp-panel wctbp-advanced-box"><summary>' . esc_html__('محدودیت‌ها و پشتیبانی API پیام‌رسان‌ها', 'woo-telegram-bale-publisher') . '</summary><div class="wctbp-table-wrap"><table class="widefat striped wctbp-table"><thead><tr><th>' . esc_html__('پیام‌رسان', 'woo-telegram-bale-publisher') . '</th><th>' . esc_html__('حالت‌های رسانه', 'woo-telegram-bale-publisher') . '</th><th>' . esc_html__('بررسی مجوز عضویت', 'woo-telegram-bale-publisher') . '</th><th>' . esc_html__('محدودیت ارسال (پیش‌فرض)', 'woo-telegram-bale-publisher') . '</th></tr></thead><tbody>';
+        echo '<details class="wctbp-panel wctbp-advanced-box wctbp-section" data-wctbp-section="channels-api-support"><summary class="wctbp-section-summary"><span class="wctbp-section-title">' . esc_html__('محدودیت‌ها و پشتیبانی API پیام‌رسان‌ها', 'woo-telegram-bale-publisher') . '</span></summary><div class="wctbp-table-wrap"><table class="widefat striped wctbp-table wctbp-table--responsive"><thead><tr><th>' . esc_html__('پیام‌رسان', 'woo-telegram-bale-publisher') . '</th><th>' . esc_html__('حالت‌های رسانه', 'woo-telegram-bale-publisher') . '</th><th>' . esc_html__('بررسی مجوز عضویت', 'woo-telegram-bale-publisher') . '</th><th>' . esc_html__('محدودیت ارسال (پیش‌فرض)', 'woo-telegram-bale-publisher') . '</th></tr></thead><tbody>';
         foreach ($providers as $provider) {
             $limits = $provider->rateLimits();
             echo '<tr><td>' . esc_html($provider->label()) . '</td><td dir="ltr">' . esc_html(implode(', ', $provider->mediaModes())) . '</td><td>' . ($provider->supports('get_chat_member') ? esc_html__('پشتیبانی می‌شود', 'woo-telegram-bale-publisher') : esc_html__('در API این پیام‌رسان ارائه نمی‌شود؛ با نخستین ارسال واقعی مشخص می‌شود', 'woo-telegram-bale-publisher')) . '</td><td dir="ltr">' . esc_html(sprintf('%d ms / %d per min', (int) $limits['min_interval_ms'], (int) $limits['max_per_minute'])) . '</td></tr>';
@@ -163,7 +180,15 @@ final class Admin_Destinations
         }
         $settings = $isEditing
             ? Destinations::settings($editing)
-            : ['out_of_stock_action' => 'label', 'default_template_id' => 0, 'republish_on_media_change' => 0, 'non_publish_action' => 'delete'];
+            : [
+                'out_of_stock_action' => 'label',
+                'default_template_id' => 0,
+                'republish_on_media_change' => 0,
+                'non_publish_action' => 'delete',
+                'route_mode' => Transport::ROUTE_DIRECT,
+                'worker_url' => '',
+                'worker_secret_configured' => false,
+            ];
         $connection = $isEditing ? Destinations::connectionStatus($editing) : 'unverified';
         $isActive = $isEditing ? ((int) $editing->is_active === 1) : true;
 
@@ -243,7 +268,13 @@ final class Admin_Destinations
         }
         echo '</p></fieldset>';
 
-        echo '<details class="wctbp-form-advanced"><summary>' . esc_html__('گزینه‌های پیشرفته (اختیاری)', 'woo-telegram-bale-publisher') . '</summary>';
+        if ($isEditing && (string) $editing->provider !== 'telegram') {
+            echo '<p class="description wctbp-bale-route-note">' . esc_html__('کانال بله همیشه مستقیماً به API رسمی بله (tapi.bale.ai) متصل می‌شود و تنظیمات مسیر تلگرام هیچ اثری روی آن ندارد.', 'woo-telegram-bale-publisher') . '</p>';
+        } else {
+            self::renderTelegramRouteFields($settings);
+        }
+
+        echo '<details class="wctbp-form-advanced" data-wctbp-section="channel-advanced-options"><summary>' . esc_html__('گزینه‌های پیشرفته (اختیاری)', 'woo-telegram-bale-publisher') . '</summary>';
         echo '<p><label for="wctbp-outofstock">' . esc_html__('رفتار محصول ناموجود', 'woo-telegram-bale-publisher') . '</label><br>';
         echo '<select id="wctbp-outofstock" name="out_of_stock_action">';
         $actions = [
@@ -286,7 +317,13 @@ final class Admin_Destinations
             Admin::nonceField('wctbp_destination_action');
             echo '<button class="button button-primary" name="do" value="test">' . esc_html__('تست اتصال واقعی', 'woo-telegram-bale-publisher') . '</button> ';
             echo '<button class="button" name="do" value="' . ($isActive ? 'deactivate' : 'activate') . '">' . esc_html($isActive ? __('غیرفعال‌سازی کانال', 'woo-telegram-bale-publisher') : __('فعال‌سازی کانال', 'woo-telegram-bale-publisher')) . '</button>';
+            if ((string) $editing->provider === 'telegram' && (string) ($settings['route_mode'] ?? Transport::ROUTE_DIRECT) !== Transport::ROUTE_DIRECT) {
+                echo ' <button class="button" name="do" value="route_direct" data-confirm="' . esc_attr__('مسیر اتصال به مستقیم برگردد و تنظیمات Worker پاک شود؟', 'woo-telegram-bale-publisher') . '">' . esc_html__('بازگشت به اتصال مستقیم تلگرام', 'woo-telegram-bale-publisher') . '</button>';
+            }
             echo '</form>';
+            if ((string) $editing->provider === 'telegram') {
+                echo '<p class="wctbp-meta">' . esc_html__('مسیر فعلی تلگرام: ', 'woo-telegram-bale-publisher') . wp_kses_post(self::routeBadge((string) ($settings['route_mode'] ?? Transport::ROUTE_DIRECT))) . '</p>';
+            }
             if (!$isActive) {
                 echo '<p class="wctbp-warning">' . esc_html__('این کانال غیرفعال است؛ انتشار در آن مسدود است. برای امکان انتشار، آن را فعال کنید.', 'woo-telegram-bale-publisher') . '</p>';
             }
@@ -303,6 +340,93 @@ final class Admin_Destinations
             echo '</form></details>';
         }
         echo '</section>';
+    }
+
+    public static function routeLabel(string $mode): string
+    {
+        $map = [
+            Transport::ROUTE_DIRECT => __('مستقیم به Telegram Bot API', 'woo-telegram-bale-publisher'),
+            Transport::ROUTE_WORKER => __('Cloudflare Worker شخصی', 'woo-telegram-bale-publisher'),
+            Transport::ROUTE_WP_PROXY => __('پراکسی HTTP استاندارد وردپرس', 'woo-telegram-bale-publisher'),
+        ];
+        return $map[$mode] ?? __('مستقیم به Telegram Bot API', 'woo-telegram-bale-publisher');
+    }
+
+    public static function routeBadge(string $mode): string
+    {
+        $mode = Destinations::sanitizeRouteMode($mode);
+        $tone = $mode === Transport::ROUTE_DIRECT ? 'neutral' : 'info';
+        return Admin::badge(__('مسیر: ', 'woo-telegram-bale-publisher') . self::routeLabel($mode), $tone);
+    }
+
+    /**
+     * Telegram-only route selection: direct API, customer-owned Cloudflare
+     * Worker or WordPress' standard HTTP proxy. Includes the ready-to-deploy
+     * Worker code and the customer installation guide.
+     *
+     * @param array<string, mixed> $settings
+     */
+    private static function renderTelegramRouteFields(array $settings): void
+    {
+        $routeMode = Destinations::sanitizeRouteMode((string) ($settings['route_mode'] ?? Transport::ROUTE_DIRECT));
+        $workerUrl = (string) ($settings['worker_url'] ?? '');
+        $workerConfigured = !empty($settings['worker_secret_configured']);
+        $proxy = Transport::wpProxyStatus();
+
+        echo '<fieldset class="wctbp-form-step wctbp-telegram-route" data-wctbp-provider-fields="telegram">';
+        echo '<legend>' . esc_html__('مسیر اتصال تلگرام (اختیاری)', 'woo-telegram-bale-publisher') . '</legend>';
+        echo '<p class="description">' . esc_html__('این تنظیم فقط برای کانال‌های تلگرام است. کانال‌های بله مستقل‌اند و همیشه به API رسمی بله متصل می‌شوند. در هر سه حالت گواهی SSL اعتبارسنجی می‌شود (sslverify فعال).', 'woo-telegram-bale-publisher') . '</p>';
+        echo '<div class="wctbp-route-options">';
+        $options = [
+            Transport::ROUTE_DIRECT => __('اتصال مستقیم به Telegram Bot API (پیش‌فرض)', 'woo-telegram-bale-publisher'),
+            Transport::ROUTE_WORKER => __('Cloudflare Worker شخصی (اگر دسترسی مستقیم به تلگرام محدود است)', 'woo-telegram-bale-publisher'),
+            Transport::ROUTE_WP_PROXY => __('پراکسی HTTP استاندارد وردپرس (WP_PROXY_HOST / WP_PROXY_PORT)', 'woo-telegram-bale-publisher'),
+        ];
+        foreach ($options as $mode => $label) {
+            echo '<label class="wctbp-route-option"><input type="radio" name="route_mode" value="' . esc_attr($mode) . '" ' . checked($routeMode, $mode, false) . ' data-wctbp-route-mode> ' . esc_html($label) . '</label>';
+        }
+        echo '</div>';
+
+        echo '<div data-wctbp-route-panel="worker">';
+        echo '<p><label for="wctbp-worker-url">' . esc_html__('نشانی Cloudflare Worker (HTTPS)', 'woo-telegram-bale-publisher') . '</label><br>';
+        echo '<input id="wctbp-worker-url" type="url" class="regular-text" dir="ltr" name="worker_url" maxlength="500" value="' . esc_attr($workerUrl) . '" placeholder="https://wctbp-telegram-relay.example.workers.dev">';
+        echo '<br><span class="description">' . esc_html__('فقط https و بدون query/fragment. نشانی باید متعلق به Worker شخصی خودتان باشد؛ سرویس واسط مشترک وجود ندارد.', 'woo-telegram-bale-publisher') . '</span></p>';
+        echo '<p><label for="wctbp-worker-secret">' . esc_html__('رمز مشترک Worker (WCTBP_RELAY_SECRET)', 'woo-telegram-bale-publisher') . '</label><br>';
+        echo '<input id="wctbp-worker-secret" type="password" class="regular-text" dir="ltr" name="worker_secret" maxlength="256" autocomplete="new-password" value="" placeholder="' . esc_attr($workerConfigured ? __('برای حفظ رمز فعلی خالی بگذارید', 'woo-telegram-bale-publisher') : __('حداقل ۱۶ کاراکتر بدون فاصله', 'woo-telegram-bale-publisher')) . '">';
+        echo '<br><span class="description">' . ($workerConfigured
+            ? esc_html__('رمز مشترک Worker ذخیره و رمزنگاری شده و دوباره نمایش داده نمی‌شود. برای جایگزینی، مقدار جدید وارد کنید.', 'woo-telegram-bale-publisher')
+            : esc_html__('رمز مشترک با کلید امنیتی وردپرس رمزنگاری می‌شود و هرگز در صفحه، گزارش یا خطا نمایش داده نمی‌شود.', 'woo-telegram-bale-publisher')) . '</span></p>';
+        echo '</div>';
+
+        echo '<p class="wctbp-meta">' . esc_html__('وضعیت پراکسی HTTP وردپرس برای api.telegram.org: ', 'woo-telegram-bale-publisher');
+        if (!empty($proxy['enabled'])) {
+            echo wp_kses_post(Admin::badge(__('فعال', 'woo-telegram-bale-publisher'), 'success'));
+        } elseif (!empty($proxy['bypassed'])) {
+            echo wp_kses_post(Admin::badge(__('مستثنا شده (WP_PROXY_BYPASS_HOSTS)', 'woo-telegram-bale-publisher'), 'warning'));
+        } else {
+            echo wp_kses_post(Admin::badge(__('تنظیم نشده', 'woo-telegram-bale-publisher'), 'muted'));
+        }
+        echo ' <span class="description">' . esc_html__('برای این حالت ثابت‌های WP_PROXY_HOST و WP_PROXY_PORT در wp-config.php لازم است و api.telegram.org نباید در فهرست استثنا باشد.', 'woo-telegram-bale-publisher') . '</span></p>';
+
+        echo '<details class="wctbp-form-advanced" data-wctbp-section="telegram-worker-guide"><summary>' . esc_html__('راه‌اندازی Cloudflare Worker تلگرام (کد آماده و مراحل)', 'woo-telegram-bale-publisher') . '</summary>';
+        echo '<ol class="wctbp-steps">';
+        echo '<li>' . esc_html__('در حساب Cloudflare خودتان: Workers & Pages → Create → Create Worker.', 'woo-telegram-bale-publisher') . '</li>';
+        echo '<li>' . esc_html__('کد زیر را جایگزین کد پیش‌فرض کنید و Deploy کنید.', 'woo-telegram-bale-publisher') . '</li>';
+        echo '<li>' . esc_html__('در Settings → Variables and Secrets یک Secret با نام WCTBP_RELAY_SECRET و یک مقدار تصادفی حداقل ۱۶ کاراکتری بسازید (نمونه: openssl rand -hex 32).', 'woo-telegram-bale-publisher') . '</li>';
+        echo '<li>' . esc_html__('نشانی Worker را در کادر بالا وارد و رمز مشترک را ذخیره کنید.', 'woo-telegram-bale-publisher') . '</li>';
+        echo '<li>' . esc_html__('دکمه «تست اتصال واقعی» را بزنید؛ تست با getMe از طریق همان Worker انجام می‌شود و فقط با پاسخ واقعی تأیید می‌شود.', 'woo-telegram-bale-publisher') . '</li>';
+        echo '<li>' . esc_html__('برای بازگشت، دکمه «بازگشت به اتصال مستقیم تلگرام» را بزنید، سپس اتصال را دوباره تست کنید.', 'woo-telegram-bale-publisher') . '</li>';
+        echo '</ol>';
+        echo '<p class="description">' . esc_html__('Worker فقط درخواست‌های /bot... را به api.telegram.org هدایت می‌کند و به‌عنوان پراکسی باز عمل نمی‌کند. آپلود multipart عکس نیز همان‌طور که هست از Worker عبور می‌کند.', 'woo-telegram-bale-publisher') . '</p>';
+        echo '<p class="description">' . esc_html__('حالت پراکسی HTTP وردپرس فقط از پراکسی HTTP استاندارد وردپرس (CONNECT/HTTP) استفاده می‌کند؛ SOCKS5 پیاده‌سازی و آزمایش نشده و پشتیبانی نمی‌شود.', 'woo-telegram-bale-publisher') . '</p>';
+        $workerFile = WCTBP_DIR . 'assets/telegram-worker/wctbp-telegram-worker.js';
+        $workerCode = is_readable($workerFile) ? (string) file_get_contents($workerFile) : '';
+        if ($workerCode !== '') {
+            echo '<details class="wctbp-section" data-wctbp-section="telegram-worker-code"><summary>' . esc_html__('نمایش کد کامل Worker', 'woo-telegram-bale-publisher') . '</summary>';
+            echo '<pre class="wctbp-preview-markup" dir="ltr">' . esc_html($workerCode) . '</pre></details>';
+        }
+        echo '</details>';
+        echo '</fieldset>';
     }
 
     private static function renderConnectionStatusBox(object $destination): void
@@ -326,7 +450,11 @@ final class Admin_Destinations
         echo ' ' . wp_kses_post(Admin::badge(__('آخرین وضعیت اتصال: ', 'woo-telegram-bale-publisher') . $connectionLabel, $connectionTone));
         echo '</div>';
         if (!empty($destination->last_tested_at)) {
-            echo '<p class="wctbp-meta">' . esc_html__('آخرین تست (UTC): ', 'woo-telegram-bale-publisher') . '<span dir="ltr">' . esc_html((string) $destination->last_tested_at) . '</span></p>';
+            echo '<p class="wctbp-meta">' . esc_html__('آخرین تست (به وقت تهران): ', 'woo-telegram-bale-publisher') . wp_kses_post(Admin::dateTimeHtml((string) $destination->last_tested_at)) . '</p>';
+        }
+        if ((string) $destination->provider === 'telegram') {
+            $settings = Destinations::settings($destination);
+            echo '<p class="wctbp-meta">' . esc_html__('مسیر اتصال: ', 'woo-telegram-bale-publisher') . wp_kses_post(self::routeBadge((string) $settings['route_mode'])) . '</p>';
         }
         if ($message !== '') {
             echo '<p class="wctbp-status-message">' . esc_html($message) . '</p>';
@@ -370,10 +498,14 @@ final class Admin_Destinations
                 $testMessage = __('توکن ذخیره‌شده قابل رمزگشایی نیست؛ توکن ربات را دوباره وارد و ذخیره کنید.', 'woo-telegram-bale-publisher');
             }
             echo '<tr>';
-            echo '<td data-label="' . esc_attr__('کانال', 'woo-telegram-bale-publisher') . '"><strong>' . esc_html((string) $destination->label) . '</strong> ' . wp_kses_post(Admin::badge(Plugin::providerLabel((string) $destination->provider), 'neutral')) . '<br><code dir="ltr">' . esc_html((string) $destination->chat_id) . '</code></td>';
+            echo '<td data-label="' . esc_attr__('کانال', 'woo-telegram-bale-publisher') . '"><strong>' . esc_html((string) $destination->label) . '</strong> ' . wp_kses_post(Admin::badge(Plugin::providerLabel((string) $destination->provider), 'neutral'));
+            if ((string) $destination->provider === 'telegram') {
+                echo ' ' . wp_kses_post(self::routeBadge((string) ($settings['route_mode'] ?? Transport::ROUTE_DIRECT)));
+            }
+            echo '<br><code dir="ltr">' . esc_html((string) $destination->chat_id) . '</code></td>';
             echo '<td data-label="' . esc_attr__('وضعیت کانال و اتصال', 'woo-telegram-bale-publisher') . '">' . wp_kses_post(Admin::badge($isActive ? __('فعال', 'woo-telegram-bale-publisher') : __('غیرفعال — انتشار مسدود', 'woo-telegram-bale-publisher'), $isActive ? 'success' : 'muted')) . ' ' . wp_kses_post(Admin::badge($connLabel, $connTone));
             if (!empty($destination->last_tested_at)) {
-                echo '<br><small dir="ltr">' . esc_html((string) $destination->last_tested_at) . '</small>';
+                echo '<br><small>' . esc_html__('آخرین تست: ', 'woo-telegram-bale-publisher') . wp_kses_post(Admin::dateTimeHtml((string) $destination->last_tested_at)) . '</small>';
             }
             if ($testMessage !== '') {
                 echo '<br><small>' . esc_html($testMessage) . '</small>';

@@ -692,6 +692,10 @@ final class Publisher
         if (!$provider) {
             return self::failure('provider_unknown', __('پیام‌رسان مقصد پشتیبانی نمی‌شود.', 'woo-telegram-bale-publisher'), true);
         }
+        // Bind the destination's Telegram route (direct / customer Worker /
+        // WordPress HTTP proxy) to every request made for this delivery.
+        // Bale stays on its direct API.
+        $provider = $provider->forDestination($destination);
         if ($operation === 'delete') {
             $operation = 'unpublish';
         }
