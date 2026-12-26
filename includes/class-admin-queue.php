@@ -61,6 +61,7 @@ final class Admin_Queue
             'job_id' => $id,
             'product_id' => (int) $job->product_id,
             'variation_id' => (int) $job->variation_id,
+            'operation_id' => (string) ($job->operation_id ?? ''),
         ]);
         Admin::flash($updated === 1 ? 'success' : 'warning', $updated === 1
             ? __('کار در انتظار لغو شد.', 'woo-telegram-bale-publisher')
@@ -85,6 +86,7 @@ final class Admin_Queue
             'job_id' => $id,
             'product_id' => (int) $job->product_id,
             'variation_id' => (int) $job->variation_id,
+            'operation_id' => (string) ($job->operation_id ?? ''),
         ];
         if ($status === 'failed') {
             $next = Plugin::nowUtc();
@@ -126,7 +128,46 @@ final class Admin_Queue
             Admin::flash('success', __('انتشار مجدد با تأیید صریح در صف قرار گرفت؛ امکان وجود پیام تکراری در کانال را بررسی کنید.', 'woo-telegram-bale-publisher'));
             Admin::redirect('wctbp-queue');
         }
-        Admin::flash('error', __('فقط کارهای «ناموفق» و «نیازمند بررسی» قابل اقدام دستی هستند.', 'woo-telegram-bale-publisher'));
+        if ($status === 'needs_review') {
+            // needs_action/needs_review jobs preserved the previous remote
+            // message. A manual retry must therefore go through sync (in-place
+            // edit when possible) and never force a duplicate send.
+            if (empty($_POST['confirm_manual_retry'])) {
+                Admin::flash('error', __('این کار نیازمند بررسی/اقدام دستی است. برای تلاش مجدد امن، کادر تأیید را علامت بزنید؛ پیام قبلی حفظ می‌شود.', 'woo-telegram-bale-publisher'));
+                Admin::redirect('wctbp-queue');
+            }
+            if ((string) $job->operation === 'unpublish') {
+                Admin::flash('warning', __('برای کار «توقف/حذف» نیازمند بررسی، کانال را دستی بررسی و وضعیت محصول را در صفحه محصولات تطبیق دهید؛ ارسال خودکار انجام نمی‌شود.', 'woo-telegram-bale-publisher'));
+                Admin::redirect('wctbp-queue');
+            }
+            $result = Publisher::sync(
+                (int) $job->product_id,
+                (int) $job->variation_id,
+                (int) $job->destination_id,
+                'manual_review_retry',
+                (int) $job->template_id,
+                true
+            );
+            if (empty($result['ok'])) {
+                Admin::flash('error', Crypto::redact((string) ($result['error'] ?? __('تلاش مجدد ناموفق بود.', 'woo-telegram-bale-publisher'))));
+                Admin::redirect('wctbp-queue');
+            }
+            if (!empty($result['queued'])) {
+                Events::log('job_manual_retry', 'warning', __('مدیر تلاش مجدد دستی امن (حفظ پیام قبلی) را در صف قرار داد.', 'woo-telegram-bale-publisher'), array_merge($context, [
+                    'new_job_id' => (int) ($result['job_id'] ?? 0),
+                ]));
+                Admin::flash('success', sprintf(
+                    /* translators: %d: new job ID. */
+                    __('تلاش مجدد امن در صف قرار گرفت (کار #%d). پیام قبلی تا موفقیت ویرایش حفظ می‌شود.', 'woo-telegram-bale-publisher'),
+                    (int) ($result['job_id'] ?? 0)
+                ));
+            } else {
+                $reason = (string) ($result['reason'] ?? '');
+                Admin::flash('warning', $reason !== '' ? Admin::resultCodeLabel($reason) : __('کار جدیدی لازم نبود.', 'woo-telegram-bale-publisher'));
+            }
+            Admin::redirect('wctbp-queue');
+        }
+        Admin::flash('error', __('فقط کارهای «ناموفق»، «نیازمند بررسی» و «نامشخص با تأیید» قابل اقدام دستی هستند.', 'woo-telegram-bale-publisher'));
         Admin::redirect('wctbp-queue');
     }
 
@@ -222,7 +263,12 @@ final class Admin_Queue
             $jobStatus = (string) $job->status;
             echo '<tr>';
             echo '<td data-label="' . esc_attr__('#', 'woo-telegram-bale-publisher') . '">' . esc_html((string) $job->id) . '</td>';
-            echo '<td data-label="' . esc_attr__('محصول / تنوع', 'woo-telegram-bale-publisher') . '"><a href="' . esc_url($productLink) . '">' . esc_html(Admin::productLabel((int) $job->product_id, (int) $job->variation_id)) . '</a><br><small class="wctbp-muted" dir="ltr">' . esc_html((string) $job->idempotency_key) . '</small></td>';
+            $operationId = (string) ($job->operation_id ?? '');
+            echo '<td data-label="' . esc_attr__('محصول / تنوع', 'woo-telegram-bale-publisher') . '"><a href="' . esc_url($productLink) . '">' . esc_html(Admin::productLabel((int) $job->product_id, (int) $job->variation_id)) . '</a><br><small class="wctbp-muted" dir="ltr">' . esc_html((string) $job->idempotency_key) . '</small>';
+            if ($operationId !== '') {
+                echo '<br><small class="wctbp-muted" dir="ltr" title="' . esc_attr__('شناسه عملیات یکتا', 'woo-telegram-bale-publisher') . '">op: ' . esc_html($operationId) . '</small>';
+            }
+            echo '</td>';
             echo '<td data-label="' . esc_attr__('کانال', 'woo-telegram-bale-publisher') . '">' . esc_html($dest ? (string) $dest->label . ' — ' . Plugin::providerLabel((string) $dest->provider) : __('کانال حذف‌شده', 'woo-telegram-bale-publisher')) . '</td>';
             echo '<td data-label="' . esc_attr__('عملیات', 'woo-telegram-bale-publisher') . '">' . esc_html(Admin::jobOperationLabel((string) $job->operation)) . '</td>';
             echo '<td data-label="' . esc_attr__('وضعیت', 'woo-telegram-bale-publisher') . '">' . wp_kses_post(Admin::jobStatusLabel($jobStatus));
@@ -254,8 +300,8 @@ final class Admin_Queue
                 echo '<input type="hidden" name="action" value="wctbp_cancel_job"><input type="hidden" name="job_id" value="' . esc_attr((string) $job->id) . '">';
                 Admin::nonceField('wctbp_cancel_job');
                 echo '<button class="button button-small wctbp-danger" data-confirm="' . esc_attr__('این کار در انتظار لغو شود؟', 'woo-telegram-bale-publisher') . '">' . esc_html__('لغو کار', 'woo-telegram-bale-publisher') . '</button></form>';
-            } elseif ($jobStatus === 'unknown' || $jobStatus === 'needs_review') {
-                echo '<div class="wctbp-guidance">' . esc_html__('پیش از هر اقدامی، کانال را بررسی کنید: اگر پیام ارسال شده، در صفحه محصولات «تأیید منتشرشده» را ثبت کنید؛ در غیر این صورت می‌توانید با تأیید صریح انتشار مجدد را در صف قرار دهید.', 'woo-telegram-bale-publisher') . '</div>';
+            } elseif ($jobStatus === 'unknown') {
+                echo '<div class="wctbp-guidance">' . esc_html__('نتیجه ارسال نامشخص است؛ پیش از هر اقدامی، کانال را بررسی کنید: اگر پیام ارسال شده، در صفحه محصولات «تأیید منتشرشده» را ثبت کنید؛ در غیر این صورت می‌توانید با تأیید صریح انتشار مجدد را در صف قرار دهید.', 'woo-telegram-bale-publisher') . '</div>';
                 echo '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '" class="wctbp-inline-form">';
                 echo '<input type="hidden" name="action" value="wctbp_retry_job"><input type="hidden" name="job_id" value="' . esc_attr((string) $job->id) . '">';
                 Admin::nonceField('wctbp_retry_job');
@@ -266,6 +312,17 @@ final class Admin_Queue
                     echo '<span class="wctbp-muted">' . esc_html__('نیازمند تطبیق دستی در صفحه محصول', 'woo-telegram-bale-publisher') . ' <a href="' . esc_url($productLink) . '">' . esc_html__('رفتن به محصول', 'woo-telegram-bale-publisher') . '</a></span>';
                 }
                 echo '</form>';
+            } elseif ($jobStatus === 'needs_review') {
+                echo '<div class="wctbp-guidance">' . esc_html__('پیام قبلی حفظ شده و همگام‌سازی خودکار متوقف است. تلاش مجدد دستی امن، پیام قبلی را حفظ و در صورت امکان همان پیام را ویرایش می‌کند.', 'woo-telegram-bale-publisher') . '</div>';
+                if ((string) $job->operation !== 'unpublish') {
+                    echo '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '" class="wctbp-inline-form">';
+                    echo '<input type="hidden" name="action" value="wctbp_retry_job"><input type="hidden" name="job_id" value="' . esc_attr((string) $job->id) . '">';
+                    Admin::nonceField('wctbp_retry_job');
+                    echo '<label class="wctbp-confirm-line"><input type="checkbox" name="confirm_manual_retry" value="1" required> ' . esc_html__('تلاش مجدد امن با حفظ پیام قبلی', 'woo-telegram-bale-publisher') . '</label> ';
+                    echo '<button class="button button-small" data-confirm="' . esc_attr__('تلاش مجدد امن انجام شود؟ پیام قبلی حفظ می‌شود.', 'woo-telegram-bale-publisher') . '">' . esc_html__('تلاش مجدد امن', 'woo-telegram-bale-publisher') . '</button></form>';
+                } else {
+                    echo '<span class="wctbp-muted">' . esc_html__('نیازمند تطبیق دستی در صفحه محصول', 'woo-telegram-bale-publisher') . ' <a href="' . esc_url($productLink) . '">' . esc_html__('رفتن به محصول', 'woo-telegram-bale-publisher') . '</a></span>';
+                }
             } else {
                 echo '—';
             }
@@ -348,7 +405,7 @@ final class Admin_Queue
         $stateTable = Plugin::table('product_state');
         $stateRows = $wpdb->get_results("SELECT destination_id, state, COUNT(*) AS total FROM {$stateTable} GROUP BY destination_id, state") ?: [];
         $matrix = [];
-        $allStates = ['pending', 'published', 'unpublished', 'failed', 'unknown', 'needs_review'];
+        $allStates = ['pending', 'published', 'unpublished', 'failed', 'unknown', 'needs_review', 'needs_action'];
         foreach ($stateRows as $row) {
             $matrix[(int) $row->destination_id][(string) $row->state] = (int) $row->total;
         }
@@ -358,7 +415,7 @@ final class Admin_Queue
         }
         echo '</tr></thead><tbody>';
         if (!$destinations) {
-            echo '<tr><td colspan="7" class="wctbp-muted">' . esc_html__('کانالی ثبت نشده است.', 'woo-telegram-bale-publisher') . '</td></tr>';
+            echo '<tr><td colspan="' . esc_attr((string) (count($allStates) + 1)) . '" class="wctbp-muted">' . esc_html__('کانالی ثبت نشده است.', 'woo-telegram-bale-publisher') . '</td></tr>';
         }
         foreach ($destinations as $destination) {
             $did = (int) $destination->id;

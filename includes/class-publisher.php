@@ -67,11 +67,11 @@ final class Publisher
     {
         $destination = Destinations::get($destinationId);
         if (!$destination) {
-            return ['ok' => false, 'error' => __('مقصد انتخاب‌شده پیدا نشد.', 'woo-telegram-bale-publisher'), 'text' => '', 'link' => '', 'fingerprint' => ''];
+            return ['ok' => false, 'error' => __('مقصد انتخاب‌شده پیدا نشد.', 'woo-telegram-bale-publisher'), 'text' => '', 'link' => '', 'fingerprint' => '', 'product_fingerprint' => ''];
         }
         $product = self::loadProduct($productId, $variationId);
         if (!$product) {
-            return ['ok' => false, 'error' => __('محصول یا تنوع انتخاب‌شده پیدا نشد یا برای انتشار تکی معتبر نیست.', 'woo-telegram-bale-publisher'), 'text' => '', 'link' => '', 'fingerprint' => ''];
+            return ['ok' => false, 'error' => __('محصول یا تنوع انتخاب‌شده پیدا نشد یا برای انتشار تکی معتبر نیست.', 'woo-telegram-bale-publisher'), 'text' => '', 'link' => '', 'fingerprint' => '', 'product_fingerprint' => ''];
         }
         $rendered = Templates::renderForProduct($product, self::destinationContext($destination), max(0, $templateId), '', false, $templateBodyOverride);
         if (empty($rendered['ok'])) {
@@ -81,26 +81,122 @@ final class Publisher
             }
             return $rendered;
         }
+        $settings = Destinations::settings($destination);
+        $saleFrom = $product->get_date_on_sale_from('edit');
+        $saleTo = $product->get_date_on_sale_to('edit');
+        $attributes = $product->is_type('variation') ? (array) $product->get_attributes() : [];
+        $productData = [
+            'id' => (int) $product->get_id(),
+            'parent_id' => (int) $product->get_parent_id(),
+            'type' => (string) $product->get_type(),
+            'title' => (string) $product->get_name(),
+            'short_description' => (string) $product->get_short_description(),
+            'description' => (string) $product->get_description(),
+            'regular_price' => (string) $product->get_regular_price(),
+            'sale_price' => (string) $product->get_sale_price(),
+            'price' => (string) $product->get_price(),
+            'on_sale' => $product->is_on_sale(),
+            'date_on_sale_from' => $saleFrom ? (int) $saleFrom->getTimestamp() : 0,
+            'date_on_sale_to' => $saleTo ? (int) $saleTo->getTimestamp() : 0,
+            'stock_status' => (string) $product->get_stock_status(),
+            'in_stock' => $product->is_in_stock(),
+            'stock_quantity' => $product->get_stock_quantity(),
+            'status' => (string) $product->get_status(),
+            'sku' => (string) $product->get_sku(),
+            'permalink' => (string) $product->get_permalink(),
+            'attributes' => $attributes,
+        ];
         $rendered['fingerprint'] = self::fingerprint(
             (string) $destination->provider,
             (string) $rendered['mode'],
             (string) $rendered['media_identity'],
             (string) $rendered['text'],
-            !empty($rendered['has_button'])
+            !empty($rendered['has_button']),
+            [
+                'button_url' => (string) ($rendered['button_url'] ?? ''),
+                'button_supported' => !empty($rendered['button_supported']),
+                'path' => (string) ($rendered['path'] ?? 'none'),
+                'has_text_link' => !empty($rendered['has_text_link']),
+                'visible_text' => (string) ($rendered['visible_text'] ?? ''),
+                'link' => (string) ($rendered['link'] ?? ''),
+                'template_id' => (int) ($rendered['template_id'] ?? 0),
+                'template_slug' => (string) ($rendered['template_slug'] ?? ''),
+                'template_body_hash' => (string) ($rendered['template_body_hash'] ?? ''),
+                'template_source' => (string) ($rendered['template_source'] ?? ''),
+                'out_of_stock_action' => (string) ($settings['out_of_stock_action'] ?? 'label'),
+                'republish_on_media_change' => (int) ($settings['republish_on_media_change'] ?? 0),
+                'non_publish_action' => (string) ($settings['non_publish_action'] ?? 'delete'),
+                'product' => $productData,
+            ]
         );
+        // Product-only hash: changes to templates/destination settings must
+        // never bypass the admin template-change confirmation flow through
+        // periodic reconciliation.
+        $rendered['product_fingerprint'] = hash('sha256', (string) wp_json_encode([
+            'v' => 1,
+            'mode' => (string) $rendered['mode'],
+            'media' => (string) $rendered['media_identity'],
+            'product' => $productData,
+        ], JSON_UNESCAPED_UNICODE));
         return $rendered;
     }
 
-    public static function fingerprint(string $provider, string $mode, string $mediaIdentity, string $text, bool $hasButton = false): string
+    /**
+     * Deterministic fingerprint including every output-affecting input:
+     * product fields, final rendered text, final button URL/state, effective
+     * template and effective destination settings. v=3 (sha256 hex, 64 chars).
+     *
+     * @param array<string, mixed> $extra
+     */
+    public static function fingerprint(string $provider, string $mode, string $mediaIdentity, string $text, bool $hasButton = false, array $extra = []): string
     {
-        return hash('sha256', (string) wp_json_encode([
-            'v' => 2,
+        $payload = [
+            'v' => 3,
             'provider' => $provider,
             'mode' => $mode,
             'media' => $mediaIdentity,
             'text' => $text,
+            'visible_text' => (string) ($extra['visible_text'] ?? ''),
             'button' => $hasButton,
-        ], JSON_UNESCAPED_UNICODE));
+            'button_url' => (string) ($extra['button_url'] ?? ''),
+            'button_supported' => !empty($extra['button_supported']),
+            'path' => (string) ($extra['path'] ?? ''),
+            'has_text_link' => !empty($extra['has_text_link']),
+            'link' => (string) ($extra['link'] ?? ''),
+            'template' => [
+                'id' => (int) ($extra['template_id'] ?? 0),
+                'slug' => (string) ($extra['template_slug'] ?? ''),
+                'body_hash' => (string) ($extra['template_body_hash'] ?? ''),
+                'source' => (string) ($extra['template_source'] ?? ''),
+            ],
+            'settings' => [
+                'out_of_stock_action' => (string) ($extra['out_of_stock_action'] ?? ''),
+                'republish_on_media_change' => (int) ($extra['republish_on_media_change'] ?? 0),
+                'non_publish_action' => (string) ($extra['non_publish_action'] ?? ''),
+            ],
+            'product' => is_array($extra['product'] ?? null) ? $extra['product'] : [],
+        ];
+        return hash('sha256', (string) wp_json_encode($payload, JSON_UNESCAPED_UNICODE));
+    }
+
+    /**
+     * Whether the product (or the variation's parent product) is published in
+     * WooCommerce. Non-publish statuses follow the destination status policy
+     * and are never published automatically or manually.
+     */
+    public static function isPublishableStatus($product): bool
+    {
+        if (!$product instanceof \WC_Product) {
+            return false;
+        }
+        $statusProduct = $product;
+        if ($product->is_type('variation')) {
+            $parent = function_exists('wc_get_product') ? wc_get_product((int) $product->get_parent_id()) : null;
+            if ($parent instanceof \WC_Product) {
+                $statusProduct = $parent;
+            }
+        }
+        return (string) $statusProduct->get_status() === 'publish';
     }
 
     public static function productLink($product, string $provider): string
@@ -143,14 +239,20 @@ final class Publisher
         if (!$product) {
             return ['ok' => false, 'error' => __('محصول پیدا نشد.', 'woo-telegram-bale-publisher')];
         }
+        if (!self::isPublishableStatus($product)) {
+            return ['ok' => false, 'error' => __('فقط محصول یا تنوع با وضعیت «منتشرشده» قابل انتشار یا همگام‌سازی است؛ ابتدا وضعیت محصول را در ووکامرس منتشر کنید.', 'woo-telegram-bale-publisher')];
+        }
 
         $settings = Destinations::settings($destination);
         $state = States::get($destinationId, $productId, $variationId);
         if ($state && (int) $state->paused === 1 && !$manual) {
             return ['ok' => true, 'skipped' => true, 'reason' => 'paused'];
         }
-        if ($state && in_array((string) $state->state, ['unknown', 'needs_review'], true) && !$manual) {
-            return ['ok' => true, 'skipped' => true, 'reason' => 'needs_review'];
+        if ($state && in_array((string) $state->state, ['unknown', 'needs_review', 'needs_action'], true) && !$manual) {
+            return ['ok' => true, 'skipped' => true, 'reason' => (string) $state->state];
+        }
+        if ($state && (string) $state->state === 'unknown') {
+            return ['ok' => false, 'error' => __('وضعیت پیام این محصول نامشخص است؛ برای جلوگیری از ارسال تکراری، همگام‌سازی خودکار متوقف است. ابتدا کانال را بررسی و از «انتشار مجدد» با تأیید یا تطبیق دستی استفاده کنید.', 'woo-telegram-bale-publisher')];
         }
 
         $inStock = $product->is_in_stock();
@@ -203,11 +305,12 @@ final class Publisher
 
         $operation = 'publish';
         if ($hasRemote) {
-            $needsResync = in_array((string) $state->state, ['unknown', 'needs_review'], true)
-                || (string) $state->remote_kind !== $mode
+            $mediaChanged = (string) $state->remote_kind !== $mode
                 || (string) $state->remote_media_identity !== $mediaIdentity;
-            if ($needsResync) {
-                $operation = 'resync';
+            if ($mediaChanged) {
+                // Media-change jobs are handled by deliverJob according to
+                // the per-destination republish policy / edit_media support.
+                $operation = 'edit';
             } elseif ((string) $state->state === 'published' && (string) $state->last_fingerprint === $fingerprint) {
                 return ['ok' => true, 'skipped' => true, 'reason' => 'already_synced'];
             } else {
@@ -276,6 +379,10 @@ final class Publisher
         if (!$destination || (int) $destination->is_active !== 1) {
             return ['ok' => false, 'error' => __('مقصد فعال پیدا نشد.', 'woo-telegram-bale-publisher')];
         }
+        $resyncProduct = self::loadProduct($productId, $variationId);
+        if ($resyncProduct && !self::isPublishableStatus($resyncProduct)) {
+            return ['ok' => false, 'error' => __('فقط محصول یا تنوع با وضعیت «منتشرشده» قابل انتشار مجدد است؛ ابتدا وضعیت محصول را در ووکامرس منتشر کنید.', 'woo-telegram-bale-publisher')];
+        }
         $rendered = self::render($productId, $variationId, $destinationId, $templateId);
         if (empty($rendered['ok'])) {
             return ['ok' => false, 'error' => (string) ($rendered['error'] ?? __('رندر پیام ناموفق بود.', 'woo-telegram-bale-publisher'))];
@@ -330,7 +437,7 @@ final class Publisher
         }
         $remoteId = $state ? (string) $state->remote_message_id : '';
         if ($remoteId === '') {
-            if ($state && in_array((string) $state->state, ['unknown', 'needs_review'], true)) {
+            if ($state && in_array((string) $state->state, ['unknown', 'needs_review', 'needs_action'], true)) {
                 $message = __('شناسه پیام راه دور نامشخص است؛ حذف خودکار ممکن نیست. کانال را دستی بررسی کنید.', 'woo-telegram-bale-publisher');
                 States::upsert($destinationId, $productId, $variationId, ['last_error' => $message]);
                 Events::log('unpublish_blocked', 'warning', $message, [
@@ -354,6 +461,13 @@ final class Publisher
             ]);
             return ['ok' => true, 'skipped' => true, 'reason' => 'no_remote_message'];
         }
+        $existingJobId = self::activeUnpublishJobId($destinationId, $productId, $variationId);
+        if ($existingJobId > 0) {
+            return ['ok' => true, 'queued' => true, 'job_id' => $existingJobId];
+        }
+        if ($pause) {
+            States::setPaused($destinationId, $productId, $variationId, true);
+        }
         $snapshot = [
             'restore_on_stock' => $restoreOnStock,
             'reason' => $reason,
@@ -370,6 +484,103 @@ final class Publisher
             'variation_id' => $variationId,
         ]);
         return ['ok' => true, 'queued' => true, 'job_id' => $jobId];
+    }
+
+    private static function activeUnpublishJobId(int $destinationId, int $productId, int $variationId): int
+    {
+        global $wpdb;
+        $table = Plugin::table('jobs');
+        return (int) $wpdb->get_var($wpdb->prepare(
+            "SELECT id FROM {$table}
+             WHERE destination_id = %d AND product_id = %d AND variation_id = %d
+               AND operation = 'unpublish' AND status IN ('pending','running')
+             ORDER BY id ASC LIMIT 1",
+            $destinationId,
+            $productId,
+            $variationId
+        ));
+    }
+
+    /**
+     * Safe WooCommerce product status policy for non-publish statuses
+     * (draft/private/pending/trash). Each destination independently either
+     * deletes the prior message and pauses automatic sync (default) or keeps
+     * the existing message while pausing automatic sync. Restoring a product
+     * to publish never auto-republishes; an explicit manual action is needed.
+     *
+     * @param int[] $children
+     */
+    public static function handleStatusChange(int $productId, int $variationId, string $status, array $children = []): void
+    {
+        if ($productId < 1) {
+            return;
+        }
+        $status = sanitize_key($status);
+        if ($status === '' || $status === 'publish') {
+            return;
+        }
+        $pairs = [[$productId, $variationId]];
+        if ($variationId === 0 && $children) {
+            foreach (array_slice(array_map('intval', $children), 0, 200) as $childId) {
+                if ($childId > 0) {
+                    $pairs[] = [$productId, $childId];
+                }
+            }
+        }
+        foreach (Destinations::all(false) as $destination) {
+            $destinationId = (int) $destination->id;
+            $settings = Destinations::settings($destination);
+            $action = (string) ($settings['non_publish_action'] ?? 'delete');
+            foreach ($pairs as [$pid, $vid]) {
+                $state = States::get($destinationId, $pid, $vid);
+                if (!$state) {
+                    continue;
+                }
+                $context = [
+                    'destination_id' => $destinationId,
+                    'product_id' => $pid,
+                    'variation_id' => $vid,
+                    'status' => $status,
+                    'policy' => $action,
+                ];
+                if ($action === 'keep') {
+                    if ((int) $state->paused !== 1) {
+                        States::setPaused($destinationId, $pid, $vid, true);
+                        /* translators: 1: product ID, 2: new WooCommerce status. */
+                        Events::log('product_status_kept', 'warning', sprintf(__('محصول #%1$d به وضعیت «%2$s» رفت؛ سیاست کانال «نگه‌داشتن پیام» است: پیام قبلی حفظ و همگام‌سازی خودکار متوقف شد.', 'woo-telegram-bale-publisher'), $pid, $status), $context);
+                    }
+                    continue;
+                }
+                $hasRemote = (string) $state->remote_message_id !== '';
+                if ($hasRemote) {
+                    if ((string) $state->state !== 'unpublished' || (int) $state->paused !== 1) {
+                        States::setPaused($destinationId, $pid, $vid, true);
+                        self::unpublish($pid, $vid, $destinationId, false, true, 'status_' . $status);
+                        /* translators: 1: product ID, 2: new WooCommerce status. */
+                        Events::log('product_status_unpublished', 'warning', sprintf(__('محصول #%1$d به وضعیت «%2$s» رفت؛ حذف پیام قبلی در صف قرار گرفت و انتشار خودکار متوقف شد.', 'woo-telegram-bale-publisher'), $pid, $status), $context);
+                    }
+                } else {
+                    if ((string) $state->state !== 'unpublished' || (int) $state->paused !== 1) {
+                        States::upsert($destinationId, $pid, $vid, [
+                            'state' => 'unpublished',
+                            'remote_message_id' => '',
+                            'remote_kind' => '',
+                            'remote_media_identity' => '',
+                            'last_fingerprint' => '',
+                            'previous_remote_message_id' => '',
+                            'previous_operation_id' => '',
+                            'needs_action_reason' => '',
+                            'last_error' => null,
+                            'paused' => 1,
+                            'restore_on_stock' => 0,
+                            'last_synced_at' => Plugin::nowUtc(),
+                        ]);
+                        /* translators: 1: product ID, 2: new WooCommerce status. */
+                        Events::log('product_status_unpublished', 'info', sprintf(__('محصول #%1$d به وضعیت «%2$s» رفت؛ پیام راه دوری وجود نداشت و همگام‌سازی خودکار متوقف شد.', 'woo-telegram-bale-publisher'), $pid, $status), $context);
+                    }
+                }
+            }
+        }
     }
 
     /**
@@ -392,7 +603,13 @@ final class Publisher
             $destinationId = (int) $destination->id;
             $state = States::get($destinationId, $productId, $variationId);
             if ($state && (int) $state->paused === 1) {
-                continue;
+                $destSettings = Destinations::settings($destination);
+                if ((int) $state->restore_on_stock === 1 && $product->is_in_stock() && (string) $destSettings['out_of_stock_action'] === 'delete') {
+                    States::upsert($destinationId, $productId, $variationId, ['paused' => 0, 'restore_on_stock' => 0]);
+                    $state = States::get($destinationId, $productId, $variationId);
+                } else {
+                    continue;
+                }
             }
             $autoNew = (int) $destination->auto_publish_new === 1;
             if (!$state && !($isNew && $autoNew)) {
@@ -493,6 +710,39 @@ final class Publisher
             return self::failure('product_missing', __('محصول یا تنوع حذف شده است.', 'woo-telegram-bale-publisher'), true);
         }
         $state = States::get($destinationId, $productId, $variationId);
+
+        // Never publish/edit a product (or a variation whose parent) left the
+        // publish status while the job was waiting in the queue. Returned
+        // success avoids pointless retries; the status-change handler or the
+        // reconciler owns any required remote cleanup.
+        $statusProduct = $product;
+        if ($variationId > 0 && $product->is_type('variation')) {
+            $parent = function_exists('wc_get_product') ? wc_get_product((int) $product->get_parent_id()) : null;
+            if ($parent instanceof \WC_Product) {
+                $statusProduct = $parent;
+            }
+        }
+        if ((string) $statusProduct->get_status() !== 'publish') {
+            $patch = [];
+            if ($state) {
+                $hasRemote = (string) $state->remote_message_id !== '';
+                $patch = self::preserveStatePatch($state, $hasRemote ? (string) $state->state : 'unpublished');
+                $patch['paused'] = 1;
+                if (!$hasRemote) {
+                    $patch['previous_remote_message_id'] = '';
+                    $patch['previous_operation_id'] = '';
+                    $patch['needs_action_reason'] = '';
+                    $patch['restore_on_stock'] = 0;
+                    $patch['last_error'] = null;
+                    $patch['last_synced_at'] = Plugin::nowUtc();
+                }
+            }
+            return [
+                'ok' => true,
+                'result_code' => 'skipped_non_publish',
+                'state_patch' => $patch,
+            ];
+        }
         $token = Destinations::token($destinationId);
         if ($token === '') {
             $message = __('توکن مقصد در دسترس نیست یا قابل رمزگشایی نیست؛ توکن را دوباره وارد و تست کنید.', 'woo-telegram-bale-publisher');
@@ -522,6 +772,7 @@ final class Publisher
         $mode = (string) $rendered['mode'];
         $mediaIdentity = (string) $rendered['media_identity'];
         $fingerprint = (string) $rendered['fingerprint'];
+        $productFingerprint = (string) ($rendered['product_fingerprint'] ?? '');
         $text = (string) $rendered['text'];
         $warnings = array_values(array_map('strval', (array) ($rendered['warnings'] ?? [])));
         if ($warnings) {
@@ -568,43 +819,76 @@ final class Publisher
         }
 
         $sameMedia = $remoteId !== '' && $remoteKind === $mode && $remoteMedia === $mediaIdentity;
-        $mustResync = $remoteId !== '' && ($operation === 'resync' || !$sameMedia);
+        $policyRepublish = !empty($settings['republish_on_media_change']);
+        $mediaChanged = $remoteId !== '' && !$sameMedia;
+        $jobId = (int) ($job->id ?? 0);
+        $operationId = (string) ($job->operation_id ?? '');
 
         if ($remoteId !== '') {
-            if ($mustResync) {
-                $delete = $provider->delete($token, (string) $destination->chat_id, $remoteId);
-                if (empty($delete['ok'])) {
-                    $deleted = self::classifyDeleteFailure($delete, $state, $snapshot, $token);
-                    if (!empty($deleted['ok'])) {
-                        $delete = $deleted;
-                    } else {
-                        return $deleted;
-                    }
+            if ($operation === 'resync' || ($mediaChanged && $policyRepublish)) {
+                return self::deliverRepublish(
+                    $provider,
+                    $token,
+                    $destination,
+                    $job,
+                    $state,
+                    $rendered,
+                    $mode,
+                    $mediaIdentity,
+                    $fingerprint,
+                    $text,
+                    $buttonUrl,
+                    $fallbackText
+                );
+            }
+            if ($mediaChanged) {
+                if ($remoteKind === $mode && in_array($mode, ['photo', 'video'], true) && $provider->supports('edit_media')) {
+                    $edit = $provider->editMedia(
+                        $token,
+                        (string) $destination->chat_id,
+                        $remoteId,
+                        $mode,
+                        $text,
+                        $buttonUrl,
+                        self::providerPhotoFile(Provider::MEDIA_PHOTO, $mode, $rendered),
+                        self::providerMedia(Provider::MEDIA_PHOTO, $mode, $rendered),
+                        self::providerMedia(Provider::MEDIA_VIDEO, $mode, $rendered),
+                        $fallbackText
+                    );
+                    return self::handleEditResult(
+                        $edit,
+                        $state,
+                        $token,
+                        $mode,
+                        $mediaIdentity,
+                        $fingerprint,
+                        'edit_media',
+                        $destinationId,
+                        $productId,
+                        $variationId,
+                        $operationId,
+                        $jobId,
+                        $productFingerprint
+                    );
                 }
-                // Old message removed: clear remote reference before sending new.
-                $remoteId = '';
-                $statePatchAfterDelete = [
-                    'remote_message_id' => '',
-                    'remote_kind' => '',
-                    'remote_media_identity' => '',
-                    'last_fingerprint' => '',
-                ];
-                $send = $provider->send($token, (string) $destination->chat_id, $mode, [
-                    'chat_id' => (string) $destination->chat_id,
-                    'text' => $text,
-                    'button_url' => $buttonUrl,
-                    'fallback_text' => $fallbackText,
-                    'photo_url' => self::providerMedia(Provider::MEDIA_PHOTO, $mode, $rendered),
-                    'photo_file' => self::providerPhotoFile(Provider::MEDIA_PHOTO, $mode, $rendered),
-                    'video_url' => self::providerMedia(Provider::MEDIA_VIDEO, $mode, $rendered),
-                ]);
-                return self::classifySend($send, $state, $statePatchAfterDelete, $mode, $mediaIdentity, $fingerprint, $token, 'resent');
+                $message = $provider->supports('edit_media')
+                    ? __('نوع یا حالت رسانه پیام با رسانه فعلی محصول متفاوت است و ویرایش درجا ممکن نیست. پیام قبلی حفظ شد؛ برای ارسال پیام تازه، سیاست «انتشار مجدد با تغییر تصویر» را فعال کنید یا از انتشار مجدد با تأیید استفاده کنید.', 'woo-telegram-bale-publisher')
+                    : __('این پیام‌رسان ویرایش رسانه پیام موجود (editMessageMedia) را پشتیبانی نمی‌کند. پیام قبلی حفظ شد؛ برای جایگزینی، سیاست «انتشار مجدد با تغییر تصویر» را فعال کنید یا از انتشار مجدد با تأیید استفاده کنید.', 'woo-telegram-bale-publisher');
+                return self::needsActionResult(
+                    'media_change_unsupported',
+                    $message,
+                    $state,
+                    $token,
+                    $destinationId,
+                    $productId,
+                    $variationId,
+                    $jobId,
+                    $operationId,
+                    'media_change_requires_republish'
+                );
             }
             if ($stateName === 'published' && (string) $state->last_fingerprint === $fingerprint && $operation !== 'resync') {
                 return ['ok' => true, 'result_code' => 'already_synced', 'state_patch' => []];
-            }
-            if ($stateName !== 'published' && (string) $state->last_fingerprint === $fingerprint && $sameMedia && $operation === 'edit') {
-                // Content matches state but state was not marked published; safe edit confirms it.
             }
             $edit = $provider->edit(
                 $token,
@@ -616,55 +900,21 @@ final class Publisher
                 $buttonUrl,
                 $fallbackText
             );
-            if (empty($edit['ok'])) {
-                if (!empty($edit['ambiguous'])) {
-                    $patch = self::preserveStatePatch($state, 'unknown');
-                    $patch['last_error'] = Crypto::redact((string) ($edit['error'] ?? ''), $token);
-                    return [
-                        'ok' => false,
-                        'ambiguous' => true,
-                        'retryable' => false,
-                        'definitive' => false,
-                        'result_code' => (string) ($edit['result_code'] ?? 'ambiguous_edit'),
-                        'error' => Crypto::redact((string) ($edit['error'] ?? __('نتیجه ویرایش نامشخص است.', 'woo-telegram-bale-publisher')), $token),
-                        'state_patch' => $patch,
-                    ];
-                }
-                if (!empty($edit['retryable'])) {
-                    return [
-                        'ok' => false,
-                        'ambiguous' => false,
-                        'retryable' => true,
-                        'definitive' => true,
-                        'result_code' => (string) ($edit['result_code'] ?? 'rate_limited'),
-                        'error' => Crypto::redact((string) ($edit['error'] ?? ''), $token),
-                        'retry_after' => (int) ($edit['retry_after'] ?? 0),
-                        'state_patch' => [],
-                    ];
-                }
-                $error = Crypto::redact((string) ($edit['error'] ?? __('ویرایش پیام توسط API رد شد.', 'woo-telegram-bale-publisher')), $token);
-                $patch = self::preserveStatePatch($state, 'failed');
-                $patch['last_error'] = $error;
-                return self::failure((string) ($edit['result_code'] ?? 'edit_failed'), $error, true, false, $patch);
-            }
-            $statePatch = self::baseStatePatch('published', $state);
-            $statePatch['remote_message_id'] = (string) ($edit['external_id'] ?? $remoteId);
-            $statePatch['remote_kind'] = $remoteKind;
-            $statePatch['remote_media_identity'] = $remoteMedia;
-            $statePatch['last_fingerprint'] = $fingerprint;
-            $statePatch['last_error'] = null;
-            $statePatch['last_synced_at'] = Plugin::nowUtc();
-            $statePatch['restore_on_stock'] = 0;
-            return [
-                'ok' => true,
-                'result_code' => (string) ($edit['result_code'] ?? 'edited'),
-                'external_id' => (string) ($edit['external_id'] ?? $remoteId),
-                'remote_kind' => $remoteKind,
-                'media_identity' => $remoteMedia,
-                'fingerprint' => $fingerprint,
-                'after_action' => 'edit',
-                'state_patch' => $statePatch,
-            ];
+            return self::handleEditResult(
+                $edit,
+                $state,
+                $token,
+                $remoteKind,
+                $mediaIdentity,
+                $fingerprint,
+                'edit',
+                $destinationId,
+                $productId,
+                $variationId,
+                $operationId,
+                $jobId,
+                $productFingerprint
+            );
         }
 
         // No known remote message: send a new one.
@@ -677,7 +927,323 @@ final class Publisher
             'photo_file' => self::providerPhotoFile(Provider::MEDIA_PHOTO, $mode, $rendered),
             'video_url' => self::providerMedia(Provider::MEDIA_VIDEO, $mode, $rendered),
         ]);
-        return self::classifySend($send, $state, [], $mode, $mediaIdentity, $fingerprint, $token, 'sent');
+        return self::classifySend($send, $state, [], $mode, $mediaIdentity, $fingerprint, $token, 'sent', $productFingerprint);
+    }
+
+    /**
+     * Handles a definitive/ambiguous/retryable in-place edit or media edit.
+     *
+     * @param array<string, mixed> $edit
+     * @return array<string, mixed>
+     */
+    private static function handleEditResult(
+        array $edit,
+        ?object $state,
+        string $token,
+        string $remoteKind,
+        string $mediaIdentity,
+        string $fingerprint,
+        string $verb,
+        int $destinationId,
+        int $productId,
+        int $variationId,
+        string $operationId,
+        int $jobId,
+        string $productFingerprint = ''
+    ): array {
+        $remoteId = $state ? (string) $state->remote_message_id : '';
+        if (!empty($edit['ok'])) {
+            $patch = self::baseStatePatch('published', $state);
+            $patch['remote_message_id'] = (string) ($edit['external_id'] ?? $remoteId);
+            $patch['remote_kind'] = $remoteKind;
+            $patch['remote_media_identity'] = $mediaIdentity;
+            $patch['last_fingerprint'] = $fingerprint;
+            if ($productFingerprint !== '') {
+                $patch['product_fingerprint'] = $productFingerprint;
+            }
+            $patch['last_error'] = null;
+            $patch['last_synced_at'] = Plugin::nowUtc();
+            $patch['restore_on_stock'] = 0;
+            $patch['needs_action_reason'] = '';
+            $code = (string) ($edit['result_code'] ?? '');
+            if ($verb === 'edit_media' && ($code === '' || $code === 'ok')) {
+                $code = 'edited_media';
+            } elseif ($code === '') {
+                $code = 'edited';
+            }
+            if (!empty($edit['button_fallback'])) {
+                $code = 'button_fallback';
+            }
+            return [
+                'ok' => true,
+                'result_code' => $code,
+                'external_id' => (string) ($edit['external_id'] ?? $remoteId),
+                'remote_kind' => $remoteKind,
+                'media_identity' => $mediaIdentity,
+                'fingerprint' => $fingerprint,
+                'after_action' => $verb,
+                'operation_id' => $operationId,
+                'state_patch' => $patch,
+            ];
+        }
+        $error = Crypto::redact((string) ($edit['error'] ?? __('ویرایش پیام توسط API رد شد.', 'woo-telegram-bale-publisher')), $token);
+        if (!empty($edit['ambiguous'])) {
+            $patch = self::preserveStatePatch($state, 'unknown');
+            $patch['last_error'] = $error;
+            $patch['needs_action_reason'] = 'edit_ambiguous';
+            return [
+                'ok' => false,
+                'ambiguous' => true,
+                'retryable' => false,
+                'definitive' => false,
+                'result_code' => (string) ($edit['result_code'] ?? 'ambiguous_edit'),
+                'error' => $error,
+                'operation_id' => $operationId,
+                'state_patch' => $patch,
+            ];
+        }
+        if (!empty($edit['retryable'])) {
+            return [
+                'ok' => false,
+                'ambiguous' => false,
+                'retryable' => true,
+                'definitive' => true,
+                'result_code' => (string) ($edit['result_code'] ?? 'rate_limited'),
+                'error' => $error,
+                'retry_after' => (int) ($edit['retry_after'] ?? 0),
+                'operation_id' => $operationId,
+                'state_patch' => [],
+            ];
+        }
+        return self::needsActionResult(
+            (string) ($edit['result_code'] ?? 'edit_failed'),
+            $error,
+            $state,
+            $token,
+            $destinationId,
+            $productId,
+            $variationId,
+            $jobId,
+            $operationId,
+            $verb === 'edit_media' ? 'media_edit_rejected' : 'edit_rejected'
+        );
+    }
+
+    /**
+     * Records a needs_action state: the old remote message is preserved,
+     * no new message is sent/deleted, automatic sync stops, and the admin is
+     * notified through the event log/dashboard hook. Manual retry is allowed.
+     *
+     * @return array<string, mixed>
+     */
+    private static function needsActionResult(
+        string $code,
+        string $error,
+        ?object $state,
+        string $token,
+        int $destinationId,
+        int $productId,
+        int $variationId,
+        int $jobId,
+        string $operationId,
+        string $reason
+    ): array {
+        $error = Crypto::redact($error, $token);
+        $patch = self::preserveStatePatch($state, 'needs_action');
+        $patch['last_error'] = $error;
+        $patch['needs_action_reason'] = $reason;
+        // Queue::applyResult() logs job_needs_action and fires
+        // wctbp_needs_action exactly once for this result; firing here too
+        // would double-notify admins.
+        return [
+            'ok' => false,
+            'ambiguous' => false,
+            'retryable' => false,
+            'definitive' => true,
+            'needs_action' => true,
+            'result_code' => $code,
+            'error' => $error,
+            'operation_id' => $operationId,
+            'state_patch' => $patch,
+        ];
+    }
+
+    /**
+     * Send-new-first-then-delete-old flow for explicit resync and media-change
+     * republish policy. Never deletes the old message before the new one is
+     * confirmed. If deleting the old message fails, both remote IDs are
+     * recorded and the admin is notified; the send is never auto-retried.
+     *
+     * @param array<string, mixed> $rendered
+     * @return array<string, mixed>
+     */
+    private static function deliverRepublish(
+        Provider $provider,
+        string $token,
+        object $destination,
+        object $job,
+        ?object $state,
+        array $rendered,
+        string $mode,
+        string $mediaIdentity,
+        string $fingerprint,
+        string $text,
+        string $buttonUrl,
+        string $fallbackText
+    ): array {
+        $destinationId = (int) $destination->id;
+        $productId = (int) $job->product_id;
+        $variationId = (int) $job->variation_id;
+        $jobId = (int) ($job->id ?? 0);
+        $operationId = (string) ($job->operation_id ?? '');
+        $oldId = $state ? (string) $state->remote_message_id : '';
+
+        $send = $provider->send($token, (string) $destination->chat_id, $mode, [
+            'chat_id' => (string) $destination->chat_id,
+            'text' => $text,
+            'button_url' => $buttonUrl,
+            'fallback_text' => $fallbackText,
+            'photo_url' => self::providerMedia(Provider::MEDIA_PHOTO, $mode, $rendered),
+            'photo_file' => self::providerPhotoFile(Provider::MEDIA_PHOTO, $mode, $rendered),
+            'video_url' => self::providerMedia(Provider::MEDIA_VIDEO, $mode, $rendered),
+        ]);
+        if (empty($send['ok'])) {
+            $error = Crypto::redact((string) ($send['error'] ?? __('ارسال پیام تازه ناموفق بود.', 'woo-telegram-bale-publisher')), $token);
+            if (!empty($send['ambiguous'])) {
+                $patch = self::preserveStatePatch($state, 'unknown');
+                $patch['last_error'] = $error;
+                $patch['needs_action_reason'] = 'republish_send_ambiguous';
+                return [
+                    'ok' => false,
+                    'ambiguous' => true,
+                    'retryable' => false,
+                    'definitive' => false,
+                    'result_code' => (string) ($send['result_code'] ?? 'ambiguous_send'),
+                    'error' => $error,
+                    'operation_id' => $operationId,
+                    'state_patch' => $patch,
+                ];
+            }
+            if (!empty($send['retryable'])) {
+                $patch = self::preserveStatePatch($state, $state ? (string) $state->state : 'pending');
+                $patch['last_error'] = $error;
+                return [
+                    'ok' => false,
+                    'ambiguous' => false,
+                    'retryable' => true,
+                    'definitive' => true,
+                    'result_code' => (string) ($send['result_code'] ?? 'rate_limited'),
+                    'error' => $error,
+                    'retry_after' => (int) ($send['retry_after'] ?? 0),
+                    'operation_id' => $operationId,
+                    'state_patch' => $patch,
+                ];
+            }
+            return self::needsActionResult(
+                (string) ($send['result_code'] ?? 'send_rejected'),
+                $error,
+                $state,
+                $token,
+                $destinationId,
+                $productId,
+                $variationId,
+                $jobId,
+                $operationId,
+                'republish_send_rejected'
+            );
+        }
+
+        $newId = (string) ($send['external_id'] ?? '');
+        if ($newId === '') {
+            $error = __('پیام تازه ارسال شد اما شناسه پیام از پاسخ API دریافت نشد؛ برای جلوگیری از ارسال تکراری اقدام خودکار انجام نمی‌شود.', 'woo-telegram-bale-publisher');
+            $patch = self::preserveStatePatch($state, 'unknown');
+            $patch['last_error'] = $error;
+            $patch['needs_action_reason'] = 'republish_missing_new_id';
+            Events::log('needs_action', 'error', $error, [
+                'destination_id' => $destinationId,
+                'job_id' => $jobId,
+                'product_id' => $productId,
+                'variation_id' => $variationId,
+                'operation_id' => $operationId,
+            ]);
+            return [
+                'ok' => false,
+                'ambiguous' => true,
+                'retryable' => false,
+                'definitive' => false,
+                'result_code' => 'republish_missing_id',
+                'error' => $error,
+                'operation_id' => $operationId,
+                'state_patch' => $patch,
+            ];
+        }
+
+        $delete = $provider->delete($token, (string) $destination->chat_id, $oldId);
+        $deleteOk = !empty($delete['ok']);
+        $deleteError = $deleteOk ? '' : Crypto::redact((string) ($delete['error'] ?? __('حذف پیام قبلی ناموفق بود.', 'woo-telegram-bale-publisher')), $token);
+
+        $patch = self::baseStatePatch('published', $state);
+        $patch['remote_message_id'] = $newId;
+        $patch['remote_kind'] = $mode;
+        $patch['remote_media_identity'] = $mediaIdentity;
+        $patch['last_fingerprint'] = $fingerprint;
+        $patch['product_fingerprint'] = (string) ($rendered['product_fingerprint'] ?? '');
+        $patch['last_synced_at'] = Plugin::nowUtc();
+        $patch['restore_on_stock'] = 0;
+
+        if ($deleteOk) {
+            $patch['last_error'] = null;
+            $patch['previous_remote_message_id'] = '';
+            $patch['previous_operation_id'] = '';
+            $patch['needs_action_reason'] = '';
+            return [
+                'ok' => true,
+                'result_code' => 'resent',
+                'external_id' => $newId,
+                'remote_kind' => $mode,
+                'media_identity' => $mediaIdentity,
+                'fingerprint' => $fingerprint,
+                'after_action' => 'resend_then_delete',
+                'operation_id' => $operationId,
+                'state_patch' => $patch,
+            ];
+        }
+
+        $message = sprintf(
+            /* translators: 1: new message ID, 2: old message ID, 3: delete error. */
+            __('پیام تازه (#%1$s) ارسال شد اما حذف پیام قبلی (#%2$s) ناموفق بود: %3$s. هر دو شناسه ثبت شد؛ پیام قبلی را دستی از کانال حذف کنید.', 'woo-telegram-bale-publisher'),
+            $newId,
+            $oldId,
+            $deleteError
+        );
+        $patch['last_error'] = Crypto::redact($message, $token);
+        $patch['previous_remote_message_id'] = $oldId;
+        $patch['previous_operation_id'] = $operationId;
+        $patch['needs_action_reason'] = 'old_message_delete_failed';
+        $context = [
+            'destination_id' => $destinationId,
+            'job_id' => $jobId,
+            'product_id' => $productId,
+            'variation_id' => $variationId,
+            'operation_id' => $operationId,
+            'result_code' => 'resent_delete_failed',
+            'old_remote_message_id' => $oldId,
+            'new_remote_message_id' => $newId,
+        ];
+        Events::log('republish_delete_failed', 'warning', $patch['last_error'], $context);
+        do_action('wctbp_needs_action', $destinationId, $productId, $variationId, $patch['last_error'], $context);
+        return [
+            'ok' => true,
+            'result_code' => 'resent_delete_failed',
+            'external_id' => $newId,
+            'remote_kind' => $mode,
+            'media_identity' => $mediaIdentity,
+            'fingerprint' => $fingerprint,
+            'after_action' => 'resend_then_delete_failed',
+            'delete_error' => $deleteError,
+            'operation_id' => $operationId,
+            'state_patch' => $patch,
+        ];
     }
 
     private static function providerMedia(string $const, string $mode, array $rendered): string
@@ -735,7 +1301,8 @@ final class Publisher
         string $mediaIdentity,
         string $fingerprint,
         string $token,
-        string $verb
+        string $verb,
+        string $productFingerprint = ''
     ): array {
         if (!empty($send['ok'])) {
             $patch = self::baseStatePatch('published', $state);
@@ -745,9 +1312,15 @@ final class Publisher
             $patch['remote_kind'] = (string) ($send['remote_kind'] ?? $mode);
             $patch['remote_media_identity'] = $mediaIdentity;
             $patch['last_fingerprint'] = $fingerprint;
+            if ($productFingerprint !== '') {
+                $patch['product_fingerprint'] = $productFingerprint;
+            }
             $patch['last_error'] = null;
             $patch['last_synced_at'] = Plugin::nowUtc();
             $patch['restore_on_stock'] = 0;
+            $patch['previous_remote_message_id'] = '';
+            $patch['previous_operation_id'] = '';
+            $patch['needs_action_reason'] = '';
             return [
                 'ok' => true,
                 'result_code' => (string) ($send['result_code'] ?? $verb),
@@ -847,6 +1420,10 @@ final class Publisher
             $patch['remote_kind'] = '';
             $patch['remote_media_identity'] = '';
             $patch['last_fingerprint'] = '';
+            $patch['product_fingerprint'] = '';
+            $patch['previous_remote_message_id'] = '';
+            $patch['previous_operation_id'] = '';
+            $patch['needs_action_reason'] = '';
             $patch['last_error'] = null;
             $patch['last_synced_at'] = Plugin::nowUtc();
             $patch['restore_on_stock'] = $restore ? 1 : 0;
@@ -926,6 +1503,10 @@ final class Publisher
             $patch['remote_kind'] = '';
             $patch['remote_media_identity'] = '';
             $patch['last_fingerprint'] = '';
+            $patch['product_fingerprint'] = '';
+            $patch['previous_remote_message_id'] = '';
+            $patch['previous_operation_id'] = '';
+            $patch['needs_action_reason'] = '';
             $patch['last_error'] = null;
             $patch['last_synced_at'] = Plugin::nowUtc();
             $patch['restore_on_stock'] = $restoreOnStock ? 1 : 0;
@@ -952,6 +1533,10 @@ final class Publisher
             $patch['remote_kind'] = (string) $state->remote_kind;
             $patch['remote_media_identity'] = (string) $state->remote_media_identity;
             $patch['last_fingerprint'] = (string) $state->last_fingerprint;
+            $patch['product_fingerprint'] = (string) ($state->product_fingerprint ?? '');
+            $patch['previous_remote_message_id'] = (string) ($state->previous_remote_message_id ?? '');
+            $patch['previous_operation_id'] = (string) ($state->previous_operation_id ?? '');
+            $patch['needs_action_reason'] = (string) ($state->needs_action_reason ?? '');
         }
         return $patch;
     }

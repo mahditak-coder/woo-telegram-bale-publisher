@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 namespace WCTBP\Tests\Stateful;
 
+use WCTBP\Destinations;
+use WCTBP\Install;
 use WCTBP\Migration;
 use WCTBP\Plugin;
 use WCTBP\Templates;
@@ -354,6 +356,199 @@ final class MigrationTest extends StatefulTestCase
         $this->assertSame($countStates, (int) $wpdb->get_var("SELECT COUNT(*) FROM {$stateOwn}"));
         $this->assertSame(120, (int) ($this->migrationState()['summary']['meta']['imported'] ?? -1));
         $this->assertSame($before, $this->legacySnapshot());
+    }
+
+    public function testExistingV120SchemaUpgradesInPlacePreservingDataAndBackfillingOperationIds(): void
+    {
+        global $wpdb;
+        $dest = Destinations::save([
+            'provider' => 'telegram',
+            'label' => 'مقصد نسخه ۱.۲',
+            'chat_id' => '@v120_destination',
+            'token' => '123456789:AA_v120_upgrade_test_token_12345',
+            'is_active' => true,
+        ]);
+        $this->assertTrue($dest['ok'] ?? false);
+        $destId = (int) $dest['id'];
+
+        $stateTable = Plugin::table('product_state');
+        $jobsTable = Plugin::table('jobs');
+        $wpdb->query("DROP TABLE IF EXISTS {$stateTable}");
+        $wpdb->query("DROP TABLE IF EXISTS {$jobsTable}");
+        $charset = $wpdb->get_charset_collate();
+
+        // Exact v1.2.0 schema (no product_fingerprint/previous_*/needs_action_reason,
+        // no jobs.operation_id and no unique index on it).
+        $wpdb->query("CREATE TABLE {$stateTable} (
+            id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+            destination_id bigint(20) unsigned NOT NULL,
+            product_id bigint(20) unsigned NOT NULL,
+            variation_id bigint(20) unsigned NOT NULL DEFAULT 0,
+            state varchar(20) NOT NULL DEFAULT 'pending',
+            remote_message_id varchar(190) NOT NULL DEFAULT '',
+            remote_kind varchar(20) NOT NULL DEFAULT '',
+            remote_media_identity varchar(191) NOT NULL DEFAULT '',
+            last_fingerprint varchar(64) NOT NULL DEFAULT '',
+            last_error text NULL,
+            last_synced_at datetime NULL,
+            paused tinyint(1) NOT NULL DEFAULT 0,
+            restore_on_stock tinyint(1) NOT NULL DEFAULT 0,
+            created_at datetime NOT NULL,
+            updated_at datetime NOT NULL,
+            legacy_id varchar(64) NULL DEFAULT NULL,
+            PRIMARY KEY  (id),
+            UNIQUE KEY dest_product (destination_id, product_id, variation_id),
+            UNIQUE KEY legacy_id (legacy_id),
+            KEY dest_state (destination_id, state),
+            KEY product_variation (product_id, variation_id)
+        ) {$charset}");
+        $this->assertSame('', (string) $wpdb->last_error);
+
+        $wpdb->query("CREATE TABLE {$jobsTable} (
+            id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+            destination_id bigint(20) unsigned NOT NULL,
+            product_id bigint(20) unsigned NOT NULL,
+            variation_id bigint(20) unsigned NOT NULL DEFAULT 0,
+            operation varchar(30) NOT NULL,
+            status varchar(20) NOT NULL DEFAULT 'pending',
+            idempotency_key varchar(191) NOT NULL,
+            active_dedupe_key varchar(191) NULL DEFAULT NULL,
+            attempts smallint(5) unsigned NOT NULL DEFAULT 0,
+            max_attempts tinyint(3) unsigned NOT NULL DEFAULT 4,
+            next_attempt_at datetime NULL,
+            lease_owner varchar(64) NOT NULL DEFAULT '',
+            lease_expires_at datetime NULL,
+            result_code varchar(64) NOT NULL DEFAULT '',
+            external_id varchar(190) NOT NULL DEFAULT '',
+            last_error text NULL,
+            snapshot_json longtext NULL,
+            template_id bigint(20) unsigned NOT NULL DEFAULT 0,
+            correlation_id varchar(64) NOT NULL DEFAULT '',
+            created_by bigint(20) unsigned NOT NULL DEFAULT 0,
+            created_at datetime NOT NULL,
+            updated_at datetime NOT NULL,
+            legacy_id varchar(64) NULL DEFAULT NULL,
+            PRIMARY KEY  (id),
+            UNIQUE KEY idempotency_key (idempotency_key),
+            UNIQUE KEY active_dedupe_key (active_dedupe_key),
+            UNIQUE KEY legacy_id (legacy_id),
+            KEY dest_product (destination_id, product_id, variation_id),
+            KEY status_next (status, next_attempt_at),
+            KEY correlation_id (correlation_id)
+        ) {$charset}");
+        $this->assertSame('', (string) $wpdb->last_error);
+
+        $fingerprint = str_repeat('a', 64);
+        $wpdb->insert($stateTable, [
+            'destination_id' => $destId,
+            'product_id' => 101,
+            'variation_id' => 0,
+            'state' => 'published',
+            'remote_message_id' => '111',
+            'remote_kind' => 'text',
+            'remote_media_identity' => 'text',
+            'last_fingerprint' => $fingerprint,
+            'last_error' => null,
+            'last_synced_at' => '2026-01-05 06:07:08',
+            'paused' => 1,
+            'restore_on_stock' => 1,
+            'created_at' => '2026-01-01 00:00:00',
+            'updated_at' => '2026-01-05 06:07:08',
+            'legacy_id' => 'v120-state-1',
+        ], ['%d', '%d', '%d', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%d', '%d', '%s', '%s', '%s']);
+        $this->assertSame(1, (int) $wpdb->insert_id);
+
+        $now = '2026-01-05 06:07:08';
+        $jobRows = [
+            [1, 'publish', 'success', 'key-1', 'corrA', '111', 1],
+            [2, 'publish', 'failed', 'key-2', 'corrA', '112', 4],
+            [3, 'edit', 'pending', 'key-3', '', '113', 0],
+            [4, 'unpublish', 'pending', 'key-4', 'corr-A', '114', 0],
+        ];
+        foreach ($jobRows as [$id, $operation, $status, $key, $correlation, $externalId, $attempts]) {
+            $wpdb->insert($jobsTable, [
+                'id' => $id,
+                'destination_id' => $destId,
+                'product_id' => 100 + $id,
+                'variation_id' => 0,
+                'operation' => $operation,
+                'status' => $status,
+                'idempotency_key' => $key,
+                'active_dedupe_key' => null,
+                'attempts' => $attempts,
+                'max_attempts' => 4,
+                'next_attempt_at' => null,
+                'lease_owner' => '',
+                'lease_expires_at' => null,
+                'result_code' => $status === 'success' ? 'ok' : '',
+                'external_id' => $externalId,
+                'last_error' => null,
+                'snapshot_json' => '{}',
+                'template_id' => 0,
+                'correlation_id' => $correlation,
+                'created_by' => 0,
+                'created_at' => $now,
+                'updated_at' => $now,
+                'legacy_id' => null,
+            ], ['%d', '%d', '%d', '%d', '%s', '%s', '%s', '%s', '%d', '%d', '%s', '%s', '%d', '%s', '%s', '%s', '%s', '%s', '%s', '%d', '%s', '%d', '%s', '%s']);
+            $this->assertSame($id, (int) $wpdb->insert_id);
+        }
+
+        update_option(Install::DB_OPTION, '1.1.0', false);
+        Install::maybeUpgrade();
+
+        $this->assertSame(WCTBP_DB_VERSION, (string) get_option(Install::DB_OPTION));
+        $this->assertSame('1.2.0', WCTBP_DB_VERSION);
+
+        foreach (['product_fingerprint', 'previous_remote_message_id', 'previous_operation_id', 'needs_action_reason'] as $column) {
+            $col = $wpdb->get_results($wpdb->prepare("SHOW COLUMNS FROM {$stateTable} LIKE %s", $column));
+            $this->assertNotEmpty($col, 'missing product_state column: ' . $column);
+            $this->assertSame('', (string) $col[0]->Default);
+        }
+        $columns = $wpdb->get_results("SHOW COLUMNS FROM {$jobsTable} LIKE 'operation_id'");
+        $this->assertNotEmpty($columns, 'missing jobs.operation_id column');
+        $this->assertSame('', (string) $columns[0]->Default);
+
+        $stateRow = $wpdb->get_row($wpdb->prepare("SELECT * FROM {$stateTable} WHERE legacy_id = %s", 'v120-state-1'));
+        $this->assertNotNull($stateRow);
+        $this->assertSame('published', $stateRow->state);
+        $this->assertSame('111', $stateRow->remote_message_id);
+        $this->assertSame('text', $stateRow->remote_kind);
+        $this->assertSame($fingerprint, $stateRow->last_fingerprint);
+        $this->assertSame('2026-01-05 06:07:08', $stateRow->last_synced_at);
+        $this->assertSame(1, (int) $stateRow->paused);
+        $this->assertSame(1, (int) $stateRow->restore_on_stock);
+        $this->assertSame('', $stateRow->product_fingerprint);
+        $this->assertSame('', $stateRow->previous_remote_message_id);
+        $this->assertSame('', $stateRow->previous_operation_id);
+        $this->assertSame('', $stateRow->needs_action_reason);
+
+        $expected = [
+            1 => 'op_corrA',
+            2 => 'op_corrA_1',
+            3 => 'op_legacy_job_3',
+            4 => 'op_corrA_2',
+        ];
+        foreach ($expected as $id => $operationId) {
+            $row = $wpdb->get_row($wpdb->prepare("SELECT * FROM {$jobsTable} WHERE id = %d", $id));
+            $this->assertNotNull($row);
+            $this->assertSame($operationId, $row->operation_id);
+            $this->assertSame(100 + $id, (int) $row->product_id);
+            $this->assertSame((string) (110 + $id), $row->external_id);
+            $this->assertSame($destId, (int) $row->destination_id);
+        }
+
+        $indexes = $wpdb->get_results($wpdb->prepare("SHOW INDEX FROM {$jobsTable} WHERE Key_name = %s", 'operation_id')) ?: [];
+        $this->assertNotEmpty($indexes, 'upgrade must create the unique operation_id index');
+        $this->assertSame(0, (int) $indexes[0]->Non_unique);
+
+        // Existing operation IDs are never reassigned on a repeated upgrade.
+        $before = $wpdb->get_results("SELECT id, operation_id FROM {$jobsTable} ORDER BY id ASC", ARRAY_A);
+        update_option(Install::DB_OPTION, '1.1.0', false);
+        Install::maybeUpgrade();
+        $after = $wpdb->get_results("SELECT id, operation_id FROM {$jobsTable} ORDER BY id ASC", ARRAY_A);
+        $this->assertSame($before, $after);
+        $this->assertSame(WCTBP_DB_VERSION, (string) get_option(Install::DB_OPTION));
     }
 
     public function testMigrationRefusesToRunWhileLegacyPluginIsActive(): void

@@ -113,6 +113,10 @@ try {
         check('dashboard has 4 stat cards', cards === 4, 'cards=' + cards);
         const navLinks = await browser.evaluate("Array.from(document.querySelectorAll('.wctbp-topnav-main .wctbp-topnav-link')).map(a => a.textContent.trim())");
         check('main nav has 4 Persian sections', JSON.stringify(navLinks) === JSON.stringify(['خانه', 'محصولات', 'کانال‌ها', 'تنظیمات']), JSON.stringify(navLinks));
+        const pluginMenu = await browser.evaluate("Array.from(document.querySelectorAll('#adminmenu a[href*=\"admin.php?page=wctbp\"]')).map(a => ({text: a.textContent.trim(), href: a.getAttribute('href')}))");
+        check('sidebar has one plugin menu and no submenu links', pluginMenu.length === 1 && pluginMenu[0].text.includes('تلگرام و بله') && pluginMenu[0].href.includes('page=wctbp'), JSON.stringify(pluginMenu));
+        const sidebarIcons = await browser.evaluate("Array.from(document.querySelectorAll('#adminmenu .toplevel_page_wctbp .wp-menu-image')).map(el => ({html: el.innerHTML.trim(), bg: getComputedStyle(el).backgroundImage}))");
+        check('sidebar plugin menu has no icon image', sidebarIcons.length === 1 && (sidebarIcons[0].html === '' || sidebarIcons[0].html === '<br>') && (sidebarIcons[0].bg === 'none' || sidebarIcons[0].bg === ''), JSON.stringify(sidebarIcons));
     });
 
     // ---------------------------------------------------------- products
@@ -165,11 +169,12 @@ try {
         check('preview variation selector preserves var_id', selectedTarget === '354', 'value=' + selectedTarget);
         await shot('04-product-panel');
 
+        const previewFormDestination = await browser.evaluate("(() => { const form = document.querySelector('form input[name=\"action\"][value=\"wctbp_preview\"]').closest('form'); const sel = form.querySelector('select[name=\"destination_id\"]'); return sel ? sel.value : ''; })()");
         await browser.evaluate("document.querySelector('form input[name=\"action\"][value=\"wctbp_preview\"]').closest('form').querySelector('button[type=\"submit\"], input[type=\"submit\"]').click()");
         await browser.waitForEvent('Page.loadEventFired', 30000);
         await browser.waitForReady();
         const previewUrl = await currentUrl();
-        check('preview redirect keeps product/variation/destination', previewUrl.includes('product_id=353') && previewUrl.includes('var_id=354') && previewUrl.includes('destination_id=1'), previewUrl.replace(BASE_URL, ''));
+        check('preview redirect keeps product/variation/destination', previewUrl.includes('product_id=353') && previewUrl.includes('var_id=354') && previewFormDestination !== '' && previewUrl.includes('destination_id=' + previewFormDestination), previewUrl.replace(BASE_URL, '') + ' dest=' + previewFormDestination);
         const previewText = await bodyText();
         check('preview bubble rendered', await browser.evaluate("!!document.querySelector('.wctbp-msg')"));
         const bubbleText = await browser.evaluate("document.querySelector('.wctbp-msg-text') ? document.querySelector('.wctbp-msg-text').textContent : ''");
@@ -291,6 +296,7 @@ try {
         check('low-use channel options are under advanced details', hasAdvanced);
         const channelText = await bodyText();
         check('existing channel label is listed', channelText.includes('تلگرام'));
+        check('channel form exposes media republish and non-publish policies', channelText.includes('با تغییر تصویر اصلی محصول، پیام تازه ارسال و سپس پیام قبلی حذف شود') && channelText.includes('رفتار محصولات غیرمنتشرشده'));
         const editLinkExists = await browser.evaluate("!!document.querySelector('a[href*=\"page=wctbp-channels&edit=1\"]')");
         check('channel edit link exists', editLinkExists);
         await browser.evaluate("document.querySelector('a[href*=\"page=wctbp-channels&edit=1\"]').click()");
@@ -298,6 +304,7 @@ try {
         await browser.waitForReady();
         const editText = await bodyText();
         check('channel edit page shows connection test and status', editText.includes('تست اتصال واقعی') && editText.includes('آخرین وضعیت اتصال'));
+        check('channel edit page shows v1.3.0 policies', editText.includes('با تغییر تصویر اصلی محصول، پیام تازه ارسال و سپس پیام قبلی حذف شود') && editText.includes('رفتار محصولات غیرمنتشرشده'));
         const editTokenValue = await browser.evaluate("document.querySelector('#wctbp-token').value");
         check('edit channel token field is empty', editTokenValue === '');
         check('edit channel delete is isolated in its own box', editText.includes('حذف کانال'));
@@ -338,7 +345,7 @@ try {
             'حذف داده هنگام حذف افزونه',
             'پشتیبان‌گیری و بازگردانی',
         ], '13-settings');
-        check('settings shows plugin 1.2.0 and DB schema 1.1.0', settings.text.includes('1.2.0') && settings.text.includes('1.1.0'));
+        check('settings shows plugin 1.3.0 and DB schema 1.2.0', settings.text.includes('1.3.0') && settings.text.includes('1.2.0'));
         const migration = await assertPage('wctbp-migration', [
             'مهاجرت و عیب‌یابی',
             'تشخیص محیط',

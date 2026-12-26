@@ -156,9 +156,47 @@ final class PublishingTest extends IntegrationTestCase
         $this->assertSame(Publisher::render($productId, 0, $dest['id'])['fingerprint'], $newState->last_fingerprint);
     }
 
-    public function testMediaChangeTriggersSafeResyncDeleteThenSendAndOutOfStockLabel(): void
+    public function testMediaKindChangeWithoutPolicyNeedsActionAndPreservesMessage(): void
     {
         $dest = $this->makeDestination('telegram');
+        $productId = $this->makeProduct(['name' => 'کالای دارای عکس', 'price' => '50000', 'regular_price' => '60000']);
+        $this->http->when('sendMessage', HttpMock::ok(['message_id' => 601]));
+        Queue::processJob($this->assertQueued(Publisher::sync($productId, 0, $dest['id'], 'manual', 0, true)));
+        $this->assertSame('text', $this->state($dest['id'], $productId)->remote_kind);
+
+        $attachmentId = $this->makeAttachment('image/jpeg', 'product.jpg');
+        $product = wc_get_product($productId);
+        $product->set_image_id($attachmentId);
+        $product->save();
+
+        $queued = Publisher::sync($productId, 0, $dest['id'], 'product_change', 0, true);
+        $jobId = $this->assertQueued($queued);
+        $this->assertSame('edit', $queued['operation']);
+        Queue::processJob($jobId);
+
+        $job = $this->job($jobId);
+        $this->assertSame('needs_review', $job->status);
+        $this->assertSame('media_change_unsupported', $job->result_code);
+        $this->assertSame(0, $this->http->count('sendPhoto'), 'text to photo must not send a duplicate without policy');
+        $this->assertSame(0, $this->http->count('deleteMessage'), 'old message must be preserved on unsupported media change');
+        $this->assertSame(1, $this->http->count('sendMessage'));
+
+        $state = $this->state($dest['id'], $productId);
+        $this->assertSame('needs_action', $state->state);
+        $this->assertSame('601', $state->remote_message_id);
+        $this->assertSame('text', $state->remote_kind);
+        $this->assertSame('media_change_requires_republish', $state->needs_action_reason);
+        $this->assertStringContainsString('سیاست', (string) $state->last_error);
+
+        // Automatic sync stays blocked while needs_action is pending.
+        $auto = Publisher::sync($productId, 0, $dest['id'], 'product_change', 0, false);
+        $this->assertTrue($auto['skipped'] ?? false);
+        $this->assertSame('needs_action', $auto['reason'] ?? '');
+    }
+
+    public function testMediaChangeWithRepublishPolicySendsNewFirstDeletesOldThenOutOfStockLabel(): void
+    {
+        $dest = $this->makeDestination('telegram', ['republish_on_media_change' => true]);
         $productId = $this->makeProduct(['name' => 'کالای دارای عکس', 'price' => '50000', 'regular_price' => '60000']);
         $this->http->when('sendMessage', HttpMock::ok(['message_id' => 601]));
         $first = $this->assertQueued(Publisher::sync($productId, 0, $dest['id'], 'manual', 0, true));
@@ -170,15 +208,16 @@ final class PublishingTest extends IntegrationTestCase
         $product->set_image_id($attachmentId);
         $product->save();
 
-        $this->http->when('deleteMessage', HttpMock::ok(true));
+        $this->http->reset();
         $this->http->when('sendPhoto', HttpMock::ok(['message_id' => 701]));
+        $this->http->when('deleteMessage', HttpMock::ok(true));
         $queued = Publisher::sync($productId, 0, $dest['id'], 'product_change', 0, true);
         $jobId = $this->assertQueued($queued);
-        $this->assertSame('resync', $queued['operation']);
+        $this->assertSame('edit', $queued['operation']);
         Queue::processJob($jobId);
 
         $methods = array_column($this->http->requests, 'method');
-        $this->assertSame(['sendMessage', 'deleteMessage', 'sendPhoto'], $methods);
+        $this->assertSame(['sendPhoto', 'deleteMessage'], $methods, 'new message must be sent before deleting the old one');
         $deleteBody = $this->http->calls('deleteMessage')[0]['body'];
         $this->assertSame('601', $deleteBody['message_id']);
         $photoBody = $this->http->calls('sendPhoto')[0]['body'];
@@ -190,11 +229,17 @@ final class PublishingTest extends IntegrationTestCase
         $this->assertSame(Publisher::render($productId, 0, $dest['id'])['link'], json_decode((string) $photoBody['reply_markup'], true)['inline_keyboard'][0][0]['url']);
         $this->assertStringNotContainsString('http', Message::visibleText((string) $photoBody['caption'], 'telegram'));
 
+        $job = $this->job($jobId);
+        $this->assertSame('success', $job->status);
+        $this->assertSame('resent', $job->result_code);
+        $this->assertNotEmpty((string) $job->operation_id);
+
         $state = $this->state($dest['id'], $productId);
         $this->assertSame('published', $state->state);
         $this->assertSame('701', $state->remote_message_id);
         $this->assertSame('photo', $state->remote_kind);
         $this->assertStringStartsWith('photo|', $state->remote_media_identity);
+        $this->assertSame('', (string) $state->previous_remote_message_id);
 
         // Out of stock with label policy edits the existing photo caption with a clear label.
         $product = wc_get_product($productId);
@@ -206,12 +251,121 @@ final class PublishingTest extends IntegrationTestCase
         Queue::processJob($labelJob);
         $editCaption = $this->http->calls('editMessageCaption')[0]['body'];
         $caption = $editCaption['caption'];
+        $this->assertSame('701', $editCaption['message_id']);
         $this->assertStringContainsString('ناموجود', $caption);
         $this->assertSame('HTML', $editCaption['parse_mode']);
         $this->assertStringNotContainsString('<a href="', $caption);
         $this->assertSame(Publisher::render($productId, 0, $dest['id'])['link'], json_decode((string) $editCaption['reply_markup'], true)['inline_keyboard'][0][0]['url']);
         $this->assertStringNotContainsString('http', Message::visibleText((string) $caption, 'telegram'));
         $this->assertSame('success', $this->job($labelJob)->status);
+        $this->assertSame(1, $this->http->count('sendPhoto'), 'out-of-stock label change must not send another photo');
+        $this->assertSame(1, $this->http->count('deleteMessage'));
+    }
+
+    public function testTelegramPhotoToPhotoMediaChangeUsesEditMessageMedia(): void
+    {
+        $dest = $this->makeDestination('telegram');
+        $firstImage = $this->makeAttachment('image/jpeg', 'first.jpg');
+        $productId = $this->makeProduct(['name' => 'کالای تعویض عکس', 'price' => '51000', 'regular_price' => '51000', 'image_id' => $firstImage]);
+        $this->http->when('sendPhoto', HttpMock::ok(['message_id' => 611]));
+        Queue::processJob($this->assertQueued(Publisher::sync($productId, 0, $dest['id'], 'manual', 0, true)));
+        $initial = $this->state($dest['id'], $productId);
+        $this->assertSame('photo', $initial->remote_kind);
+        $this->assertSame('611', $initial->remote_message_id);
+        $firstIdentity = (string) $initial->remote_media_identity;
+
+        $secondImage = $this->makeAttachment('image/jpeg', 'second.jpg');
+        $product = wc_get_product($productId);
+        $product->set_image_id($secondImage);
+        $product->save();
+
+        $this->http->reset();
+        $this->http->when('editMessageMedia', HttpMock::ok(['message_id' => 611]));
+        $queued = Publisher::sync($productId, 0, $dest['id'], 'product_change', 0, true);
+        $jobId = $this->assertQueued($queued);
+        $this->assertSame('edit', $queued['operation']);
+        Queue::processJob($jobId);
+
+        $job = $this->job($jobId);
+        $this->assertSame('success', $job->status);
+        $this->assertSame('edited_media', $job->result_code);
+        $this->assertSame(0, $this->http->count('sendPhoto'));
+        $this->assertSame(0, $this->http->count('deleteMessage'));
+        $edit = $this->http->calls('editMessageMedia');
+        $this->assertCount(1, $edit);
+        $this->assertSame('611', $edit[0]['body']['message_id']);
+        $this->assertSame($dest['chat_id'], $edit[0]['body']['chat_id']);
+        $media = json_decode((string) $edit[0]['body']['media'], true);
+        $this->assertIsArray($media);
+        $this->assertSame('photo', $media['type']);
+        $this->assertStringContainsString('second.jpg', (string) $media['media']);
+        $this->assertSame('HTML', $media['parse_mode']);
+        $this->assertStringContainsString('کالای تعویض عکس', (string) $media['caption']);
+        $this->assertStringNotContainsString('<a href="', (string) $media['caption']);
+        $this->assertSame(Publisher::render($productId, 0, $dest['id'])['link'], json_decode((string) $edit[0]['body']['reply_markup'], true)['inline_keyboard'][0][0]['url']);
+
+        $state = $this->state($dest['id'], $productId);
+        $this->assertSame('published', $state->state);
+        $this->assertSame('611', $state->remote_message_id);
+        $this->assertSame('photo', $state->remote_kind);
+        $this->assertNotSame($firstIdentity, (string) $state->remote_media_identity);
+        $this->assertSame(Publisher::render($productId, 0, $dest['id'])['fingerprint'], $state->last_fingerprint);
+    }
+
+    public function testBaleMediaChangeDoesNotPretendEditMediaAndUsesPolicyWhenEnabled(): void
+    {
+        $dest = $this->makeDestination('bale');
+        $firstImage = $this->makeAttachment('image/jpeg', 'bale-first.jpg');
+        $productId = $this->makeProduct(['name' => 'کالای بله عکس', 'price' => '52000', 'regular_price' => '52000', 'image_id' => $firstImage]);
+        $this->http->when('sendPhoto', HttpMock::ok(['message_id' => 621]));
+        Queue::processJob($this->assertQueued(Publisher::sync($productId, 0, $dest['id'], 'manual', 0, true)));
+
+        $secondImage = $this->makeAttachment('image/jpeg', 'bale-second.jpg');
+        $product = wc_get_product($productId);
+        $product->set_image_id($secondImage);
+        $product->save();
+
+        $this->http->reset();
+        $jobId = $this->assertQueued(Publisher::sync($productId, 0, $dest['id'], 'product_change', 0, true));
+        Queue::processJob($jobId);
+
+        $job = $this->job($jobId);
+        $this->assertSame('needs_review', $job->status);
+        $this->assertSame('media_change_unsupported', $job->result_code);
+        $this->assertSame(0, $this->http->count('editMessageMedia'), 'Bale does not support editMessageMedia');
+        $this->assertSame(0, $this->http->count('sendPhoto'));
+        $this->assertSame(0, $this->http->count('deleteMessage'));
+        $state = $this->state($dest['id'], $productId);
+        $this->assertSame('needs_action', $state->state);
+        $this->assertSame('621', $state->remote_message_id);
+        $this->assertSame('photo', $state->remote_kind);
+        $this->assertStringContainsString('پشتیبانی نمی‌کند', (string) $state->last_error);
+
+        // Enabling the per-destination policy switches to safe send-first/delete-old.
+        $destObj = Destinations::get($dest['id']);
+        $saved = Destinations::save([
+            'id' => $dest['id'],
+            'provider' => 'bale',
+            'label' => (string) $destObj->label,
+            'chat_id' => (string) $destObj->chat_id,
+            'token' => $dest['token'],
+            'is_active' => true,
+            'auto_publish_new' => false,
+            'out_of_stock_action' => 'label',
+            'default_template_id' => 0,
+            'republish_on_media_change' => true,
+            'non_publish_action' => 'delete',
+        ]);
+        $this->assertTrue($saved['ok'] ?? false);
+        $this->http->when('sendPhoto', HttpMock::ok(['message_id' => 622]));
+        $this->http->when('deleteMessage', HttpMock::ok(true));
+        $republishJob = $this->assertQueued(Publisher::sync($productId, 0, $dest['id'], 'product_change', 0, true));
+        Queue::processJob($republishJob);
+        $this->assertSame(['sendPhoto', 'deleteMessage'], array_column($this->http->requests, 'method'));
+        $this->assertSame('621', $this->http->calls('deleteMessage')[0]['body']['message_id']);
+        $after = $this->state($dest['id'], $productId);
+        $this->assertSame('published', $after->state);
+        $this->assertSame('622', $after->remote_message_id);
     }
 
     public function testOutOfStockDeleteRemovesMessageAndPublishesAgainWhenRestored(): void
@@ -466,7 +620,7 @@ final class PublishingTest extends IntegrationTestCase
         $this->assertArrayNotHasKey('parse_mode', $videoCalls[1]['body']);
     }
 
-    public function testResyncAmbiguousSendAfterDeleteClearsRemoteIdAndNeverAutoResends(): void
+    public function testResyncAmbiguousSendPreservesOldMessageAndNeverAutoResends(): void
     {
         $dest = $this->makeDestination('telegram');
         $productId = $this->makeProduct(['name' => 'کالای ارسال نامشخص پس از حذف', 'price' => '52000']);
@@ -479,33 +633,42 @@ final class PublishingTest extends IntegrationTestCase
         $product->set_image_id($attachmentId);
         $product->save();
 
-        $this->http->when('deleteMessage', HttpMock::ok(true));
+        $this->http->reset();
         $this->http->when('sendPhoto', HttpMock::timeout());
-        $jobId = $this->assertQueued(Publisher::sync($productId, 0, $dest['id'], 'product_change', 0, true));
+        $resync = Publisher::resync($productId, 0, $dest['id']);
+        $jobId = $this->assertQueued($resync);
         $this->assertSame('resync', $this->job($jobId)->operation);
+        $operationId = (string) $this->job($jobId)->operation_id;
+        $this->assertMatchesRegularExpression('/^op_[0-9a-f]{32}$/', $operationId);
         Queue::processJob($jobId);
 
         $job = $this->job($jobId);
         $this->assertSame('unknown', $job->status);
         $this->assertSame('unknown_transport', $job->result_code);
         $this->assertSame(1, (int) $job->attempts);
-        $this->assertSame(1, $this->http->count('deleteMessage'));
+        $this->assertSame(0, $this->http->count('deleteMessage'), 'send-first flow must not delete before a confirmed new send');
         $this->assertSame(1, $this->http->count('sendPhoto'));
         $state = $this->state($dest['id'], $productId);
         $this->assertSame('unknown', $state->state);
-        $this->assertSame('', $state->remote_message_id, 'deleted remote id must be cleared before ambiguous resend');
-        $this->assertSame('', $state->remote_kind);
-        $this->assertSame('', $state->remote_media_identity);
+        $this->assertSame('601', $state->remote_message_id, 'old remote message must be preserved when the new send is ambiguous');
+        $this->assertSame('text', $state->remote_kind);
         $this->assertNotEmpty($state->last_error);
 
         // Re-running the finished unknown job must never trigger another delete or send.
         Queue::processJob($jobId);
-        $this->assertSame(1, $this->http->count('deleteMessage'));
+        $this->assertSame(0, $this->http->count('deleteMessage'));
         $this->assertSame(1, $this->http->count('sendPhoto'));
         $this->assertSame('unknown', $this->job($jobId)->status);
+
+        // Automatic sync stays blocked; manual sync is refused too (explicit resync is the confirmed path).
+        $auto = Publisher::sync($productId, 0, $dest['id'], 'product_change', 0, false);
+        $this->assertSame('unknown', $auto['reason'] ?? '');
+        $manual = Publisher::sync($productId, 0, $dest['id'], 'manual_retry', 0, true);
+        $this->assertFalse($manual['ok'] ?? true);
+        $this->assertStringContainsString('نامشخص', (string) ($manual['error'] ?? ''));
     }
 
-    public function testResyncRetryableSendAfterDeletePersistsClearedRemoteIdAndSendsOnceOnRetry(): void
+    public function testResyncRetryableSendKeepsOldMessageAndDeletesOnlyAfterRetrySucceeds(): void
     {
         global $wpdb;
         $dest = $this->makeDestination('telegram');
@@ -518,23 +681,24 @@ final class PublishingTest extends IntegrationTestCase
         $product->set_image_id($attachmentId);
         $product->save();
 
-        $this->http->when('deleteMessage', HttpMock::ok(true));
+        $this->http->reset();
         $this->http->when('sendPhoto', HttpMock::rateLimited(5));
         $this->http->when('sendPhoto', HttpMock::ok(['message_id' => 702]));
-        $jobId = $this->assertQueued(Publisher::sync($productId, 0, $dest['id'], 'product_change', 0, true));
+        $this->http->when('deleteMessage', HttpMock::ok(true));
+        $jobId = $this->assertQueued(Publisher::resync($productId, 0, $dest['id']));
         Queue::processJob($jobId);
 
         $retry = $this->job($jobId);
         $this->assertSame('pending', $retry->status);
         $this->assertSame('rate_limited', $retry->result_code);
         $this->assertSame(1, (int) $retry->attempts);
-        $this->assertSame(1, $this->http->count('deleteMessage'));
+        $this->assertSame(0, $this->http->count('deleteMessage'));
         $this->assertSame(1, $this->http->count('sendPhoto'));
         $state = $this->state($dest['id'], $productId);
-        $this->assertSame('pending', $state->state);
-        $this->assertSame('', $state->remote_message_id, 'persisted state must not keep the already deleted id');
-        $this->assertSame('', $state->remote_kind);
-        $this->assertSame('', $state->remote_media_identity);
+        $this->assertSame('published', $state->state);
+        $this->assertSame('602', $state->remote_message_id, 'rate-limited retry keeps pointing at the old message');
+        $this->assertSame('text', $state->remote_kind);
+        $this->assertStringContainsString('retry after', strtolower((string) $state->last_error));
 
         $wpdb->update(
             \WCTBP\Plugin::table('jobs'),
@@ -547,17 +711,20 @@ final class PublishingTest extends IntegrationTestCase
         $done = $this->job($jobId);
         $this->assertSame('success', $done->status);
         $this->assertSame(2, (int) $done->attempts);
-        $this->assertSame(1, $this->http->count('deleteMessage'), 'retry must not delete an already deleted message');
+        $this->assertSame('resent', $done->result_code);
+        $this->assertSame(1, $this->http->count('deleteMessage'), 'old message is deleted once after the successful send');
+        $this->assertSame('602', $this->http->calls('deleteMessage')[0]['body']['message_id']);
         $this->assertSame(2, $this->http->count('sendPhoto'), 'one rate-limited attempt + one successful send');
         $final = $this->state($dest['id'], $productId);
         $this->assertSame('published', $final->state);
         $this->assertSame('702', $final->remote_message_id);
         $this->assertSame('photo', $final->remote_kind);
         $this->assertStringStartsWith('photo|', $final->remote_media_identity);
-        $this->assertStringNotContainsString('602', (string) wp_json_encode($final));
+        $this->assertNull($final->last_error);
+        $this->assertStringNotContainsString('602', (string) $final->last_error);
     }
 
-    public function testResyncDefinitiveSendFailureAfterDeleteClearsRemoteIdAndMarksFailed(): void
+    public function testResyncDefinitiveSendRejectionPreservesOldMessageAndNeedsAction(): void
     {
         $dest = $this->makeDestination('telegram');
         $productId = $this->makeProduct(['name' => 'کالای رد ارسال پس از حذف', 'price' => '54000']);
@@ -569,27 +736,29 @@ final class PublishingTest extends IntegrationTestCase
         $product->set_image_id($attachmentId);
         $product->save();
 
-        $this->http->when('deleteMessage', HttpMock::ok(true));
+        $this->http->reset();
         $this->http->when('sendPhoto', HttpMock::apiError(400, 'Bad Request: wrong file identifier', 200));
-        $jobId = $this->assertQueued(Publisher::sync($productId, 0, $dest['id'], 'product_change', 0, true));
+        $jobId = $this->assertQueued(Publisher::resync($productId, 0, $dest['id']));
         Queue::processJob($jobId);
 
         $job = $this->job($jobId);
-        $this->assertSame('failed', $job->status);
+        $this->assertSame('needs_review', $job->status);
         $this->assertSame('api_rejected', $job->result_code);
         $state = $this->state($dest['id'], $productId);
-        $this->assertSame('failed', $state->state);
-        $this->assertSame('', $state->remote_message_id);
-        $this->assertSame('', $state->remote_kind);
+        $this->assertSame('needs_action', $state->state);
+        $this->assertSame('603', $state->remote_message_id, 'definitive send rejection must leave the old message untouched');
+        $this->assertSame('text', $state->remote_kind);
+        $this->assertSame('republish_send_rejected', $state->needs_action_reason);
         $this->assertStringContainsString('wrong file identifier', (string) $state->last_error);
-        $this->assertSame(1, $this->http->count('deleteMessage'));
+        $this->assertSame(0, $this->http->count('deleteMessage'));
         $this->assertSame(1, $this->http->count('sendPhoto'));
+        $this->assertContains('job_needs_action', array_map(static fn ($e): string => (string) $e->event, Events::recent(15, $dest['id'])));
     }
 
-    public function testResyncAmbiguousDeleteFailurePreservesRemoteIdAndDoesNotSend(): void
+    public function testResyncDeleteFailureAfterNewSendRecordsBothIdsAndNeverRetries(): void
     {
         $dest = $this->makeDestination('telegram');
-        $productId = $this->makeProduct(['name' => 'کالای حذف نامشخص', 'price' => '55000']);
+        $productId = $this->makeProduct(['name' => 'کالای حذف ناموفق', 'price' => '55000']);
         $this->http->when('sendMessage', HttpMock::ok(['message_id' => 604]));
         Queue::processJob($this->assertQueued(Publisher::sync($productId, 0, $dest['id'], 'manual', 0, true)));
 
@@ -598,18 +767,65 @@ final class PublishingTest extends IntegrationTestCase
         $product->set_image_id($attachmentId);
         $product->save();
 
+        $this->http->reset();
+        $this->http->when('sendPhoto', HttpMock::ok(['message_id' => 704]));
         $this->http->when('deleteMessage', HttpMock::timeout());
+        $jobId = $this->assertQueued(Publisher::resync($productId, 0, $dest['id']));
+        $operationId = (string) $this->job($jobId)->operation_id;
+        Queue::processJob($jobId);
+
+        $job = $this->job($jobId);
+        $this->assertSame('success', $job->status);
+        $this->assertSame('resent_delete_failed', $job->result_code);
+        $this->assertNotEmpty($job->operation_id);
+        $state = $this->state($dest['id'], $productId);
+        $this->assertSame('published', $state->state);
+        $this->assertSame('704', $state->remote_message_id, 'new message stays current even when deleting the old one fails');
+        $this->assertSame('photo', $state->remote_kind);
+        $this->assertSame('604', $state->previous_remote_message_id, 'old message id must be recorded for manual cleanup');
+        $this->assertSame($operationId, $state->previous_operation_id);
+        $this->assertSame('old_message_delete_failed', $state->needs_action_reason);
+        $this->assertStringContainsString('704', (string) $state->last_error);
+        $this->assertStringContainsString('604', (string) $state->last_error);
+        $this->assertSame(['sendPhoto', 'deleteMessage'], array_column($this->http->requests, 'method'));
+        $this->assertContains('republish_delete_failed', array_map(static fn ($e): string => (string) $e->event, Events::recent(15, $dest['id'])));
+
+        // A finished job never re-runs, and automatic sync must not resend new duplicates.
+        Queue::processJob($jobId);
+        $this->assertSame(1, $this->http->count('sendPhoto'));
+        $this->assertSame(1, $this->http->count('deleteMessage'));
+        $this->assertSame('704', $this->state($dest['id'], $productId)->remote_message_id);
+    }
+
+    public function testRepublishPolicyDeleteFailureRecordsBothIds(): void
+    {
+        $dest = $this->makeDestination('telegram', ['republish_on_media_change' => true]);
+        $productId = $this->makeProduct(['name' => 'کالای سیاست انتشار مجدد', 'price' => '56000']);
+        $this->http->when('sendMessage', HttpMock::ok(['message_id' => 605]));
+        Queue::processJob($this->assertQueued(Publisher::sync($productId, 0, $dest['id'], 'manual', 0, true)));
+
+        $attachmentId = $this->makeAttachment('image/jpeg', 'policy-delete-fail.jpg');
+        $product = wc_get_product($productId);
+        $product->set_image_id($attachmentId);
+        $product->save();
+
+        $this->http->reset();
+        $this->http->when('sendPhoto', HttpMock::ok(['message_id' => 705]));
+        $this->http->when('deleteMessage', HttpMock::apiError(400, 'Bad Request: message can\'t be deleted', 200));
         $jobId = $this->assertQueued(Publisher::sync($productId, 0, $dest['id'], 'product_change', 0, true));
         Queue::processJob($jobId);
 
         $job = $this->job($jobId);
-        $this->assertSame('unknown', $job->status);
-        $this->assertSame('unknown_transport', $job->result_code);
-        $this->assertSame('unknown', $this->state($dest['id'], $productId)->state);
-        $this->assertSame('604', $this->state($dest['id'], $productId)->remote_message_id, 'ambiguous delete must keep the last known remote id');
-        $this->assertSame('text', $this->state($dest['id'], $productId)->remote_kind);
-        $this->assertSame(1, $this->http->count('deleteMessage'));
-        $this->assertSame(0, $this->http->count('sendPhoto'), 'must never send a new message while delete outcome is ambiguous');
+        $this->assertSame('success', $job->status);
+        $this->assertSame('resent_delete_failed', $job->result_code);
+        $state = $this->state($dest['id'], $productId);
+        $this->assertSame('published', $state->state);
+        $this->assertSame('705', $state->remote_message_id);
+        $this->assertSame('605', $state->previous_remote_message_id);
+        $this->assertSame((string) $job->operation_id, $state->previous_operation_id);
+        $this->assertNotEmpty($state->previous_operation_id);
+        $this->assertSame('old_message_delete_failed', $state->needs_action_reason);
+        $this->assertSame(['sendPhoto', 'deleteMessage'], array_column($this->http->requests, 'method'));
     }
 
     private function makeAttachment(string $mime, string $filename): int

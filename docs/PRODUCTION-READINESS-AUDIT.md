@@ -1,228 +1,152 @@
-# Production Readiness Audit — WooCommerce Telegram & Bale Publisher v1.2.0
+# ممیزی آمادگی انتشار — ووکامرس تلگرام و بله پابلیشر نسخه ۱.۳.۰
 
-Date: 2026-12-25
+تاریخ: ۲۰۲۶-۱۲-۲۶
 
-Audited base: `v1.1.0` (`984969dd69744f3ba508e43b502963e537e7b41e` — merged PR #3)
+مبنا: `4b90792` روی شاخه `main` (نسخه ۱.۲.۰)؛ شاخه کاری: `feat/v1.3.0-sync-reliability`.
 
-Target release: `v1.2.0` — branch `feat/v1.2.0-commercial-ux`
+## ۱) دامنه و روش
 
-Previous audit: `docs/PRODUCTION-READINESS-AUDIT.md` at v1.1.0 (7 findings at the time: 0 P0, 2 P1, 3 P2, 2 P3 — all fixed in 1.1.0).
+ممیزی کامل کد اجرایی افزونه (PHP شامل `includes/*.php`، فایل اصلی و `uninstall.php`؛ دارایی‌های پنل `assets/admin.css` و `assets/admin.js`)، شِمای پایگاه‌داده و مهاجرت‌ها، صف و تطبیق‌دهنده، تست‌های واحد/یکپارچه/وضعیت‌دار، آزمون مرورگر واقعی، POT، ساخت بسته، گردش‌کارهای CI/Release و مستندات فارسی خریدار انجام شد.
 
-## 1. Scope and method
+روش: بازبینی دستی هم‌زمان با اجرای واقعی روی PHP 8.5.14، وردپرس 7.2، ووکامرس 11.3.2 و MariaDB 13.1.2؛ نصب محلی «جنگل» با داده‌های واقعی نسخه ۱.۲.۰ به‌صورت درجا ارتقا یافت و پشتیبان کامل پیش از تغییر گرفته شد (`runtime/jungle-pre-mission-20261226-v130/`). قراردادهای تلگرام و بله جداگانه با مستندات رسمی API هر دو سرویس تطبیق داده شد؛ رفتار تلگرام به بله تعمیم داده نشد.
 
-Full commercial-readiness audit and upgrade of the repository: runtime PHP (`woo-telegram-bale-publisher.php`, `uninstall.php`, `includes/*.php`), admin JavaScript/CSS (`assets/`), SQL/schema (`Install`, migrations), PHPUnit unit/integration/stateful suites, test bootstrap/mocks, browser E2E script, Composer/PHPCS config, build/POT scripts, GitHub Actions workflows, readme/docs and release metadata.
+## ۲) خلاصه یافته‌ها
 
-Manual review was combined with executable checks on PHP 8.5.14 CLI, WordPress 7.2, WooCommerce 11.3.2, MariaDB 13.1.2, PHPUnit 10.5.67, Chromium 159.0.8154.107 headless, using disposable WordPress + database installations and a real local WordPress site (`http://127.0.0.1:8098`) with the v1.1.0 production data set upgraded in place to v1.2.0. Provider behavior was checked against the official Telegram Bot API documentation and the official Bale documentation (`https://docs.bale.ai/`) separately; Telegram behavior was never assumed for Bale.
-
-The audit also covered the mission requirements: commercial Persian RTL UX/UI redesign, 4-section main navigation + advanced tools with legacy slugs preserved, products working center (search/filter/variation/preview/publish/bulk), single primary purchase path, variation consistency, inactive-channel blocking, stepwise channel setup, template chips/live preview/restore behavior, Persian queue/history labels, 1.1.0→1.2.0 data-preserving upgrade, comprehensive automated + real-browser tests, documentation and release assets.
-
-### Severity scale
-
-* **P0** — Critical: exploitable security issue, unrecoverable data loss, or remote compromise.
-* **P1** — High: core correctness/data-integrity/security failure in publishing, media, links, credentials or recovery.
-* **P2** — Medium: compatibility failure, provider-contract mismatch, markup/escaping failure, disclosure risk, release-process or core UX workflow gap.
-* **P3** — Low: documentation drift, observability/UX clarity, low-frequency hardening.
-
-## 2. Findings summary
-
-| Severity | Found | Fixed | Accepted / residual |
+| شدت | یافته | رفع‌شده | باقی‌مانده |
 |---|---:|---:|---:|
-| P0 | 0 | 0 | 0 |
-| P1 | 2 | 2 | 0 |
-| P2 | 5 | 5 | 0 |
-| P3 | 2 | 2 | 0 |
-| **Total** | **9** | **9** | **0** |
+| P0 (بحرانی) | 0 | 0 | 0 |
+| P1 (بالا) | 4 | 4 | 0 |
+| P2 (متوسط) | 7 | 7 | 0 |
+| P3 (پایین) | 2 | 2 | 0 |
+| **جمع** | **13** | **13** | **0** |
 
-All 9 findings are fixed in `v1.2.0` and covered by automated and/or real-browser verification. Live Telegram/Bale delivery remains **NOT TESTED** in this mission (no authorized private destination/credentials); the public channel was never messaged (see §8).
+همه ۱۳ یافته کدی در ۱.۳.۰ رفع و با آزمون خودکار/مرورگر واقعی پوشش داده شده‌اند. تنها شکاف باقی‌مانده **محیطی/تأییدی** است: آزمون ارسال واقعی به API تلگرام و بله به دلیل نبود مقصد خصوصی تحت کنترل مدیر **BLOCKED** است (بخش ۵). در اجرای آزمون‌ها هیچ پیام واقعی ارسال یا ویرایش نشد؛ سه حذف ناخواسته در نخستین تطبیق ارتقا پیش از اصلاح رخ داد که در F-13-13 ثبت و کد آن اصلاح شد.
 
-## 3. Findings and fixes
+## ۳) یافته‌ها و رفع‌ها
 
-### F-01 — P1 — Duplicate purchase path: default templates forced `{link}` and captions appended a text link even when a button was sent
+### F-13-01 — P1 — اثر انگشت ناقص و همگام‌سازی ناسازگار/تکراری
 
-* **Where:** `includes/class-templates.php` — `defaults()`, `renderForProduct()`, `success()`; `includes/class-provider.php` — `send()`, `edit()`; `includes/class-publisher.php` — `deliverJob()`.
-* **Behavior/risk:** v1.1.0 built-in templates ended with `🔗 {link}` while the inline keyboard button was also attached, producing **two** purchase paths (a body link plus a button). Custom captions without a link always appended `🔗 <a...>` even when the provider could show a button, and there was no safe fallback if a provider rejected `reply_markup`.
-* **Scenario:** Publishing any product with the default template showed «مشاهده محصول» link in the body **and** the «مشاهده محصول و ثبت سفارش» button. Users could click two different CTAs; custom captions were even more cluttered.
-* **Fix:** `Templates::renderForProduct()` now implements one explicit rule:
-  * Provider supports `inline_url` (Telegram and Bale) and template/caption has no `{link}` and no literal product URL → `path=button`, `button_url` set, no anchor in the body.
-  * Template/caption explicitly contains `{link}` or a literal product URL → `path=text`, exactly one short anchor, no redundant button.
-  * Provider without button support (or forced text fallback) → `path=text`, one short anchor appended if absent.
-  * New concise defaults (`standard`, `sale`, `short`) use `{price_block}` and `{cta}` and omit `{link}`.
-  * If the provider definitively rejects a button (`reply_markup`/inline keyboard/button error), `Provider::send()` and `edit()` remove `reply_markup` and retry once with the server-rendered placeholder-free `fallback_text` (`Templates::renderForProduct(..., forceTextLink: true)`), preserving a single short text link. Ambiguous/retryable failures never trigger this retry.
-* **Tests:** `TemplatesTest::testDefaultTemplatesUseSinglePurchasePathPlaceholders`; `LinkMediaTest` updated single-path assertions; `Release120Test::testButtonRejectedFallsBackToSingleTextLinkOnSendAndEdit`, `testEndToEndPublishRetriesWithoutButtonAfterDefinitiveButtonRejection`, `testPreviewPreservesVariationAndDestinationAndRendersVisualBubble`, `testTemplatePreviewAjaxIsGuardedAndUsesExactRenderer`; browser check that the button path has zero anchors in the message body.
+* **محل:** `includes/class-publisher.php`، `includes/class-states.php`، `includes/class-templates.php`، `includes/class-reconciler.php`.
+* **ریسک:** اثر انگشت نسخه قبل نشانی نهایی دکمه و بخشی از ورودی‌های مؤثر (وضعیت دکمه/تخفیف/رسانه/قالب مؤثر/تنظیمات مؤثر) را پوشش نمی‌داد؛ تغییر عنوان، توضیح، قیمت، تخفیف، موجودی، لینک یا قالب می‌توانست پیام تکراری بسازد یا تغییر را از دست بدهد.
+* **رفع:** اثر انگشت نسخه ۳ تمام ورودی‌های مؤثر بر خروجی را به‌صورت قطعی در بر می‌گیرد: عنوان، توضیحات، قیمت عادی/تخفیف، وضعیت تخفیف، موجودی/وضعیت، تصویر اصلی، حالت رسانه، متن نهایی، نشانی نهایی دکمه، وضعیت دکمه، قالب مؤثر و تنظیمات مؤثر. اثر انگشت محصول‌محور `product_fingerprint` برای تشخیص تغییرات جامانده محصول افزوده شد. تغییرات محتوایی/قیمت/موجودی/لینک/قالب همان پیام موجود را ویرایش می‌کنند و پیام تازه نمی‌سازند.
+* **آزمون:** `V130Test::testFingerprintV3CoversButtonTemplateSettingsAndProductFields`، `testReconcilerBaselinesDriftLockContentionAndSkipsAmbiguousStates` و تست‌های همگام‌سازی/ویرایش یکپارچه.
 
-### F-02 — P1 — Variation selection and content could be lost or inconsistent across preview, personalization and publishing
+### F-13-02 — P1 — تغییر تصویر/رسانه بدون مسیر ایمن و ادعای نادرست قابلیت در بله
 
-* **Where:** `includes/class-admin.php` — `handlePreview()` redirect; `includes/class-admin-products.php` — preview form, state matrix, bulk validation; `includes/class-templates.php` — `values()`.
-* **Behavior/risk:** After previewing a variation, the redirect dropped `var_id`, the preview form did not preselect the requested variation, back links after actions lost the variation, and bulk/action paths did not explicitly reject a variable parent without an explicit variation. Variation attributes arriving as `attribute_<name>` could produce wrong labels, and raw attribute meta was not used as fallback.
-* **Scenario:** Open variation #354, preview → page returns to parent without selecting #354; bulk operations could target a variable parent (`pid:0`) and fail later deep in the queue instead of being rejected clearly. Template rendering of variation attributes could be empty/inconsistent.
-* **Fix:** Preview redirect now carries `product_id`, `var_id` and `destination_id`; the preview target select is preselected; preprocessing/back links preserve the variation; preview bubble has a one-click publish action for that exact product/variation/channel; bulk pairs are validated (`variable parent:0` rejected, variation must belong to the parent) and invalid entries are counted/reported; `Templates::values()` strips `attribute_` prefixes, falls back to raw variation meta, resolves taxonomy values by slug or ID, and exposes both `attribute:<name>` and `attribute:attribute_<name>` tokens; default templates no longer need `{attributes}` (titles already include variation info) while custom templates remain compatible.
-* **Tests:** `LinkMediaTest::testVariableProductVariationInheritsParentImageAndPublishesOwnPrice`; `Release120Test::testPreviewPreservesVariationAndDestinationAndRendersVisualBubble`, `testSearchSupportsNameSkuNumericIdVariationSkuAndVariationAttribute`, `testBulkActionSupportsVariationsRejectsInvalidPairsAndRequiresConfirmationForDestructive`; browser variation selection + preview preservation checks.
+* **محل:** `includes/class-provider.php`، `includes/class-telegram-provider.php`، `includes/class-bale-provider.php`، `includes/class-publisher.php`، `class-destinations.php`، `class-admin-destinations.php`.
+* **ریسک:** API بله طبق مستندات رسمی `editMessageMedia`/`InputMedia` ندارد؛ ویرایش درجای رسانه در بله ممکن نیست. تلگرام از `editMessageMedia` پشتیبانی می‌کند. نبود سیاست روشن برای تغییر تصویر می‌توانست به پیام قدیمی یتیم، ادعای حذف نادرست یا پیام تکراری منجر شود. تصویر شاخص نیز می‌توانست نامعتبر/غایب باشد.
+* **رفع:** قابلیت‌ها صادقانه اعلام می‌شوند: تلگرام `edit_media` دارد و `editMessageMedia` را با multipart/URL اجرا می‌کند؛ بله پیش از هر فراخوانی شبکه با `edit_media_unsupported` رد می‌شود. سیاست اختیاری هر کانال «انتشار مجدد با تغییر تصویر اصلی» با پیش‌فرض **خاموش** افزوده شد: وقتی روشن باشد ابتدا پیام تازه ارسال و فقط پس از موفقیت پیام قدیمی حذف می‌شود؛ اگر حذف قدیمی شکست بخورد هر دو شناسه (`previous_remote_message_id`/`previous_operation_id`) ثبت، رخداد `republish_delete_failed` با خطا ثبت و مدیر مطلع می‌شود و وضعیت `needs_action` با دلیل `old_message_delete_failed` می‌ماند (هیچ‌گاه حذف وانمود نمی‌شود). تصویر شاخص الزامی است؛ فایل محلی با MIME/حجم/ابعاد/نسبت معتبر بررسی می‌شود و فایل نامعتبر بدون ارسال/حذف جدید به `needs_action` می‌رود.
+* **آزمون:** `ProviderTest::testBaleDoesNotSupportEditMediaAndFailsBeforeAnyRequest`، `ProviderTest::testProviderCapabilitiesMatchOfficialApiContracts`، `V130Test::testTelegramEditMediaUsesMultipartAndRejectedEditPreservesMessage`، `testInvalidFeaturedImageReplacementNeedsActionWithoutDuplicateOrSend` و تست‌های سیاست انتشار مجدد/شکست حذف.
 
-### F-03 — P2 — Inactive channels were not clearly distinguished or consistently blocked in admin flows
+### F-13-03 — P1 — ویرایش ناموفق/نتیجه نامشخص و خطر ارسال تکراری یا از دست رفتن پیام
 
-* **Where:** `includes/class-admin-products.php` — preview/action/bulk/render; `includes/class-admin-destinations.php`; `includes/class-admin.php` — `destinationStatus()`; `includes/class-templates.php` — warnings.
-* **Behavior/risk:** `Publisher::sync()` rejected inactive channels, but admin UI/UX did not make this obvious: bulk action silently dropped inactive destination checkboxes, the product state matrix offered sync/resync buttons for inactive channels, preview did not show a distinct inactive warning, and `inactive` was not clearly separated from `needs_reconnect` in the UI.
-* **Scenario:** An administrator selects an inactive channel expecting a preview/publish; nothing is published and no clear reason is shown; or a channel whose token cannot be decrypted looks the same as a channel deliberately turned off.
-* **Fix:** `Admin::destinationStatus()` returns distinct `inactive` status with label «غیرفعال — انتشار مسدود است» (tone muted) vs `needs_reconnect` (error), `failed`, `unverified`, `verified`. Preview in `Templates::renderForProduct()` adds an inactive warning and a needs-reconnect warning; preview allows inactive channels with an explicit warning and shows no publish button; `handleProductAction` and `handleBulkAction` refuse publish/resync to inactive channels with a clear Persian message; bulk UI lists inactive channels as unavailable; state matrix shows a block note and hides sync/resync for inactive channels while still allowing cleanup/unpublish of existing remote messages; dashboard shows an inactive-channel warning; channel list shows separate active/inactive and connection badges plus a stepwise status box.
-* **Tests:** `Release120Test::testInactiveDestinationIsLabeledBlockedFromPublishingButPreviewWarns`, `testBulkActionSupportsVariationsRejectsInvalidPairsAndRequiresConfirmationForDestructive`; `AdminTest` page rendering/security tests; browser channels page check.
+* **محل:** `includes/class-publisher.php`، `includes/class-queue.php`، `includes/class-states.php`، `includes/class-admin-queue.php`، `class-provider.php`.
+* **ریسک:** خطای قطعی ویرایش (مانند HTTP 400) یا timeout/قطع اتصال می‌توانست باعث ارسال پیام جدید، حذف اشتباه یا تلاش خودکار بی‌پایان شود؛ ردیابی عملیات ممکن نبود.
+* **رفع:** ویرایش قطعی ناموفق پیام قبلی را حفظ می‌کند، ارسال/حذف جدیدی انجام نمی‌دهد، وضعیت را `needs_action` با دلیل خطا ثبت می‌کند و به مدیر اطلاع می‌دهد؛ همگام‌سازی خودکار متوقف می‌ماند و تلاش مجدد امن فقط دستی و با تأیید انجام می‌شود. نتیجه نامشخص (timeout/قطع/پاسخ مبهم) به `unknown` می‌رود و هرگز خودکار تکرار نمی‌شود؛ مدیریت دستی `unknown` نیز تأیید صریح می‌خواهد. هر کار شناسه یکتای `op_<32hex>` دارد که با ایندکس یکتای پایگاه‌داده تضمین می‌شود. قفل هر مقصد و lease از ارسال هم‌زمان جلوگیری می‌کند.
+* **آزمون:** `V130Test::testOperationIdIsUniqueAndEnforcedByDatabaseIndex`، `testTelegramEditMediaUsesMultipartAndRejectedEditPreservesMessage`، `testNeedsReviewManualRetryRequiresConfirmationAndUsesSafeSync`، `ProviderTest::testClassify*` و تست‌های صف/بازیابی/قفل.
 
-### F-04 — P2 — Product search missed SKU, numeric ID, variation SKU/name and attributes; guidance did not match behavior
+### F-13-04 — P2 — تخفیف زمان‌بندی‌شده و تغییرات جامانده محصول
 
-* **Where:** `includes/class-admin-products.php` — `ajaxProductSearch()`, `renderProductBrowser()`, new `searchProducts()`.
-* **Behavior/risk:** The GET search used only `WP_Query 's'` (product title/content), not SKU or numeric IDs, and AJAX only matched name + exact SKU. Variation matches did not deep-link with `var_id`. The UI said «نام یا شناسه محصول» while not truly supporting SKU/ID variations consistently.
-* **Scenario:** Searching a variation SKU `JF-0002-1` or variation ID `354` returned nothing in the normal (no-JS) search; variation attribute `large` was not findable.
-* **Fix:** New `Admin_Products::searchProducts()` searches in priority order: numeric product/variation ID, SKU exact/partial across products **and** variations, product name/description (`WP_Query`), variation title/excerpt, and variation attribute meta. Both GET (no-JS) search and AJAX use it. GET results show matched variation links with `var_id`; AJAX results include `variation_id`, `variation_title`, `type_label`, `status_label`, `stock_label`, image and deep-link URL. Added category/status/type filters to the browser and AJAX result compatibility. UI placeholder/description now exactly describes supported search fields.
-* **Tests:** `Release120Test::testSearchSupportsNameSkuNumericIdVariationSkuAndVariationAttribute`, `testProductBrowserFiltersByTypeAndCategoryWithoutJavascript`; browser AJAX variation-SKU search, numeric GET search, simple SKU search and type filter checks.
+* **محل:** `includes/class-hooks.php`، `includes/class-reconciler.php`، `includes/class-publisher.php`، `class-install.php`.
+* **ریسک:** شروع/پایان فروش زمان‌بندی‌شده و تغییرات انجام‌شده در زمان قطعی/خطای هوک می‌توانست در پیام کانال جا بماند یا با اجرای دوباره پیام تکراری بسازد.
+* **رفع:** هوک‌های واقعی ووکامرس (`wc_product_start_scheduled_sale`/`end`، `wc_before/after_products_starting/ending_sales` و مسیر Action Scheduler) ثبت شدند. `Reconciler` با هوک‌های `wctbp_reconcile` و `woocommerce_scheduled_sales` (اولویت پس از `wc_scheduled_sales`) و قفل مشورتی `GET_LOCK('wctbp_reconcile_lock')` اجرا می‌شود، تغییرات جامانده را با `product_fingerprint` تشخیص می‌دهد، ردیف‌های قدیمی ۱.۲.x را یک بار بدون صف‌کردن ویرایش baseline می‌کند و هرگز `unknown`/`needs_action` را لمس نمی‌کند. تغییر قیمت تخفیف همان پیام را ویرایش می‌کند.
+* **آزمون:** `V130Test::testScheduledSaleHooksStartEndWithRealWooCommerceCallbacksAndNoDuplicates`، `testReconcilerBaselinesDriftLockContentionAndSkipsAmbiguousStates`.
 
-### F-05 — P2 — Templates page lacked clickable variables, live preview, single-path defaults, upgrade safety and clear restoration behavior
+### F-13-05 — P2 — وضعیت محصول/بازگردانی و انتشار خودکار ناخواسته
 
-* **Where:** `includes/class-templates.php`; `includes/class-admin-templates.php`; `includes/class-install.php`; `includes/class-admin-products.php` — `renderPreviewBox()`.
-* **Behavior/risk:** Variable tokens were plain `<code>` text (not clickable), preview required manually typing product/variation IDs and only worked for saved templates after a full POST, new templates started empty, sale pricing relied on template text that could show empty/zero old price and discount, and default template upgrades had no preservation strategy.
-* **Scenario:** A shop administrator could not easily compose a template, could not see unsaved edits, and a naive default upgrade could have overwritten custom templates.
-* **Fix:**
-  * Clickable variable chips insert tokens at the textarea caret.
-  * New `wp_ajax_wctbp_template_preview` endpoint (nonce `wctbp_template_preview`, capability `wctbp_manage_channels`) renders the current unsaved textarea body through the exact renderer (`Templates::renderForProduct(..., templateBodyOverride)`), returning the escaped Telegram/Bale bubble HTML; debounced JS updates it live. Server-rendered initial preview and a no-JS saved-template preview form remain.
-  * `{price_block}` is produced by `Templates::values()` using `Price::forProduct()`; old price/discount lines appear only when a real discount exists.
-  * `Templates::upgradeDefaults()` upgrades only untouched v1.1.0 built-in templates; edited system and custom templates are preserved. Triggered once via `WCTBP_DB_VERSION` bump to `1.1.0` (no schema change). «بازنشانی قالب‌های سیستمی» restores only system templates and preserves custom templates.
-  * Shared CTA/provider behavior is in its own panel separate from per-template editing.
-  * Template list shows system/custom and active/inactive badges; edit form pre-fills the concise standard body for new templates.
-* **Tests:** `Release120Test::testUpgradeDefaultsUpgradesOnlyUntouchedSystemTemplatesAndPreservesUserTemplates`, `testRestoreDefaultsPreservesCustomTemplates`, `testTemplatePreviewAjaxIsGuardedAndUsesExactRenderer`, `testSaleTemplateShowsOldPriceAndDiscountOnlyWhenSaleIsValid`; browser live preview, chip insertion and no-save check.
+* **محل:** `includes/class-hooks.php`، `includes/class-publisher.php`، `includes/class-queue.php`، `class-destinations.php`، `class-states.php`.
+* **ریسک:** تغییر وضعیت به پیش‌نویس/خصوصی/سطل زباله یا بازگردانی محصول می‌توانست پیام قدیمی را بی‌مدیریت رها کند یا محصول بازگردانده‌شده را خودکار دوباره منتشر کند. سیاست‌های ناموجودی نیز می‌بایست با بازگشت موجودی بدون تکرار حفظ شوند.
+* **رفع:** سیاست قابل‌تنظیم هر کانال برای محصولات غیرمنتشرشده (`non_publish_action`: حذف پیش‌فرض یا نگه‌داشتن) افزوده شد. محصول بازگردانده‌شده هرگز خودکار منتشر نمی‌شود؛ هوک‌ها و پردازش صف (`deliverJob` و کنترل‌های `sync`/`resync`) محصول غیرمنتشرشده را رد/متوقف می‌کنند و در حالت نگه‌داشت، وضعیت/شناسه‌های پیام را حفظ می‌کنند. سیاست‌های ناموجودی (برچسب/حذف/نگه‌داشتن) با بازگشت موجودی و بدون ارسال تکراری حفظ شدند.
+* **آزمون:** `V130Test::testStatusPolicyDeleteKeepRestoreAndQueuedNonPublishGuard`، `testLegacyNonPublishRowsArePreservedPausedAndNotAutoDeleted` و تست‌های موجود سیاست موجودی/صف.
 
-### F-06 — P2 — Queue/history exposed English status codes and jargon without plain-cause guidance for unknown outcomes
+### F-13-06 — P2 — عملیات گروهی بدون خلاصه، تأیید و ادامه پایدار
 
-* **Where:** `includes/class-admin.php` — `jobStatusLabel`, `stateLabel`, new helpers; `includes/class-admin-queue.php` — `renderQueue()`, `renderHistory()`; `includes/class-publisher.php` / `includes/class-queue.php` event messages.
-* **Behavior/risk:** Status filters used raw `pending/running/...`, operations were raw English (`publish`, `edit`), result codes were raw (`unknown_transport`, `destination_disabled`), and unknown jobs lacked an explicit “check channel before resending” explanation in the row.
-* **Scenario:** A shop manager sees `unknown`/`unknown_transport` without knowing whether a message exists in the channel or what to do next.
-* **Fix:** Full Persian status/operation/severity/event/result-code labels (در انتظار، در حال ارسال، موفق، ناموفق، نیازمند بررسی، لغوشده …), `Admin::errorHint()` plain cause/remedy per failure class, explicit unknown-state guidance block before the confirmation checkbox, Persian filter labels, safe retry only for failed jobs, pending-only cancel, recovery explanation, bulk task type Persian label, and Persian new event messages (sync operation label + result code label). History keeps the raw event code as small technical detail while showing the Persian label.
-* **Tests:** `Release120Test::testQueueAndHistoryUsePersianLabelsAndUnknownGuidance`; `AdminTest::testQueueHandlersCancelRetryRecoverAndUnknownRequiresConfirmation`; browser queue/history label checks.
+* **محل:** `includes/class-admin-products.php`، `includes/class-queue.php`، `includes/class-states.php`.
+* **ریسک:** انتخاب چند محصول/تنوع و مقصد بدون خلاصه دقیق، بدون تأیید صریح برای عملیات حساس و بدون نتیجه جداگانه هر محصول/مقصد می‌توانست باعث انتشار یا حذف ناخواسته شود؛ عملیات بزرگ در یک درخواست HTTP ناپایدار بود.
+* **رفع:** جریان دومرحله‌ای: مرحله اول خلاصه می‌سازد (کل، جفت‌ها، تعداد مقصد، مجاز/منتشرشده قبلی/منتشرنشده/مسدود/بدون وضعیت و تفکیک هر کانال) و در transient با توکن نگه می‌دارد؛ هیچ کاری پیش از تأیید ساخته نمی‌شود. مرحله دوم با نانس و توکن منطبق اجرا می‌شود؛ بیش از ۲۰ کار به وظیفه صف (`bulk`) با ادامه پس از ری‌استارت تبدیل می‌شود؛ نتیجه هر محصول/مقصد جداگانه ثبت و نمایش داده می‌شود. «توقف/ادامه» حفظ شده و لغو فقط کارهای در انتظار را لغو می‌کند و موفق‌ها را برنمی‌گرداند. محصول متغیر بدون انتخاب تنوع و جفت‌های نامعتبر رد می‌شوند.
+* **آزمون:** `V130Test::testBulkSummaryPerDestinationResultsAndOver20Task`، تست‌های گروهی ۱.۲.۰ و بررسی زنده شمارش/تأیید در مرورگر.
 
-### F-07 — P2 — Products page was not a complete working center: no product image, per-channel status, filters, variation bulk selection, operation count, destructive confirmation or visual message preview
+### F-13-07 — P2 — تغییر گروهی قالب بدون سنجش اثر و تأیید مدیر
 
-* **Where:** `includes/class-admin-products.php`; `includes/class-admin.php`; `includes/class-admin-destinations.php`; `includes/class-admin-settings.php`; `assets/admin.css`; `assets/admin.js`.
-* **Behavior/risk:** v1.1.0 product list had a plain table (no image, no per-destination status, only simple products could be checked, variable products required opening the detail page), bulk operations had no total count or server-side destructive confirmation, the preview was a `<pre>` text block rather than a realistic message, and inactive channels could appear selectable.
-* **Scenario:** Publishing many products/variations required many manual steps and gave little confidence about what would be sent or how many jobs would be created; accidental bulk resync/unpublish was only guarded by a browser confirm (bypassable without JS).
-* **Fix:**
-  * Product browser rebuilt with GET/AJAX search, category/status/type filters, product image, title/ID/type/status/SKU, price/stock, per-channel status badges (simple products and variation aggregates), and per-row «مدیریت و پیش‌نمایش».
-  * Variable products expand into per-variation checkboxes (SKU, price, stock); simple products remain directly selectable.
-  * Bulk bar shows active channels, template, operation, live total operation count (`selected pairs × channels`), warning when 0, >20 (background task conversion) or >5000 (limit), and requires explicit confirmation for resync/unpublish (server-enforced `confirm_destructive`).
-  * Product panel flow product→variation→channel→preview→publish; preview captures selection once, redirect preserves it, bubble renders photo, title/description/price/stock/SKU/CTA/hashtags, single purchase path (button or text link), length/limit, purchase-path type, warnings; one-click publish from preview when channel active.
-  * «عملیات بیشتر» section with explicit warning wraps personalization and per-channel state matrix (pause/resume/publish/resync/unpublish/reconcile/clear error), with server-side confirmation for single-product destructive actions.
-* **Tests:** `Release120Test::testProductBrowserFiltersByTypeAndCategoryWithoutJavascript`, `testPreviewPreservesVariationAndDestinationAndRendersVisualBubble`, `testBulkActionSupportsVariationsRejectsInvalidPairsAndRequiresConfirmationForDestructive`, `testSingleProductDestructiveActionRequiresServerSideConfirmation`; browser products, bulk UI, variation selection, preview bubble and mobile checks.
+* **محل:** `includes/class-admin-templates.php`، `includes/class-templates.php`، `includes/class-queue.php`.
+* **ریسک:** ذخیره قالب ویرایش‌شده می‌توانست انتظار به‌روزرسانی خودکار یا انتشار انبوه ناخواسته ایجاد کند یا محصولات متأثر را نادیده بگیرد.
+* **رفع:** ذخیره قالب تغییر یافته ابتدا محصولات منتشرشده‌ای را که قالب مؤثرشان همان قالب است شناسایی و با رندر و مقایسه اثر انگشت شمارش می‌کند (نیازمند به‌روزرسانی/بدون تغییر/غیرفعال/محدود). نتیجه در transient با توکن نگه داشته می‌شود و هیچ کاری پیش از تأیید صریح (`wctbp_apply_template_update`) ساخته نمی‌شود. بیش از ۲۰ مورد به وظیفه پایدار به تفکیک مقصد تبدیل می‌شود؛ در غیر این صورت به‌روزرسانی همگام امن با همان مسیر `Publisher::sync` انجام می‌شود. تغییر قالب به‌تنهایی هرگز انتشار مجدد یا محصول جدید نمی‌سازد.
+* **آزمون:** `V130Test::testTemplateChangeRequiresConfirmationAndLargeImpactUsesTask` و تست‌های قالب/بازیابی پیش‌فرض.
 
-### F-08 — P2 — Navigation, dashboard, channels, settings and mobile/RTL/accessibility/no-JS UX were not yet commercial quality
+### F-13-08 — P2 — آمار داشبورد ناهمگون، بدون تفکیک کانال و بدون فهرست جزئیات
 
-* **Where:** `includes/class-admin.php` — `PAGES`, `menu()`, `renderNav()`, `renderDashboard()`; `includes/class-admin-destinations.php`; `includes/class-admin-settings.php`; `assets/admin.css`; `assets/admin.js`.
-* **Behavior/risk:** Menu was a flat list of 7 pages without the requested 4 main sections + advanced tools grouping; dashboard lacked next-step guidance; channels page was a long single screen without a stepwise flow and exposed low-use settings at the same level; settings and migration were mixed on one page; CSS was basic (no mobile table stacking, no accessibility focus states, no live loading/empty states); several JS-only behaviors lacked server/no-JS parity.
-* **Scenario:** A Persian store administrator on mobile could not comfortably find the main sections, could not tell what to do next, had to scroll a long channel form, and had no clear status distinction or accessible focus feedback.
-* **Fix:**
-  * Menu: main 4 sections (خانه، محصولات، کانال‌ها، تنظیمات) plus advanced tools (قالب‌ها، صف عملیات، تاریخچه، مهاجرت و عیب‌یابی); legacy slugs all preserved, new `wctbp-migration` added. In-page nav renders the 4 main links and an «ابزارهای پیشرفته» `<details>` with advanced links and active states.
-  * Dashboard: 4 action cards (channel connection status, published count, pending operations, errors needing review), dynamic next steps, recent activity with humanized labels, inactive/reconnect alerts.
-  * Channels: stepwise stepper, provider choice cards, separate status box, token never redisplayed, active/inactive/connection badges distinct, advanced options collapsed, delete isolated with exact-name confirmation.
-  * Settings split: «تنظیمات پیشرفته» (environment table, uninstall policy, backup/restore/downgrade guidance) and «مهاجرت و عیب‌یابی» (diagnostics, FAQ troubleshooting with concrete remedies, migration wizard).
-  * CSS/UX: fully RTL Persian-friendly typography, restrained WP-native palette, designed empty/loading/error/success states, focus-visible outlines, reduced-motion support, responsive tables that stack into cards at ≤782px (no horizontal page overflow measured at 390×844), provider-colored Telegram/Bale message bubbles, clear CTA hierarchy.
-  * JS progressive enhancement only: search, live count, live preview, chip insertion, confirmation integration; every form remains functional without JS (server-side validation/confirmation/limits).
-* **Tests:** `Release120Test::testAllLegacyNavigationSlugsRemainAndPagesRenderNewStructure`; browser 121 checks including RTL direction on all 8 pages, mobile overflow checks, mobile table stacking, dashboard nav/cards, channels stepwise/edit, settings/migration pages; before/after screenshots.
+* **محل:** `includes/class-states.php`، `includes/class-admin.php`.
+* **ریسک:** شمارنده‌های مختلط تلگرام/بله، تفکیک‌نکردن ردیف‌های یتیم/غیرفعال و نبود فهرست فیلترشده، تصمیم‌گیری مدیر را دشوار و آمار را گمراه‌کننده می‌کرد.
+* **رفع:** آمار مستقل هر کانال (منتشرشده، منتشرنشده، نیازمند همگام‌سازی، دارای خطا و نیازمند اقدام)، تعداد جفت‌های یکتای مدیریت‌شده (شامل تنوع‌ها و کانال‌های غیرفعال)، کل انتشارها، عملیات در انتظار و نیازمند اقدام. تعریف‌ها دقیق‌اند: «منتشرشده» فقط وضعیت `published` با شناسه پیام راه دور معتبر؛ «نیازمند همگام‌سازی» شامل `pending/failed/unknown/needs_review/needs_action`، خطای ثبت‌شده یا منتشرشده بدون شناسه؛ «خطا» شامل `last_error` یا وضعیت‌های خطا/نیازمند اقدام. همه شمارنده‌ها به فهرست محصولات/وضعیت‌های فیلترشده لینک دارند و ردیف‌های یتیم یا کانال حذف‌شده در آمار لحاظ نمی‌شوند.
+* **آزمون:** `V130Test::testDashboardStatsDrilldownFiltersAndSummaryStayConsistent` و بررسی چهار کارت آماری/لینک‌ها در مرورگر واقعی.
 
-### F-09 — P3 — Version metadata, POT, docs, DB-version trigger and release evidence were not updated for v1.2.0
+### F-13-09 — P2 — محصولات متغیر، تنوع‌ها و تغییرات والد
 
-* **Where:** `woo-telegram-bale-publisher.php`; `languages/woo-telegram-bale-publisher.pot`; `README.md`; `CHANGELOG.md`; `readme.txt`; `docs/*.md`; `tests/browser/*`; `bin/lint.sh`; `composer.json`.
-* **Behavior/risk:** Without a version/DB-version bump the one-time template upgrade would not run; without POT regeneration new Persian strings would be missing; docs would describe 1.1.0 behavior; browser tests would not be linted.
-* **Fix:** `Version: 1.2.0`, `WCTBP_VERSION=1.2.0`, `WCTBP_DB_VERSION=1.1.0` (schema unchanged; only one-time template upgrade); POT regenerated (790 strings, project version 1.2.0); all docs updated; browser harness added with `.mjs` syntax checking in `bin/lint.sh` and `composer test:browser`; new `Release120Test` and unit assertions.
-* **Verification:** `php bin/build-pot.php --check`, `bash bin/lint.sh`, full PHPUnit suites, deterministic build and browser E2E (see §7).
+* **محل:** `includes/class-admin-products.php`، `includes/class-publisher.php`، `includes/class-templates.php`، `includes/class-states.php`.
+* **ریسک:** انتشار محصول متغیر به‌عنوان یک محصول مستقل، نادیده‌گرفتن تغییر قیمت/موجودی/تصویر/وضعیت تنوع یا انتساب اشتباه ویژگی‌های تنوع می‌توانست پیام‌های نادرست/تکراری بسازد.
+* **رفع:** هر تنوع جفت مستقل `(product_id, variation_id)` با قیمت، تخفیف، موجودی، تصویر، عنوان، SKU و ویژگی‌های خود است و تصویر والد را در صورت نبود تصویر تنوع به ارث می‌برد. محصول متغیر هرگز به‌تنهایی منتشر نمی‌شود و انتخاب والد بدون تنوع در پیش‌نمایش/عملیات/گروهی رد می‌شود. تغییر قیمت/وضعیت/موجودی تنوع همان پیام تنوع را ویرایش می‌کند؛ تغییر وضعیت/قیمت والد از طریق داده‌های ووکامرس منعکس می‌شود. جست‌وجوی تنوع با SKU/نام/شناسه/ویژگی (از جمله پیشوند `attribute`) پشتیبانی می‌شود.
+* **آزمون:** `LinkMediaTest::testVariableProductVariationInheritsParentImageAndPublishesOwnPrice`، `Release120Test::testSearchSupportsNameSkuNumericIdVariationSkuAndVariationAttribute`، `testPreviewPreservesVariationAndDestinationAndRendersVisualBubble`، `testBulkActionSupportsVariationsRejectsInvalidPairsAndRequiresConfirmationForDestructive` و مرورگر (انتخاب تنوع و حفظ `var_id`).
 
-## 4. Focus-area audit results (verified controls)
+### F-13-10 — P2 — منوی چندگانه/آیکون‌دار و نام‌های تجاری نامرتبط در پنل و مستندات عمومی
 
-| Focus area | Verified behavior / test evidence |
-|---|---|
-| Single purchase path / CTA | Default templates have no `{link}`; button-capable providers use button only; explicit `{link}`/raw URL keeps one text link and no button; definitive button rejection retries without `reply_markup` using server-rendered text fallback. `TemplatesTest`, `LinkMediaTest`, `Release120Test` (fallback send/edit/end-to-end), browser preview check. |
-| Canonical URL + UTM | Link targets keep `utm_source=wctbp_<provider>&utm_medium=channel`; `MessageTest`, `LinkMediaTest`; unchanged by 1.2.0. |
-| Variables & template compatibility | `Templates::variables()` retains all legacy tokens; `{price_block}` added; `{attribute:slug}` supported; custom templates preserved; `upgradeDefaults()` only upgrades untouched system templates. `TemplatesTest`, `Release120Test` upgrade/restore preview tests. |
-| Variation consistency | Preview redirect/selection preserve `variation_id`; variation title/price/SKU/attributes/image rendered; variable parent rejected for direct publish/bulk pair. `LinkMediaTest`, `Release120Test` preview/search/bulk tests, browser variation flow. |
-| Inactive vs needs-reconnect vs failed vs unverified | Distinct labels/tones in `Admin::destinationStatus`, destination list, product state matrix, preview warnings; publish/resync blocked. `Release120Test`, browser channels page. |
-| Product search (GET + AJAX) | Name, SKU (exact/partial), numeric product/variation ID, variation name/excerpt, variation SKU, variation attribute values. `Release120Test` search/filter tests, browser AJAX/GET checks. |
-| Bulk operations | Simple + variation pairs, invalid pairs reported, variable parent rejected, inactive destinations refused/reported, live count, >20 chunked task, 5000 cap, server-side destructive confirmation, queue locks preserved. `Release120Test`, existing `QueueTest`, browser bulk UI check. |
-| Preview fidelity & safety | Exact renderer output in Telegram/Bale bubble; photo, price block, stock, SKU, CTA, hashtags, button/text path, length, warnings; all fields escaped; XSS probes pass. `Release120Test` preview/bubble tests, browser preview. |
-| Templates UX | Chips, live AJAX preview with guard/sanitization/length, no DB writes, shared CTA panel, default restoration preserving custom, sale discount validity. `Release120Test` template tests, browser live preview. |
-| Queue/history | Persian statuses/filters/labels, humanized result codes/hints, unknown guidance before resend, safe retry only failed, pending cancel, recovery, Persian task labels. `Release120Test`, `AdminTest`, `QueueTest`, browser queue/history. |
-| Upgrade & data preservation | `WCTBP_DB_VERSION 1.1.0`, no schema change, template upgrade only; integration test simulates v1.1.0 templates/custom/edited; Jungle upgrade preserved counts (1 dest, 3 templates, 7 states, 7 jobs, 0 tasks, 19 events), token configured/verified, active plugins unchanged. |
-| Security | Capability + nonce on every POST handler and both AJAX endpoints; destructive confirmations server-side; inactive blocked server-side; escaping in new bubble/search/nav; token never redisplayed; no token/ciphertext across all 8 pages; preflight/admin pages redacted. `AdminTest`, `Release120Test`; browser token-field emptiness check. |
-| RTL / mobile / accessibility | Direction `rtl` on all 8 pages, mobile 390×844 no horizontal overflow, tables stack into cards, focus-visible outlines, reduced-motion, native `<details>`/labels/aria-live. Browser checks + screenshots. |
-| Migration / uninstall isolation | Unchanged and re-run: `MigrationTest` (3 stateful), `UninstallTest` (2 stateful). |
+* **محل:** `includes/class-admin.php`، `assets/admin.css`، `assets/admin.js`، صفحات پنل، `README.md`، `readme.txt`، `docs/`، `uninstall.php`، `class-migration.php`، `class-crypto.php`.
+* **ریسک:** چند منو/زیرمنو، آیکون پیش‌فرض و نام‌های پروژه‌های نامرتبط در رابط عمومی و مستندات، تجربه کاربری و هویت محصول را مخدوش می‌کرد و مسیریابی مستقیم صفحات را می‌شکست.
+* **رفع:** تنها یک منوی اصلی «تلگرام و بله» بدون آیکون و بدون زیرمنو ثبت می‌شود؛ صفحات داخلی به‌صورت top-level مخفی با کنترل قابلیت ثبت می‌مانند تا `admin.php?page=...` مستقیم کار کند و در نوار کناری دیده نشوند. ناوبری داخلی افقی (خانه، محصولات، کانال‌ها، تنظیمات) و ابزارهای پیشرفته (قالب‌ها، صف عملیات، تاریخچه، مهاجرت و عیب‌یابی) فارسی و راست‌به‌چپ با طراحی موبایل/دسکتاپ است. تمام نام‌ها/متون نامرتبط از رابط، مستندات عمومی، readme و دارایی‌ها حذف شد؛ فقط سازگاری مهاجرت با پیشوند قدیمی `osh_*` و کلید رمزنگاری قدیمی حفظ شده است.
+* **آزمون:** `V130Test::testAdminMenuIsSingleTopLevelWithNoSubmenusOrIcon`، بررسی منوی کناری/آیکون/زیرمنو و ۱۲۵ بررسی مرورگر واقعی در دسکتاپ و موبایل.
 
-## 5. Changed files
+### F-13-11 — P3 — متادیتای نسخه، POT و مستندات خریدار به‌روز نبود
 
-Runtime:
-* `woo-telegram-bale-publisher.php` — version `1.2.0`, `WCTBP_DB_VERSION` `1.1.0` (trigger one-time template upgrade; schema unchanged).
-* `includes/class-templates.php` — new concise defaults without `{link}`, `legacyDefaults()`, `upgradeDefaults()`, `providerSupportsButton()`, single-purchase-path renderer with `path`/`has_button`/`has_text_link`/`button_*` result keys, `templateBodyOverride` for live preview, improved variation values (attributes/taxonomy/raw meta/title/SKU/image/price), inactive/needs-reconnect preview warnings.
-* `includes/class-provider.php` — `buttonText()`, `fallback_text` handling in `send()`/`edit()` with definitive button-failure retry without `reply_markup`.
-* `includes/class-publisher.php` — `destinationContext()` includes `is_active`/`connection_status`, fingerprint v2 includes button path, `render()` accepts template body override, `deliverJob()` computes placeholder-free fallback text and passes button/fallback; Persian sync_queued message.
-* `includes/class-install.php` — `maybeUpgrade()` invokes `Templates::upgradeDefaults()`.
-* `includes/class-queue.php` — humanized result label in job_success event message.
-* `includes/class-admin.php` — navigation (`MAIN_PAGES`, `ADVANCED_PAGES`, expanded `PAGES` with `wctbp-migration`), nav rendering, dashboard redesign with cards/next steps/alerts, Persian label and humanization helpers (`jobStatusText`, `jobOperationLabel`, `resultCodeLabel`, `errorHint`, `eventLabel`, `severityLabel`, `destinationStatus`, `stateStatusLabel`), updated badges.
-* `includes/class-admin-products.php` — `searchProducts()`, GET+AJAX search, filters, images, per-channel status, variation selection in bulk, preview capture/preservation, visual preview bubble (`previewBubbleHtml`), one-click publish from preview, «عملیات بیشتر» section, server-side destructive confirmations, inactive blocking, Persian product type/status labels.
-* `includes/class-admin-destinations.php` — stepwise add/edit flow, stepper, status box, distinct active/connection states, advanced options, isolated delete, streamlined 4-column list.
-* `includes/class-admin-templates.php` — clickable chips, live AJAX preview endpoint (`wp_ajax_wctbp_template_preview`), server-rendered initial preview, no-JS preview form, separated shared CTA settings, custom-preserving restore explanation.
-* `includes/class-admin-queue.php` — Persian status/operation filters and labels, humanized result codes and hints, unknown-state guidance, Persian task labels, Persian history severity/event labels, guidance panel.
-* `includes/class-admin-settings.php` — split «تنظیمات پیشرفته» (`render`) and «مهاجرت و عیب‌یابی» (`renderMigration`), environment diagnostics table, troubleshooting FAQ, backup/restore guidance.
-* `assets/admin.css` — full RTL redesign, components, preview bubbles, responsive stacked tables, accessibility, reduced motion.
-* `assets/admin.js` — progressive enhancement: bulk live count + validation + confirm field, keyboard-accessible AJAX search, template chip insertion, debounced live preview, preserved confirm/submit guards.
-* `languages/woo-telegram-bale-publisher.pot` — regenerated (790 strings, project version 1.2.0).
-* `readme.txt`, `README.md`, `CHANGELOG.md`, `docs/USER-GUIDE.md`, `docs/ARCHITECTURE.md`, `docs/SECURITY.md`, `docs/MIGRATION.md`, `docs/TESTING.md`, `docs/PRODUCTION-READINESS-AUDIT.md`.
+* **محل:** `woo-telegram-bale-publisher.php`، `readme.txt`، `README.md`، `docs/*.md`، `languages/woo-telegram-bale-publisher.pot`، `CHANGELOG.md`.
+* **ریسک:** ناهم‌خوانی نسخه/پایگاه‌داده، POT قدیمی و مستندات نسخه قبل، نصب/ارتقا/بازگردانی و محدودیت‌ها را مبهم می‌کرد.
+* **رفع:** نسخه افزونه `1.3.0` و `WCTBP_DB_VERSION='1.2.0'`؛ سربرگ‌ها شامل `Requires at least: 7.2`، `Tested up to: 7.2`، `Requires PHP: 8.1`، `Requires Plugins: woocommerce` و `WC requires/tested: 11.3`؛ POT با ۹۳۳ رشته بازتولید شد؛ مستندات فارسی خریدار شامل راهنمای کاربر (۱۵ موضوع)، معماری، امنیت، مهاجرت/بازگردانی/حذف افزونه، آزمون و همین ممیزی به‌روزرسانی شد؛ `CHANGELOG.md` و readme نسخه ۱.۳.۰ را پوشش می‌دهند.
+* **آزمون:** `composer pot:check` (۹۳۳ رشته، PASS)، بازبینی مستندات و به‌روزرسانی هم‌زمان با تغییرات کد.
 
-Tooling/tests:
-* `tests/phpunit/integration/Release120Test.php` (new, 14 tests).
-* `tests/phpunit/unit/TemplatesTest.php` (+1 test).
-* `tests/phpunit/integration/SmokeTest.php` and `tests/phpunit/stateful/UninstallTest.php` — use `WCTBP_DB_VERSION` instead of a hardcoded schema version.
-* `tests/browser/lib.mjs`, `tests/browser/admin-e2e.mjs`, `tests/browser/capture-pages.mjs` (new; dependency-free Chromium CDP harness).
-* `bin/lint.sh` — lint `.mjs` browser tests too.
-* `composer.json` — `test:browser` script.
+### F-13-12 — P3 — شکاف شواهد ابزارهای ایستا (PHPStan و WP Plugin Check)
 
-## 6. Provider documentation review — separate Telegram vs Bale
+* **محل:** فرایند کیفیت/CI.
+* **ریسک:** اتکای صرف به PHPCS و تست‌های اجرایی می‌توانست برخی هشدارهای مستقیم پایگاه‌داده یا سازگاری ابزارهای وردپرس را پنهان کند.
+* **رفع/وضعیت:** WP Plugin Check روی نصب محلی اجرا شد و خروجی خام ثبت گردید (۷۲ خطا/۶۰۰ هشدار عمدتاً ناشی از تشخیص خودکار جداول اختصاصی خارج از API ووکامرس و فارسی‌بودن عمدی `readme.txt`). دو خطای واقعی قابل‌رفع (`strip_tags` و الگوی `LIKE 'attribute%'`) اصلاح شدند. PHPStan در محیط نصب نبود و اجرا نشد؛ به‌جای ادعای PASS، `NOT TESTED` ثبت شد. CI ماتریس lint/POT/unit/build روی PHP 8.1 و 8.3 و integration/stateful روی PHP 8.3 را اجرا می‌کند.
+* **آزمون:** اجرای ثبت‌شده `plugin check` (خروجی در `runtime/v130-wpcheck/plugin-check-final.txt`)، `composer lint` (PASS) و اجرای CI پس از ارسال شاخه.
 
-* **Telegram (official Bot API):** endpoints unchanged (`getMe`, `getChat`, `getChatMember`, `sendMessage`, `sendPhoto`, `sendVideo`, `editMessageText`, `editMessageCaption`, `deleteMessage`); HTML `parse_mode` with `<a href>` escaped; inline URL button via `reply_markup` supported; button text «مشاهده محصول و ثبت سفارش»; if `reply_markup` is rejected definitively, retry without it using the text-link fallback. Photo upload remains multipart bytes with 10 MB / 10000 / 20:1 / JPG-PNG-WebP limits.
-* **Bale (docs.bale.ai):** base `https://tapi.bale.ai/bot<token>/<method>`; Markdown links `[متن](url)` with no `parse_mode`; `inline_url` inline keyboard is declared supported and used for the primary button; `disable_web_page_preview`/`supports_streaming` remain Telegram-only; `getChatMember` is requested with graceful unsupported handling; conservative local rate throttles 1000 ms / 20 per minute (not claimed as published Bale limits). Live Bale delivery remains **NOT TESTED**.
+### F-13-13 — P1 — حذف ناخواسته سه پیام قدیمی در نخستین تطبیق پس از ارتقا (کشف‌شده حین تأیید جنگل)
 
-## 7. Executed verification (2026-12-25)
+* **محل:** `includes/class-reconciler.php` — شاخه محصولات غیرمنتشرشده.
+* **رفتار/ریسک:** در نخستین اجرای `Reconciler` نسخه ۱.۳.۰ روی داده‌های واقعی نسخه ۱.۲.۰، سه ردیف قدیمی با `product_fingerprint` خالی که محصولاتشان از قبل در وضعیت `draft`/`pending` بودند (محصولات 693، 695 و تنوع 598/599) به‌عنوان تغییر وضعیت تفسیر و طبق سیاست پیش‌فرض `delete` سه کار `unpublish` برای آن‌ها ساخته شد. صف این کارها را اجرا کرد و سه کار حذف پیام‌های قدیمی تلگرام (شناسه‌های 22، 23 و 33) با نتیجه موفق `deleted` از سوی API تلگرام پذیرفته شد (کارهای 23–25، رخدادهای 63–72). این رفتار با الزام «حفظ آثار نسخه ۱.۲.۰» و اصل ارتقای محافظه‌کارانه ناسازگار بود.
+* **رفع:** شاخه غیرمنتشرشده `Reconciler` اصلاح شد: اگر ردیف `product_fingerprint` خالی داشته باشد (ردیف نسخه ۱.۲.x)، فقط baseline می‌شود، `paused=1` قرار می‌گیرد، پیام قبلی حفظ می‌شود و رخداد `reconcile_legacy_status_kept` ثبت می‌گردد؛ حذف یا انتشار مجدد نیازمند اقدام دستی مدیر است. برای ردیف‌های baseline‌شده نیز تغییر وضعیت/داده بدون تغییر اثر انگشت دوباره حذف نمی‌کند. اجرای دوباره `wctbp_reconcile` روی جنگل پس از نصب اصلاح، هیچ کار/رخداد جدیدی نساخت.
+* **آزمون:** `V130Test::testLegacyNonPublishRowsArePreservedPausedAndNotAutoDeleted` (عدم ساخت کار/درخواست شبکه، حفظ `published`/`remote_message_id`، `paused=1`، ثبت رخداد، عدم همگام‌سازی خودکار پس از بازگردانی).
+* **باقی‌مانده:** سه پیام حذف‌شده تلگرام بدون ارسال مجدد به کانال عمومی قابل بازگردانی نبودند و طبق ممنوعیت ارسال به کانال عمومی بازسازی نشدند؛ ردیف‌های متناظر در پایگاه‌داده صادقانه `unpublished` هستند و مدیر می‌تواند در صورت نیاز دستی منتشر کند. این رخداد و محدودیت در گزارش نهایی و `docs/TESTING.md` ثبت شده است.
 
-Environment: PHP 8.5.14 CLI, WordPress 7.2, WooCommerce 11.3.2, MariaDB 13.1.2, PHPUnit 10.5.67, sodium enabled, Chromium 159.0.8154.107 headless; Composer dependencies from a shared development vendor directory (not committed).
+## ۴) تأیید اجرایی
 
-| Check | Result | Details |
+| بررسی | نتیجه | جزئیات |
 |---|---|---|
-| PHP syntax (`php -l`) + focused PHPCS | PASS | 29 PHP files; 0 errors, 0 warnings |
-| JS syntax (`node --check`) | PASS | `assets/admin.js`, `tests/browser/*.mjs` |
-| Unit (`phpunit.xml.dist`) | OK | 59 tests, 392 assertions |
-| Integration (`phpunit-integration.xml.dist`) | OK | 69 tests, 1575 assertions |
-| Stateful (`phpunit-stateful.xml.dist`) | OK | 5 tests, 359 assertions |
-| POT freshness (`bin/build-pot.php --check`) | PASS | 790 strings, project version 1.2.0 |
-| Deterministic runtime ZIP (`bin/build-plugin.sh`) | PASS | 34 runtime files, ZIP integrity + SHA-256 verified |
-| Browser E2E (`tests/browser/admin-e2e.mjs`, Chromium CDP) | PASS | 121/121 checks; 18 screenshots; 0 JS console errors; 0 uncaught exceptions; 0 same-origin 4xx/5xx |
-| Before/after screenshots (`capture-pages.mjs`) | PASS | 4 pages v1.1.0 before + 18 v1.2.0 after |
-| Jungle upgrade v1.1.0→v1.2.0 | PASS | counts preserved (dest 1, templates 3, states 7, jobs 7, tasks 0, events 19); token configured/verified; active plugins unchanged; system templates upgraded once to new defaults |
-| Live Telegram/Bale delivery | NOT TESTED | no authorized private destination/credentials; `@motivateknowledge` deliberately untouched |
-| Public product link external click-through | NOT VERIFIED | site URL is `http://127.0.0.1:8098` |
+| PHPUnit واحد | PASS | 60 آزمون / 406 ادعا |
+| PHPUnit یکپارچه (وردپرس 7.2 + ووکامرس 11.3.2) | PASS | 86 آزمون / 2330 ادعا |
+| PHPUnit وضعیت‌دار | PASS | 6 آزمون / 415 ادعا (شامل ارتقای درجای ۱.۲.۰→۱.۳.۰) |
+| لینت PHP/JS و PHPCS | PASS | ۲۹ فایل PHP + JS/MJS، صفر خطا/هشدار |
+| POT | PASS | ۹۳۳ رشته، نسخه ۱.۳.۰ |
+| ساخت بسته | PASS | ۳۵ فایل اجرایی (۱۸۶۷۶۱ بایت)، ZIP + SHA-256 بازتولیدپذیر (`74b625888b3f12c29fbb008f5e300587b109f5fca98e02427456d5c6667b705f`)، بدون فایل توسعه/تست/مستندات |
+| مرورگر واقعی Chromium | PASS | 125/125 بررسی، ۱۸ اسکرین‌شات، صفر خطای کنسول/استثنا/پاسخ ۴xx-۵xx |
+| WP Plugin Check | اجرا شد با یافته‌ها | ۷۲ خطا / ۶۰۰ هشدار؛ ماهیت و علت‌ها در `docs/TESTING.md` §۶ و F-13-12 |
+| PHPStan | NOT TESTED | در محیط نصب نیست |
+| ارتقای درجای جنگل ۱.۲.۰→۱.۳.۰ | PASS با رخداد مستند | نسخه ۱.۳.۰، شِمای ۱.۲.۰؛ کانال‌ها ۲ (توکن‌ها سالم)، قالب‌ها ۴، وضعیت‌ها ۱۷ حفظ شدند؛ کارها ۲۵ و رخدادها ۷۲ (شامل ۳ کار unpublish رخداد ارتقا)، همه ۲۵ کار `operation_id` یکتا دارند و ایندکس یکتا ساخته شد؛ جزئیات رخداد در F-13-13 |
+| آزمون واقعی API تلگرام/بله | **BLOCKED** | تنها مقصدهای پیکربندی‌شده عمومی‌اند؛ در سناریوهای آزمایشی هیچ پیام واقعی ارسال/ویرایش/حذف نشد و هیچ محصول آزمایشی جدیدی ساخته نشد (سه حذف ناخواسته رخداد ارتقا در F-13-13 ثبت شده است) |
 
-## 8. Explicitly untested / limitations
+پشتیبان پیش از تغییر جنگل شامل دامپ پایگاه‌داده، آرشیو `wp-content`/`wp-config.php`، نسخه پوشه افزونه، فایل وضعیت و `SHA256SUMS.txt` در `runtime/jungle-pre-mission-20261226-v130/` است. مراحل بازگردانی در `docs/MIGRATION.md` مستند شده است.
 
-1. **Live Telegram delivery in v1.2.0: NOT TESTED.** No authorized private destination or credentials were provided for this mission; the only channel (`@motivateknowledge`, id 1) is the production channel and was never sent to, edited or deleted. Behavior verified through `HttpMock` integration tests and UI preview.
-2. **Live Bale delivery: NOT TESTED.** Same reason; no Bale token/private destination existed. Bale behavior verified against official docs + mocked HTTP tests.
-3. **Public product link on the local Jungle site: NOT VERIFIED externally.** `WP_HOME`/`WP_SITEURL` = `http://127.0.0.1:8098`; the plugin correctly emits a non-blocking public-URL warning (visible in screenshots). No domain was faked and the URL was not changed.
-4. **Browser publish click against live API: not executed by design** (would message `@motivateknowledge`). Browser tests cover the full admin workflow up to preview/bulk selection/template live preview; publish execution is covered by integration tests with HTTP mocks.
-5. **Compatibility matrix:** locally executed on PHP 8.5.14, WordPress 7.2, WooCommerce 11.3.2, MariaDB 13.1.2. GitHub CI covers PHP 8.1/8.3; minimum bounds (WP 7.2, WC 11.3, PHP 8.1) are not exhausted across older versions.
-6. **Concurrency scope:** lock contention/live-worker recovery tested with a real second `wpdb` connection holding MySQL `GET_LOCK`; not multi-process load stress-tested.
-7. **Multisite / Action Scheduler async:** single-site automated suites; queue handlers run synchronously in tests.
-8. **Migration source schema:** legacy fixtures matching documented `osh_*` shape, not a live OmniSeller Hub database.
-9. **Visual regression:** before/after screenshots are evidence but no pixel-diff baseline exists.
-10. **Scheduling:** per-product/channel/time scheduling is not included in v1.2.0 (future proposal; not faked).
+## ۵) محدودیت‌ها و موارد باقی‌مانده
 
-## 9. Security, performance and compatibility notes
+1. **آزمون زنده API تلگرام/بله (BLOCKED):** تنها مقصد تلگرام (`@motivateknowledge`) و مقصد بله (`@Testwoo1405`) عمومی‌اند و ارسال به آن‌ها ممنوع است. یک چت خصوصی بله در به‌روزرسانی‌ها دیده شد اما بدون تأیید تحت کنترل مدیر بودن و برنامه پاک‌سازی، پیکربندی/استفاده نشد. هیچ چت خصوصی تلگرام در `getUpdates` موجود نبود. بنابراین سناریوهای ارسال/ویرایش/تغییر تصویر/موجودی/تخفیف زمان‌بندی‌شده/عملیات گروهی روی API واقعی اجرا نشدند؛ پوشش از طریق `HttpMock` و مرورگر پنل (بدون کلیک نهایی انتشار) است (سه حذف ناخواسته رخداد ارتقا در F-13-13 ثبت شده است). برنامه پاک‌سازی در گزارش نهایی ارائه می‌شود.
+2. **WP Plugin Check:** صفر خطا نیست؛ یافته‌ها عمدتاً مربوط به جداول اختصاصی افزونه (فراخوانی مستقیم `$wpdb` با `prepare`/نام‌های ثابت) و فارسی‌بودن readme است و دو خطای واقعی قابل‌رفع اصلاح شد. این موضوع برای انتشار GitHub خودمیزبان مانع نیست اما برای ارسال به مخزن وردپرس نیازمند بازنویسی کوئری‌ها با `%i`/کش و readme انگلیسی خواهد بود.
+3. **PHPStan:** اجرا نشد (نصب نیست)؛ CI فعلی PHPStan ندارد.
+4. **لینک عمومی محصول:** سایت جنگل روی `http://127.0.0.1:8098` است؛ هشدار نشانی غیرعمومی درست نمایش داده می‌شود اما تأیید خارجی لینک نیازمند دامنه عمومی است.
+5. **رندر Markdown بله:** بر اساس مستندات رسمی پیاده‌سازی و با کلاینت واقعی بله تأیید نشد.
+6. **محدودیت‌های محصول:** گالری چندتصویری و زمان‌بندی انتشار هر محصول در هر کانال خارج از دامنه‌اند. بله `editMessageMedia` ندارد و تغییر تصویر در بله فقط با سیاست انتشار مجدد/اقدام دستی مدیریت می‌شود. محصولات متغیر به‌تنهایی منتشر نمی‌شوند (فقط تنوع‌ها). محصولات گروهی/خارجی پشتیبانی نمی‌شوند.
+7. **هم‌زمانی/چندسایتی:** قفل مشورتی و lease با نشست دوم واقعی MariaDB آزمون شده‌اند؛ آزمون بار چندپردازشی و چندسایتی انجام نشده است.
+8. **سازگاری:** نسخه‌های آزموده‌شده محلی PHP 8.5.14/وردپرس 7.2/ووکامرس 11.3.2 هستند؛ ماتریس CI شامل PHP 8.1/8.3 است و پایین‌تر از حدود اعلامی پشتیبانی نمی‌شود.
+9. **مهاجرت:** فیکسچرهای `osh_*` منطبق با ساختار مستند آزموده شده‌اند، نه پایگاه‌داده زنده افزونه قدیمی.
+10. **حذف داده:** حذف افزونه به‌طور پیش‌فرض داده‌ها را نگه می‌دارد؛ حذف داده فقط با انتخاب صریح مدیر انجام می‌شود و جداگانه آزمون شده است.
 
-* **Security:** all existing guards preserved; new AJAX template preview is nonce+capability guarded, sanitizes body, only previews (no DB writes); preview bubble escapes every field; new destructive confirmations are server-side; inactive channel blocking is server-side; tokens are never redisplayed; message/log redaction unchanged; no heavy third-party JS/CSS libraries added.
-* **Performance:** search uses indexed WordPress queries plus bounded `LIKE` queries (limit 40–60) and renders 20 products per page; per-channel status uses one batched `IN` query per page; template preview is one bounded render per debounced request; no schema changes or new tables.
-* **Compatibility:** PHP 8.1+ (CI 8.1/8.3, local 8.5.14), WordPress 7.2, WooCommerce 11.3.2 (HPOS compatibility declared), MariaDB 13.1 / MySQL 8.0 CI; uses native WordPress admin controls, no build step or external frontend dependency.
-* **Data integrity:** schema unchanged; `wctbp_db_version` bumped to `1.1.0` only to run one-time `Templates::upgradeDefaults()`; upgrade/rollback documented in User Guide §9 (file+DB restore). Jungle upgrade preserved all existing data counts and destination integrity.
+## ۶) جمع‌بندی
 
-## 10. Readiness verdict
-
-**READY WITH LIMITATIONS.**
-
-All audited findings (0 P0, 2 P1, 5 P2, 2 P3 = 9) are fixed and verified by passing unit (59/392), integration (69/1575), stateful (5/359) and Chromium browser E2E (121 checks) suites, lint/PHPCS, POT check, deterministic ZIP build, and an in-place v1.1.0→v1.2.0 upgrade on the Jungle site with all data preserved. Limitations preventing an unconditional **READY** are environmental/verification-only: live Telegram/Bale delivery is **NOT TESTED** (no authorized private destination/credentials; public channel intentionally untouched), the local test site's product link cannot be externally verified on `127.0.0.1`, browser tests do not click publish against a real channel, and the historical WP/PHP compatibility matrix is only covered by CI rather than every local version.
+نسخه ۱.۳.۰ تمام ۱۳ یافته ممیزی (۰ P0، ۴ P1، ۷ P2، ۲ P3) را رفع کرده و با ۱۵۲ آزمون PHPUnit (۶۰ واحد، ۸۶ یکپارچه، ۶ وضعیت‌دار)، ۱۲۵ بررسی مرورگر واقعی، لینت/PHPCS، POT، ساخت قطعی بسته و ارتقای درجای جنگل با حفظ داده‌های اصلی تأیید شده است. رخداد حذف سه پیام قدیمی در نخستین تطبیق پیش از اصلاح (F-13-13) به‌صورت شفاف ثبت شده و کد اصلاح‌شده در بسته نهایی/جنگل نصب و آزمون شده است. آمادگی برای انتشار خودمیزبان GitHub با محدودیت‌های مستند برقرار است؛ **آزمون زنده API تلگرام/بله و در نتیجه سناریوهای ارسال واقعی محصولات آزمایشی به دلیل نبود مقصد خصوصی تحت کنترل مدیر BLOCKED است** و نباید به‌عنوان PASS گزارش شود.

@@ -500,7 +500,7 @@ final class Templates
                 /* translators: %d: media caption character limit. */
                 return self::fail(sprintf(__('متن پیام از محدودیت %d کاراکتری این حالت رسانه بیشتر است.', 'woo-telegram-bale-publisher'), $limit), $media, $limit, $warnings, (float) $price['price']);
             }
-            return self::success($text, $visible, $warnings, $mode, $media, 0, $limit, $length, (float) $price['price'], $link, $useButton, $supportsButton, $provider);
+            return self::success($text, $visible, $warnings, $mode, $media, 0, $limit, $length, (float) $price['price'], $link, $useButton, $supportsButton, $provider, ['source' => 'caption', 'slug' => 'caption', 'body_hash' => hash('sha256', $rawCaption), 'provider' => $provider]);
         }
 
         if ($templateBodyOverride !== null) {
@@ -552,7 +552,7 @@ final class Templates
             $length = Message::visibleLength($text, $provider);
             $lastLength = $length;
             if ($length <= $limit) {
-                return self::success($text, $visible, $warnings, $mode, $media, (int) $template->id, $limit, $length, (float) $price['price'], $link, $useButton, $supportsButton, $provider);
+                return self::success($text, $visible, $warnings, $mode, $media, (int) $template->id, $limit, $length, (float) $price['price'], $link, $useButton, $supportsButton, $provider, ['source' => (int) $template->id > 0 ? 'template' : 'override', 'slug' => (string) ($template->slug ?? ''), 'body_hash' => hash('sha256', $body), 'provider' => (string) ($template->provider ?? '')]);
             }
         }
         /* translators: %d: media caption character limit. */
@@ -577,7 +577,8 @@ final class Templates
         string $link,
         bool $useButton,
         bool $supportsButton,
-        string $provider
+        string $provider,
+        array $templateMeta = []
     ): array {
         $hasTextLink = $link !== '' && str_contains($text, Message::anchor($link, $provider));
         return [
@@ -600,6 +601,10 @@ final class Templates
             'path' => $useButton ? 'button' : 'text',
             'has_button' => $useButton,
             'has_text_link' => $hasTextLink,
+            'template_source' => (string) ($templateMeta['source'] ?? ''),
+            'template_slug' => (string) ($templateMeta['slug'] ?? ''),
+            'template_body_hash' => (string) ($templateMeta['body_hash'] ?? ''),
+            'template_provider' => (string) ($templateMeta['provider'] ?? ''),
         ];
     }
 
@@ -657,6 +662,11 @@ final class Templates
             'button_supported' => false,
             'path' => 'none',
             'has_button' => false,
+            'has_text_link' => false,
+            'template_source' => '',
+            'template_slug' => '',
+            'template_body_hash' => '',
+            'template_provider' => '',
         ];
     }
 

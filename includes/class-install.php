@@ -26,6 +26,7 @@ final class Install
         if (get_option(self::DELETE_OPTION, null) === null) {
             add_option(self::DELETE_OPTION, 'no', '', false);
         }
+        self::migrateData();
         update_option(self::DB_OPTION, WCTBP_DB_VERSION, false);
         Queue::ensureRecoveryScheduled();
     }
@@ -45,7 +46,7 @@ final class Install
         if (function_exists('as_unschedule_all_actions')) {
             as_unschedule_all_actions('', [], $group);
         }
-        $hooks = ['wctbp_process_job', 'wctbp_process_task', 'wctbp_recover'];
+        $hooks = ['wctbp_process_job', 'wctbp_process_task', 'wctbp_recover', 'wctbp_reconcile'];
         if (function_exists('_get_cron_array')) {
             $events = [];
             $crons = _get_cron_array();
@@ -84,10 +85,12 @@ final class Install
             return;
         }
         self::createTables();
+        self::migrateData();
         self::seedDefaults();
         Templates::upgradeDefaults();
         Plugin::addCaps();
         update_option(self::DB_OPTION, WCTBP_DB_VERSION, false);
+        Queue::ensureRecoveryScheduled();
     }
 
     public static function createTables(): void
@@ -154,10 +157,14 @@ final class Install
             remote_kind varchar(20) NOT NULL DEFAULT '',
             remote_media_identity varchar(191) NOT NULL DEFAULT '',
             last_fingerprint varchar(64) NOT NULL DEFAULT '',
+            product_fingerprint varchar(64) NOT NULL DEFAULT '',
             last_error text NULL,
             last_synced_at datetime NULL,
             paused tinyint(1) NOT NULL DEFAULT 0,
             restore_on_stock tinyint(1) NOT NULL DEFAULT 0,
+            previous_remote_message_id varchar(190) NOT NULL DEFAULT '',
+            previous_operation_id varchar(64) NOT NULL DEFAULT '',
+            needs_action_reason varchar(190) NOT NULL DEFAULT '',
             created_at datetime NOT NULL,
             updated_at datetime NOT NULL,
             legacy_id varchar(64) NULL DEFAULT NULL,
@@ -188,6 +195,7 @@ final class Install
             snapshot_json longtext NULL,
             template_id bigint(20) unsigned NOT NULL DEFAULT 0,
             correlation_id varchar(64) NOT NULL DEFAULT '',
+            operation_id varchar(64) NOT NULL DEFAULT '',
             created_by bigint(20) unsigned NOT NULL DEFAULT 0,
             created_at datetime NOT NULL,
             updated_at datetime NOT NULL,
@@ -239,6 +247,60 @@ final class Install
 
         foreach ($sql as $statement) {
             dbDelta($statement);
+        }
+    }
+
+    /**
+     * Idempotent, repeatable data migrations for existing installations.
+     * Backfills a unique operation_id for jobs that predate v1.3.0 and
+     * guarantees the unique index exists even if dbDelta skipped it while
+     * legacy rows all shared the empty default.
+     */
+    public static function migrateData(): void
+    {
+        global $wpdb;
+        $jobs = Plugin::table('jobs');
+        $state = Plugin::table('product_state');
+        $hasJobs = $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $jobs));
+        if ($hasJobs === $jobs) {
+            $rows = $wpdb->get_results("SELECT id, correlation_id FROM {$jobs} WHERE operation_id = '' OR operation_id IS NULL ORDER BY id ASC LIMIT 5000") ?: [];
+            foreach ($rows as $row) {
+                $source = trim((string) ($row->correlation_id ?? ''));
+                if ($source === '') {
+                    $source = 'legacy_job_' . (int) $row->id;
+                }
+                $op = 'op_' . preg_replace('/[^a-zA-Z0-9_]/', '', substr($source, 0, 48));
+                $candidate = substr($op, 0, 64);
+                $suffix = 1;
+                while ((int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$jobs} WHERE operation_id = %s AND id <> %d", $candidate, (int) $row->id)) > 0) {
+                    $candidate = substr($op, 0, 56) . '_' . $suffix++;
+                }
+                $wpdb->update($jobs, ['operation_id' => $candidate], ['id' => (int) $row->id], ['%s'], ['%d']);
+            }
+            // The unique index is created here, after legacy rows have been
+            // backfilled with distinct operation IDs. Creating it in
+            // dbDelta() earlier would fail while every legacy row is still ''
+            // and leave a database error behind.
+            $index = $wpdb->get_results($wpdb->prepare("SHOW INDEX FROM {$jobs} WHERE Key_name = %s", 'operation_id')) ?: [];
+            if (!$index) {
+                $suppress = $wpdb->suppress_errors(true);
+                $wpdb->query("ALTER TABLE {$jobs} ADD UNIQUE KEY operation_id (operation_id)");
+                $wpdb->suppress_errors($suppress);
+            }
+        }
+        $hasState = $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $state));
+        if ($hasState === $state) {
+            // dbDelta adds missing columns idempotently; nothing else required.
+            foreach (['previous_remote_message_id', 'previous_operation_id', 'needs_action_reason'] as $column) {
+                $exists = $wpdb->get_col($wpdb->prepare("SHOW COLUMNS FROM {$state} LIKE %s", $column)) ?: [];
+                if (!$exists) {
+                    $wpdb->query("ALTER TABLE {$state} ADD COLUMN {$column} varchar(190) NOT NULL DEFAULT ''");
+                }
+            }
+            $hasProductHash = $wpdb->get_col($wpdb->prepare("SHOW COLUMNS FROM {$state} LIKE %s", 'product_fingerprint')) ?: [];
+            if (!$hasProductHash) {
+                $wpdb->query("ALTER TABLE {$state} ADD COLUMN product_fingerprint varchar(64) NOT NULL DEFAULT ''");
+            }
         }
     }
 

@@ -15,7 +15,7 @@ if (!defined('ABSPATH')) {
 
 final class States
 {
-    public const STATES = ['pending', 'published', 'unpublished', 'failed', 'unknown', 'needs_review'];
+    public const STATES = ['pending', 'published', 'unpublished', 'failed', 'unknown', 'needs_review', 'needs_action'];
 
     public static function get(int $destinationId, int $productId, int $variationId = 0): ?object
     {
@@ -77,7 +77,7 @@ final class States
             $data['updated_at'] = $now;
         }
         if ($existing) {
-            $formats = self::formats($data, ['state' => '%s', 'remote_message_id' => '%s', 'remote_kind' => '%s', 'remote_media_identity' => '%s', 'last_fingerprint' => '%s', 'last_error' => '%s', 'last_synced_at' => '%s', 'paused' => '%d', 'restore_on_stock' => '%d', 'updated_at' => '%s']);
+            $formats = self::formats($data, ['state' => '%s', 'remote_message_id' => '%s', 'remote_kind' => '%s', 'remote_media_identity' => '%s', 'last_fingerprint' => '%s', 'product_fingerprint' => '%s', 'last_error' => '%s', 'last_synced_at' => '%s', 'paused' => '%d', 'restore_on_stock' => '%d', 'previous_remote_message_id' => '%s', 'previous_operation_id' => '%s', 'needs_action_reason' => '%s', 'updated_at' => '%s']);
             $saved = $wpdb->update($table, $data, ['id' => (int) $existing->id], $formats, ['%d']);
             return $saved !== false;
         }
@@ -89,8 +89,9 @@ final class States
         $formats = self::formats($data, [
             'destination_id' => '%d', 'product_id' => '%d', 'variation_id' => '%d',
             'state' => '%s', 'remote_message_id' => '%s', 'remote_kind' => '%s',
-            'remote_media_identity' => '%s', 'last_fingerprint' => '%s', 'last_error' => '%s',
+            'remote_media_identity' => '%s', 'last_fingerprint' => '%s', 'product_fingerprint' => '%s', 'last_error' => '%s',
             'last_synced_at' => '%s', 'paused' => '%d', 'restore_on_stock' => '%d',
+            'previous_remote_message_id' => '%s', 'previous_operation_id' => '%s', 'needs_action_reason' => '%s',
             'created_at' => '%s', 'updated_at' => '%s',
         ]);
         return (bool) $wpdb->insert($table, $data, $formats);
@@ -118,12 +119,17 @@ final class States
                 ['%d', '%s'],
                 ['%d']
             );
-            return;
+        } else {
+            self::upsert($destinationId, $productId, $variationId, [
+                'state' => 'pending',
+                'paused' => $paused ? 1 : 0,
+            ]);
         }
-        self::upsert($destinationId, $productId, $variationId, [
-            'state' => 'pending',
-            'paused' => $paused ? 1 : 0,
-        ]);
+        if ($paused) {
+            // Pending automatic sync work for this pair must not deliver
+            // after the product was paused/left publish status.
+            Queue::cancelPendingSync($destinationId, $productId, $variationId, 'paused');
+        }
     }
 
     public static function countByState(): array
@@ -135,6 +141,152 @@ final class States
             $out[(string) $row->state] = (int) $row->total;
         }
         return $out;
+    }
+
+    /**
+     * Per-provider state counts used by the dashboard. Each count is derived
+     * from actual product_state rows (never invented metrics).
+     *
+     * @return array<string, array{published:int, unpublished:int, needs_sync:int, error:int, needs_action:int, total:int}>
+     */
+    public static function statsByProvider(): array
+    {
+        global $wpdb;
+        $state = Plugin::table('product_state');
+        $dest = Plugin::table('destinations');
+        $out = [];
+        foreach (Plugin::providers() as $provider) {
+            $out[$provider] = ['published' => 0, 'unpublished' => 0, 'needs_sync' => 0, 'error' => 0, 'needs_action' => 0, 'total' => 0];
+        }
+        $rows = $wpdb->get_results(
+            "SELECT d.provider AS provider, s.state AS state,
+                    CASE WHEN s.remote_message_id <> '' AND s.state = 'published' THEN 1 ELSE 0 END AS has_published_remote,
+                    CASE WHEN s.last_error IS NOT NULL AND s.last_error <> '' THEN 1 ELSE 0 END AS has_error
+             FROM {$state} s INNER JOIN {$dest} d ON d.id = s.destination_id"
+        ) ?: [];
+        foreach ($rows as $row) {
+            $provider = (string) $row->provider;
+            if (!isset($out[$provider])) {
+                $out[$provider] = ['published' => 0, 'unpublished' => 0, 'needs_sync' => 0, 'error' => 0, 'needs_action' => 0, 'total' => 0];
+            }
+            $state = (string) $row->state;
+            $out[$provider]['total']++;
+            if ($state === 'published' && (int) $row->has_published_remote === 1) {
+                $out[$provider]['published']++;
+            } elseif ($state === 'published') {
+                // Published state without a remote message id is inconsistent
+                // and needs a sync decision; never count it as published.
+                $out[$provider]['needs_sync']++;
+            } elseif ($state === 'unpublished') {
+                $out[$provider]['unpublished']++;
+            } elseif (in_array($state, ['pending', 'failed', 'unknown', 'needs_review', 'needs_action'], true) || (int) $row->has_error === 1) {
+                $out[$provider]['needs_sync']++;
+            }
+            if ((int) $row->has_error === 1 || in_array($state, ['failed', 'needs_action', 'needs_review', 'unknown'], true)) {
+                $out[$provider]['error']++;
+            }
+            if ($state === 'needs_action') {
+                $out[$provider]['needs_action']++;
+            }
+        }
+        return $out;
+    }
+
+    /**
+     * Unique managed products/variations and aggregate counts. Every count is
+     * scoped to states whose destination row still exists so the numbers match
+     * the drill-down lists and per-provider stats.
+     *
+     * @return array{unique_products:int, total_publications:int, needs_action:int, pending:int}
+     */
+    public static function summary(): array
+    {
+        global $wpdb;
+        $state = Plugin::table('product_state');
+        $dest = Plugin::table('destinations');
+        $unique = (int) $wpdb->get_var("SELECT COUNT(*) FROM (SELECT DISTINCT s.product_id, s.variation_id FROM {$state} s INNER JOIN {$dest} d ON d.id = s.destination_id) t");
+        $publications = (int) $wpdb->get_var("SELECT COUNT(*) FROM {$state} s INNER JOIN {$dest} d ON d.id = s.destination_id WHERE s.state = 'published' AND s.remote_message_id <> ''");
+        $needsAction = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$state} s INNER JOIN {$dest} d ON d.id = s.destination_id WHERE s.state = %s", 'needs_action'));
+        $pending = (int) $wpdb->get_var("SELECT COUNT(*) FROM {$state} s INNER JOIN {$dest} d ON d.id = s.destination_id WHERE s.state = 'pending'");
+        return ['unique_products' => $unique, 'total_publications' => $publications, 'needs_action' => $needsAction, 'pending' => $pending];
+    }
+
+    /**
+     * Filtered state rows for dashboard drill-down links. Joined with the
+     * destination label/provider so the filtered list can show the channel.
+     *
+     * @param array<string, mixed> $args provider, state, error, needs_sync
+     * @return object[]
+     */
+    public static function queryForAdmin(array $args = [], int $limit = 200): array
+    {
+        global $wpdb;
+        $state = Plugin::table('product_state');
+        $dest = Plugin::table('destinations');
+        $where = [];
+        $params = [];
+        $provider = sanitize_key((string) ($args['provider'] ?? ''));
+        if (in_array($provider, Plugin::providers(), true)) {
+            $where[] = 'd.provider = %s';
+            $params[] = $provider;
+        }
+        $st = sanitize_key((string) ($args['state'] ?? ''));
+        if (in_array($st, self::STATES, true)) {
+            if ($st === 'published') {
+                // "published" means a real remote message id, matching the
+                // dashboard/provider counters; broken rows surface in needs_sync.
+                $where[] = "s.state = %s AND s.remote_message_id <> ''";
+                $params[] = $st;
+            } else {
+                $where[] = 's.state = %s';
+                $params[] = $st;
+            }
+        }
+        if (!empty($args['error'])) {
+            $where[] = "((s.last_error IS NOT NULL AND s.last_error <> '') OR s.state IN ('failed','needs_action','needs_review','unknown'))";
+        } elseif (!empty($args['needs_sync'])) {
+            $where[] = "(s.state IN ('pending','failed','unknown','needs_review','needs_action') OR (s.last_error IS NOT NULL AND s.last_error <> '') OR (s.state = 'published' AND (s.remote_message_id IS NULL OR s.remote_message_id = '')))";
+        }
+        $sql = "SELECT s.*, d.label AS destination_label, d.provider AS provider FROM {$state} s INNER JOIN {$dest} d ON d.id = s.destination_id";
+        if ($where) {
+            $sql .= ' WHERE ' . implode(' AND ', $where);
+        }
+        $sql .= ' ORDER BY s.updated_at DESC, s.id DESC LIMIT %d';
+        $params[] = max(1, $limit);
+        return $wpdb->get_results($wpdb->prepare($sql, ...$params)) ?: [];
+    }
+
+    /**
+     * Distinct managed product/variation pairs for the dashboard unique count
+     * drill-down. Includes inactive destinations (their states are still
+     * managed) and excludes states whose destination row was deleted.
+     *
+     * @return array<int, array{product_id:int, variation_id:int, destinations:int, states:string, updated_at:string}>
+     */
+    public static function managedPairs(int $limit = 200): array
+    {
+        global $wpdb;
+        $state = Plugin::table('product_state');
+        $dest = Plugin::table('destinations');
+        $limit = max(1, min(500, $limit));
+        $rows = $wpdb->get_results($wpdb->prepare(
+            "SELECT s.product_id, s.variation_id,
+                    COUNT(DISTINCT s.destination_id) AS destinations,
+                    GROUP_CONCAT(DISTINCT s.state ORDER BY s.state SEPARATOR ',') AS states,
+                    MAX(s.updated_at) AS updated_at
+             FROM {$state} s INNER JOIN {$dest} d ON d.id = s.destination_id
+             GROUP BY s.product_id, s.variation_id
+             ORDER BY MAX(s.updated_at) DESC, s.product_id DESC
+             LIMIT %d",
+            $limit
+        )) ?: [];
+        return array_map(static fn ($row): array => [
+            'product_id' => (int) $row->product_id,
+            'variation_id' => (int) $row->variation_id,
+            'destinations' => (int) $row->destinations,
+            'states' => (string) $row->states,
+            'updated_at' => (string) $row->updated_at,
+        ], $rows);
     }
 
     public static function clearErrorField(int $destinationId, int $productId, int $variationId): void

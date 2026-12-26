@@ -69,7 +69,7 @@ final class Crypto
     }
 
     /**
-     * Read-only helper for migrating the legacy OmniSeller Hub envelope.
+     * Read-only helper for migrating the legacy osh_* envelope.
      * Never stores or returns the legacy token to UI or logs.
      */
     public static function decryptLegacy(string $stored): string

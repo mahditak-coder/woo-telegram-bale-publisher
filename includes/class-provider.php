@@ -299,6 +299,105 @@ abstract class Provider
     }
 
     /**
+     * Edits only the media (photo/video) and caption of an existing message
+     * in place. Providers that do not expose editMessageMedia/InputMedia
+     * must not advertise the `edit_media` capability; callers fall back to
+     * the configured republish-on-media-change policy or needs_action.
+     *
+     * @param array{path?:string, filename?:string, mime?:string} $photoFile
+     * @return array<string, mixed>
+     */
+    public function editMedia(
+        string $token,
+        string $chatId,
+        string $remoteId,
+        string $mode,
+        string $text,
+        string $buttonUrl = '',
+        array $photoFile = [],
+        string $photoUrl = '',
+        string $videoUrl = '',
+        string $fallbackText = ''
+    ): array {
+        if (!$this->supports('edit_media')) {
+            return $this->fail('edit_media_unsupported', __('این پیام‌رسان ویرایش رسانه پیام موجود (editMessageMedia) را پشتیبانی نمی‌کند.', 'woo-telegram-bale-publisher'));
+        }
+        if (!in_array($mode, ['photo', 'video'], true) || !in_array($mode, $this->mediaModes(), true)) {
+            return $this->fail('unsupported_mode', __('ویرایش این حالت رسانه پشتیبانی نمی‌شود.', 'woo-telegram-bale-publisher'));
+        }
+        $limit = self::CAPTION_LIMIT;
+        $visible = Message::visibleText($text, $this->key());
+        if ($text === '' || trim($visible) === '' || Str::length($visible) > $limit) {
+            return $this->fail('invalid_text', __('متن ویرایش خالی یا بیش از محدودیت مجاز است.', 'woo-telegram-bale-publisher'));
+        }
+        $markup = $this->replyMarkup($buttonUrl);
+        $parseMode = $this->supports('parse_mode_html') ? 'HTML' : '';
+        $file = [];
+        $upload = false;
+        if ($mode === 'photo') {
+            $path = trim((string) ($photoFile['path'] ?? ''));
+            if ($path !== '') {
+                $checked = Media::validatePhotoFile($path, (string) ($photoFile['mime'] ?? ''));
+                if (empty($checked['ok'])) {
+                    return $this->fail('invalid_media', (string) $checked['error']);
+                }
+                $file = [
+                    'path' => $path,
+                    'filename' => (string) ($photoFile['filename'] ?? basename($path)),
+                    'mime' => (string) $checked['mime'],
+                ];
+                $upload = true;
+                $mediaValue = 'attach://photo';
+            } else {
+                if (!Media::isHttpUrl($photoUrl)) {
+                    return $this->fail('missing_media', __('نشانی عکس برای ویرایش معتبر نیست.', 'woo-telegram-bale-publisher'));
+                }
+                $mediaValue = $photoUrl;
+            }
+        } else {
+            if (!Media::isHttpUrl($videoUrl)) {
+                return $this->fail('missing_media', __('نشانی ویدیو برای ویرایش معتبر نیست.', 'woo-telegram-bale-publisher'));
+            }
+            $mediaValue = $videoUrl;
+        }
+        $media = [
+            'type' => $mode,
+            'media' => $mediaValue,
+            'caption' => $text,
+        ];
+        if ($parseMode !== '') {
+            $media['parse_mode'] = $parseMode;
+        }
+        $fields = [
+            'chat_id' => $chatId,
+            'message_id' => $remoteId,
+            'media' => (string) wp_json_encode($media, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+        ];
+        if ($markup !== '') {
+            $fields['reply_markup'] = $markup;
+        }
+        $transmit = function (array $input) use ($token, $upload, $file): array {
+            if ($upload) {
+                return Transport::multipart($this->endpoint($token, 'editMessageMedia'), $input, 'photo', $file, 30, $token);
+            }
+            return Transport::request('POST', $this->endpoint($token, 'editMessageMedia'), $input, 25, $token);
+        };
+        $result = $this->classify($transmit($fields), true, $token, $remoteId);
+        if (empty($result['ok']) && $markup !== '' && $this->definitiveButtonFailure($result)) {
+            unset($fields['reply_markup']);
+            $retry = $this->classify($transmit($fields), true, $token, $remoteId);
+            if (!empty($retry['ok'])) {
+                $retry['button_fallback'] = true;
+            }
+            $result = $retry;
+        }
+        if (!empty($result['ok'])) {
+            $result['external_id'] = $remoteId;
+        }
+        return $result;
+    }
+
+    /**
      * @return array<string, mixed>
      */
     public function delete(string $token, string $chatId, string $remoteId): array

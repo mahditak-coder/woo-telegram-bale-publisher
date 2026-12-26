@@ -1,191 +1,348 @@
-# User Guide — WooCommerce Telegram & Bale Publisher v1.2.0
+# راهنمای کاربر — ووکامرس تلگرام و بله پابلیشر ۱.۳.۰
 
-## Overview
+این راهنما برای مدیر فروشگاه نوشته شده و ۱۵ سرفصل اصلی دارد. همه رفتارهای توضیح‌داده‌شده در نسخه ۱.۳.۰ پیاده‌سازی و آزموده شده‌اند؛ مواردی که پشتیبانی نمی‌شوند یا در محیط آزمون قابل تأیید نبودند صریحاً مشخص شده‌اند.
 
-This plugin publishes WooCommerce products to independent Telegram and Bale channels. WooCommerce is the only source of product, price and stock data. Each channel has its own bot token, chat/channel ID, active state, templates and error history.
+> **منبع حقیقت:** قیمت، تخفیف، موجودی، عنوان، توضیح، تصویر و وضعیت محصول فقط از **ووکامرس** خوانده می‌شود. این افزونه هیچ قیمت یا کمپینی مستقل مدیریت نمی‌کند و فقط پیام‌های کانال را با محصول همگام می‌سازد.
 
-All admin actions require both a capability and a nonce. Credentials are encrypted at rest and are never printed to HTML, event logs, reports or URLs.
+---
 
-## Navigation
+## ۱) معرفی و نیازمندی‌ها
 
-The plugin menu is **تلگرام و بله**. The in-page navigation has four main sections plus an «ابزارهای پیشرفته» (Advanced tools) menu:
+| مورد | مقدار |
+|---|---|
+| نام افزونه | WooCommerce Telegram & Bale Publisher |
+| شناسه (slug) | `woo-telegram-bale-publisher` |
+| نسخه | `1.3.0` |
+| نسخه پایگاه‌داده | `1.2.0` |
+| حداقل وردپرس | ۷.۲ (آزموده‌شده روی ۷.۲) |
+| حداقل ووکامرس | ۱۱.۳ (آزموده‌شده روی ۱۱.۳.۲؛ سازگار با HPOS) |
+| حداقل PHP | ۸.۱ (آزموده‌شده روی ۸.۵.۱۴؛ CI روی ۸.۱ و ۸.۳) |
+| افزونه لازم | WooCommerce |
+| کتابخانه رمزنگاری | Sodium (برای رمزنگاری توکن ربات لازم است) |
+| زمان‌بند | Action Scheduler (همراه ووکامرس)؛ در نبود آن WP-Cron جایگزین می‌شود |
 
-| Main section | Slug (preserved) | Purpose |
+**تفاوت تلگرام و بله که در طراحی لحاظ شده است:**
+
+| قابلیت | تلگرام | بله |
 |---|---|---|
-| **خانه** (Dashboard) | `wctbp` | Connection status, published count, pending operations, errors needing review, next steps and recent activity. |
-| **محصولات** (Products) | `wctbp-products` | Main working center: search, filters, product/variation selection, preview, publish, bulk operations, personalization and per-channel state. |
-| **کانال‌ها** (Channels) | `wctbp-channels` | Add/edit channels, run connection tests, activate/deactivate, delete. |
-| **تنظیمات** (Settings) | `wctbp-settings` | Advanced settings: environment/security status, uninstall data policy, backup/restore guidance. |
+| ارسال متن/عکس/ویدیو | پشتیبانی | پشتیبانی |
+| ویرایش متن و کپشن | `editMessageText` / `editMessageCaption` | `editMessageText` / `editMessageCaption` |
+| ویرایش تصویر/رسانه در جا | `editMessageMedia` (پیاده‌سازی‌شده) | **ندارد** (طبق مستندات رسمی API بله) |
+| حذف پیام | `deleteMessage` | `deleteMessage` |
+| دکمه شیشه‌ای لینک | `inline_url` | `inline_url` |
+| بررسی عضویت ربات | `getChatMember` | درخواست می‌شود؛ نبودش با خطای واضح مدیریت می‌شود |
+| قالب لینک | HTML (`parse_mode=HTML`) | Markdown بدون `parse_mode` |
 
-Advanced tools:
+---
 
-| Tool | Slug | Purpose |
+## ۲) نصب و فعال‌سازی
+
+1. از فایل‌ها و پایگاه‌داده سایت پشتیبان کامل بگیرید.
+2. ZIP انتشار را از صفحه **Releases** مخزن دریافت کنید و در پیشخوان وردپرس از مسیر **افزونه‌ها → افزودن → بارگذاری افزونه** نصب و فعال کنید.
+3. با فعال‌سازی، جدول‌ها، قابلیت‌ها (`wctbp_manage_channels` و `wctbp_publish_products`)، قالب‌های پیش‌فرض و زمان‌بندی‌های پس‌زمینه ساخته می‌شوند.
+4. اگر از نسخه قبلی ارتقا می‌دهید، پایگاه‌داده به‌صورت خودکار و درجا به نسخه `1.2.0` ارتقا می‌یابد و کانال‌ها، توکن‌های رمزنگاری‌شده، قالب‌های سفارشی، وضعیت‌ها، صف و تاریخچه حفظ می‌شوند. جزئیات در `docs/MIGRATION.md`.
+5. افزونه روی محصولات جدید **به‌طور پیش‌فرض کاری انجام نمی‌دهد** مگر آن‌که گزینه «انتشار خودکار محصولات جدید» در تنظیمات یک کانال فعال روشن شود.
+
+---
+
+## ۳) منو و ناوبری پنل
+
+در پیشخوان وردپرس فقط **یک منوی اصلی** با عنوان «تلگرام و بله» وجود دارد؛ بدون آیکون و بدون زیرمنو. با کلیک روی آن صفحه «خانه» باز می‌شود. ناوبری داخلی هر صفحه شامل:
+
+* **ناوبری اصلی:** خانه (`wctbp`)، محصولات (`wctbp-products`)، کانال‌ها (`wctbp-channels`)، تنظیمات (`wctbp-settings`)
+* **ابزارهای پیشرفته:** قالب‌ها (`wctbp-templates`)، صف عملیات (`wctbp-queue`)، تاریخچه (`wctbp-history`)، مهاجرت و عیب‌یابی (`wctbp-migration`)
+
+همه شناسه‌های صفحه قبلی حفظ شده‌اند. پنل کاملاً فارسی و راست‌به‌چپ است، روی موبایل جدول‌ها به کارت تبدیل می‌شوند و همه فرم‌ها بدون جاوااسکریپت هم کار می‌کنند (جاوااسکریپت فقط جست‌وجوی آنی، شمارش زنده، پیش‌نمایش زنده و درج متغیر را سریع‌تر می‌کند).
+
+**دسترسی‌ها:**
+
+* `wctbp_manage_channels` (پیش‌فرض: مدیر کل): کانال‌ها، قالب‌ها، تنظیمات، مهاجرت.
+* `wctbp_publish_products` (پیش‌فرض: مدیر کل و مدیر فروشگاه): خانه، محصولات، صف عملیات، تاریخچه.
+
+همه عملیات تغییردهنده هم قابلیت و هم نانس معتبر می‌خواهند و در صورت نبود هرکدام رد می‌شوند.
+
+---
+
+## ۴) داشبورد و تعریف دقیق آمار
+
+صفحه **خانه** این شاخص‌ها را نشان می‌دهد. تعریف هر عدد دقیقاً همان چیزی است که در کوئری و لینک فیلترشده استفاده می‌شود:
+
+| شاخص | تعریف دقیق |
+|---|---|
+| کانال‌های فعال | تعداد کانال‌هایی که «فعال» هستند، همراه با تفکیک تأییدشده / تست‌نشده / نیازمند اتصال مجدد / خطادار |
+| منتشرشده (هر پیام‌رسان) | ردیف‌های وضعیت با `state=published` و شناسه پیام راه دور غیرخالی، به تفکیک تلگرام و بله |
+| منتشرنشده | ردیف‌های وضعیت غیر از `published` (از جمله بدون سابقه، در انتظار، حذف‌شده، ناموفق، نیازمند بررسی، نیازمند اقدام، نامشخص) |
+| نیازمند همگام‌سازی | ردیف‌های وضعیت در حالت‌های در انتظار/ناموفق/نامشخص/نیازمند بررسی/نیازمند اقدام، یا دارای آخرین خطا، یا `published` بدون شناسه پیام راه دور |
+| دارای خطا | ردیف‌هایی با آخرین خطای ثبت‌شده یا در حالت ناموفق/نیازمند اقدام/نیازمند بررسی/نامشخص |
+| نیازمند اقدام | ردیف‌های با `state=needs_action` (ویرایش یا عملیاتی که نیاز به اقدام دستی مدیر دارد) |
+| محصولات/تنوع‌های یکتای مدیریت‌شده | تعداد جفت‌های یکتای `(product_id, variation_id)` که در جدول وضعیت وجود دارند (شامل وضعیت‌های کانال‌های غیرفعال) |
+| کل انتشارها | تعداد ردیف‌های `published` با شناسه پیام راه دور |
+| عملیات در انتظار | کارهای صف با وضعیت `pending` + `running` |
+| نیازمند اقدام (صف) | کارهای `needs_action` و `unknown`/`needs_review` |
+
+نکته‌های مهم:
+
+* محصول متغیر (والد) به‌عنوان محصول مستقل شمرده نمی‌شود؛ هر **تنوع** یک جفت مستقل است.
+* ردیف‌های وضعیت کانال‌های حذف‌شده (یتیم) در شمارش‌ها و فهرست‌ها لحاظ نمی‌شوند.
+* آمار تلگرام و بله جداگانه نمایش داده می‌شود.
+* **همه شمارنده‌ها قابل کلیک هستند** و به فهرست محصولات با فیلتر همان شاخص می‌روند (`prod_filter=published|unpublished|needs_sync|error|needs_action` و فیلتر پیام‌رسان).
+* ارقام نامعتبر/غیرفعال/حذف‌شده در ستون وضعیت هر محصول با برچسب مشخص نشان داده می‌شوند و در «منتشرشده» شمرده نمی‌شوند.
+
+---
+
+## ۵) کانال‌ها: افزودن، توکن، تست اتصال و گزینه‌های پیشرفته
+
+### افزودن کانال (مرحله‌ای)
+
+1. **پیام‌رسان** (تلگرام یا بله) را انتخاب کنید. پس از ذخیره، پیام‌رسان قابل تغییر نیست.
+2. نام کانال (فقط برای نمایش در پنل)، شناسه مقصد (`chat_id` عددی یا `@username`) و در صورت نیاز توکن ربات را وارد کنید.
+3. **ذخیره کانال** را بزنید. توکن با libsodium و کلیدی مشتق‌شده از `AUTH_KEY` وردپرس رمزنگاری می‌شود و دیگر هرگز نمایش داده نمی‌شود (کادر توکن در ویرایش همیشه خالی است؛ خالی گذاشتن یعنی حفظ توکن فعلی).
+4. **تست اتصال واقعی** را بزنید. نتیجه ذخیره و در کادر وضعیت نمایش داده می‌شود.
+
+### وضعیت‌های اتصال و کانال
+
+| وضعیت | معنا و اقدام |
+|---|---|
+| متصل و تأییدشده | تست‌های `getMe`، `getChat` و در صورت پشتیبانی `getChatMember` موفق بوده‌اند |
+| هنوز تست نشده | کانال ذخیره شده اما تست اتصال اجرا نشده است |
+| خطا در اتصال | API درخواست را رد کرده است؛ پیام خطای پاک‌سازی‌شده را بخوانید |
+| نیازمند اتصال مجدد توکن | توکن ذخیره‌شده قابل رمزگشایی نیست (مثلاً پس از تغییر `AUTH_KEY`) یا توکن نامعتبر است. توکن جدید وارد، ذخیره و تست کنید |
+| غیرفعال — انتشار مسدود است | کانال فعال نیست؛ انتشار و انتشار مجدد در آن مسدود است (پیش‌نمایش با هشدار ممکن است) |
+
+تغییر توکن یا `chat_id` تأییدیه قبلی را باطل می‌کند و تست مجدد لازم است. اگر تست هم‌زمان با تغییر مشخصات کانال تمام شود، نتیجه قدیمی نادیده گرفته می‌شود.
+
+### گزینه‌های پیشرفته هر کانال
+
+* **رفتار محصول ناموجود:**
+  * `ویرایش پیام با برچسب «ناموجود»` (پیش‌فرض) — پیام با برچسب ناموجود ویرایش می‌شود و با موجود شدن دوباره، برچسب برداشته می‌شود.
+  * `حذف پیام از کانال (و بازگردانی پس از موجود شدن)` — پیام حذف می‌شود و با موجود شدن، دوباره ارسال می‌گردد (بدون تکرار).
+  * `نگه‌داشتن پیام بدون تغییر` — هیچ تغییری اعمال نمی‌شود.
+* **قالب پیش‌فرض کانال** (یا انتخاب خودکار بر اساس قالب‌های فعال).
+* **کانال فعال است** — با غیرفعال‌سازی، کارهای در انتظارِ همان کانال لغو می‌شوند و انتشار مسدود می‌گردد.
+* **انتشار خودکار محصولات جدید** — پیش‌فرض خاموش؛ فقط محصولاتی که قبلاً در کانال منتشر شده‌اند همگام می‌شوند.
+* **رفتار محصولات غیرمنتشرشده** (پیش‌نویس/خصوصی/سطل زباله/بازگردانی‌شده):
+  * `حذف پیام قبلی از کانال و جلوگیری از انتشار خودکار مجدد` (پیش‌فرض) — با خارج شدن محصول از وضعیت «منتشرشده»، کار حذف پیام در صف قرار می‌گیرد؛ بازگشت محصول به «منتشرشده» هرگز به‌طور خودکار پیام جدید نمی‌فرستد و نیازمند اقدام دستی است.
+  * `نگه‌داشتن پیام قبلی بدون تغییر` — محصول متوقف می‌شود اما پیام قبلی در کانال می‌ماند.
+* **انتشار مجدد با تغییر تصویر اصلی** — **پیش‌فرض خاموش**. در صورت فعال‌سازی، ابتدا پیام تازه ارسال و فقط پس از موفقیت، پیام قبلی حذف می‌شود. هشدار: اگر حذف پیام قدیمی شکست بخورد، هر دو شناسه ثبت و به مدیر اطلاع داده می‌شود (ادامه در بخش ۹).
+
+### عملیات دیگر
+
+* **لغو/حذف کانال:** لغو فقط با کلیک؛ حذف در کادر جداگانه با تایپ دقیق نام کانال. با حذف کانال، وضعیت‌های محلی همان کانال پاک می‌شوند اما تاریخچه رخدادها می‌ماند. کارهای در حال اجرا هنگام حذف کانال به `نامشخص` تبدیل می‌شوند تا پیام گم نشود.
+* **ذخیره/فعال‌سازی/غیرفعال‌سازی/حذف** روی قفل مشورتی همان کانال سریال می‌شوند؛ درخواست هم‌زمان پیام «مشغول» می‌گیرد.
+
+---
+
+## ۶) محصولات: جست‌وجو، فیلتر، پیش‌نمایش و انتشار
+
+### جست‌وجو و فیلتر
+
+جست‌وجو (هم فرم معمولی و هم جست‌وجوی آنی) این موارد را پوشش می‌دهد:
+
+* نام یا توضیح محصول
+* SKU محصول یا تنوع (کامل یا بخشی)
+* شناسه عددی محصول یا تنوع
+* نام/خلاصه تنوع
+* مقدار ویژگی‌های تنوع (مثلاً `قرمز` یا `large`)
+
+فیلترها: دسته‌بندی، وضعیت محصول (منتشرشده/پیش‌نویس/در انتظار/خصوصی) و نوع محصول (ساده/متغیر/گروهی/خارجی). همه بدون جاوااسکریپت کار می‌کنند.
+
+ستون‌های جدول: انتخاب، تصویر، عنوان + شناسه + نوع + وضعیت + SKU، قیمت، موجودی، وضعیت هر کانال و «مدیریت و پیش‌نمایش». محصول متغیر به فهرست تنوع‌ها باز می‌شود و هر تنوع با SKU، قیمت و موجودی خودش قابل انتخاب است. نتایج جست‌وجو که با یک تنوع مطابقت دارند پیوند مستقیم با `var_id` دارند.
+
+### پنل مدیریت محصول
+
+1. **پیش‌نمایش پیام:** محصول/تنوع، کانال (حتی کانال غیرفعال با برچسب «غیرفعال» برای پیش‌نمایش) و قالب اختیاری را انتخاب کنید. پیش‌نمایش یک حباب واقعی تلگرام/بله است: سربرگ کانال، تصویر، متن، دکمه یا لینک متنی، شمارش کاراکتر و سقف، نوع مسیر خرید و همه هشدارها. متن فنی ارسال‌شده زیر بخش تاشو «متن فنی ارسال‌شده به API» نمایش داده می‌شود.
+2. اگر پیش‌نمایش موفق و کانال فعال باشد، دکمه «انتشار / همگام‌سازی در این کانال» با همان انتخاب دقیق ظاهر می‌شود.
+3. **عملیات بیشتر:** شخصی‌سازی (قالب مخصوص محصول/تنوع، کپشن تلگرام/بله، ویدیو)، و ماتریس وضعیت هر محصول × کانال با دکمه‌های توقف/ادامه، انتشار، همگام‌سازی مجدد، توقف/حذف، تطبیق دستی و پاک‌کردن خطا.
+
+### معنی وضعیت‌های هر محصول × کانال
+
+| وضعیت | توضیح |
+|---|---|
+| بدون سابقه | هنوز چیزی برای این محصول/تنوع در این کانال ثبت نشده است |
+| در انتظار | کار انتشار/ویرایش/حذف در صف است |
+| منتشرشده | پیام در کانال وجود دارد و شناسه راه دور ثبت شده است |
+| منتشرنشده / حذف‌شده | پیام قبلاً حذف شده است |
+| ناموفق | عملیات با خطای قطعی شکست خورده است |
+| نیازمند بررسی (`unknown`) | نتیجه درخواست نامشخص است؛ ممکن است پیام ارسال شده باشد |
+| نیازمند اقدام (`needs_action`) | ویرایش/عملیات رد شده و پیام قبلی حفظ شده است؛ همگام‌سازی خودکار متوقف است |
+| توقف خودکار (`paused`) | همگام‌سازی خودکار این محصول متوقف شده است |
+| غیرفعال | کانال غیرفعال است؛ انتشار مسدود |
+
+### رفع حالت «نیازمند بررسی» (نامشخص)
+
+1. ابتدا کانال را دستی بررسی کنید.
+2. اگر پیام وجود دارد: شناسه پیام راه دور و نوع آن (متن/عکس/ویدیو) را وارد و «تأیید منتشرشده» را بزنید.
+3. اگر پیامی وجود ندارد: «تأیید حذف/عدم انتشار» را بزنید.
+4. افزونه هرگز نتیجه نامشخص را خودکار دوباره ارسال نمی‌کند.
+
+### رفع حالت «نیازمند اقدام»
+
+پیام قبلی در کانال دست‌نخورده باقی مانده است. از صفحه **صف عملیات** می‌توانید با تأیید صریح «تلاش مجدد امن» را اجرا کنید (پیام قبلی حفظ می‌شود و در صورت امکان همان پیام ویرایش می‌شود)، یا در صورت تغییر تصویر/رسانه از عملیات گروهی/تک‌محصولی «همگام‌سازی» با تأیید صریح استفاده کنید. تا زمانی که این وضعیت پاک نشود، همگام‌سازی خودکار آن محصول متوقف است.
+
+---
+
+## ۷) مسیر خرید واحد، لینک‌ها و دکمه
+
+برای هر پیام فقط **یک** مسیر خرید وجود دارد:
+
+* اگر پیام‌رسان دکمه شیشه‌ای را پشتیبانی کند و قالب/کپشن شامل `{link}` یا نشانی محصول نباشد: فقط دکمه «مشاهده محصول و ثبت سفارش» با نشانی کوتاه ردیابی‌شده (`utm_source=wctbp_<provider>&utm_medium=channel`) فرستاده می‌شود و لینک متنی تکراری در متن نیست.
+* اگر قالب/کپشن صریحاً `{link}` یا نشانی محصول داشته باشد: دقیقاً یک لینک متنی کوتاه نمایش داده می‌شود (تلگرام: `<a href="...">مشاهده محصول</a>` با HTML امن؛ بله: `[مشاهده محصول](...)` با Markdown) و دکمه‌ای اضافه نمی‌شود.
+* نشانی خام محصول هرگز به‌صورت متن قابل مشاهده در پیام ظاهر نمی‌شود.
+* اگر API دکمه را به‌طور قطعی رد کند (خطای مرتبط با `reply_markup`/کیبورد)، ارسال یک بار بدون دکمه و با همان لینک متنی کوتاه تکرار می‌شود. خطاهای نامشخص یا موقت این تکرار را فعال نمی‌کنند.
+* اگر نشانی سایت محلی/خصوصی باشد، هشدار غیرمسدودکننده در پیش‌نمایش و رخدادها ثبت می‌شود؛ افزونه دامنه جعلی نمی‌سازد.
+* سقف طول بر اساس متن قابل مشاهده است: ۱۰۲۴ کاراکتر برای کپشن عکس/ویدیو و ۴۰۹۶ برای متن.
+
+---
+
+## ۸) همگام‌سازی تغییرات محصول (اثر انگشت و بدون تکرار)
+
+برای هر محصول/تنوع × کانال یک وضعیت ذخیره می‌شود. وقتی محصول تغییر کند (از هوک‌های واقعی ووکامرس یا همگام‌سازی دوره‌ای):
+
+* **عنوان، توضیح، قیمت عادی/تخفیف، وضعیت تخفیف، موجودی، وضعیت محصول، تصویر اصلی، حالت رسانه، متن نهایی، نشانی نهایی دکمه، وضعیت دکمه، قالب مؤثر و تنظیمات مؤثر** همگی در **اثر انگشت نسخه ۳** لحاظ می‌شوند.
+* اگر پیام قبلی وجود داشته باشد و ویرایش متن/کپشن ممکن باشد، **همان پیام موجود ویرایش می‌شود** و پیام تازه‌ای فرستاده نمی‌شود (بدون تکرار).
+* تغییر قیمت یا تخفیف (شامل شروع/پایان تخفیف زمان‌بندی‌شده) هرگز پیام جدید نمی‌سازد؛ همان پیام ویرایش می‌شود.
+* تغییر لینک خرید/دکمه با ویرایش همان پیام (`editMessageText`/`editMessageCaption` با `reply_markup` تازه) اعمال می‌شود.
+* اگر تغییر فقط روی بخش‌های بصری باشد که API اجازه ویرایششان را نمی‌دهد (مثلاً تغییر تصویر در بله)، افزونه وارد سیاست رسانه (بخش ۹) می‌شود و هرگز وانمود نمی‌کند که پیام ویرایش شده است.
+* **تغییر قالب:** در بخش ۱۳ توضیح داده شده است. تغییر قالب به‌تنهایی باعث انتشار مجدد خودکار محصولات نمی‌شود؛ ابتدا موارد متأثر شناسایی و برای به‌روزرسانی از مدیر تأیید گرفته می‌شود.
+* **همگام‌سازی دوره‌ای (Reconciler):** یک زمان‌بند دوره‌ای (هوک `wctbp_reconcile` و همچنین پس از اجرای `woocommerce_scheduled_sales`) وضعیت‌های فعال را بررسی می‌کند تا تغییرات جامانده (مثلاً پس از قطعی یا خطای هوک) را بدون تکرار جبران کند. این زمان‌بند با قفل مشورتی اجرا می‌شود و به `unknown` و `needs_action` هرگز دست نمی‌زند. Baseline نسخه‌های قبلی یک بار بدون ساختن کار ویرایش ثبت می‌شود.
+
+---
+
+## ۹) تصویر شاخص، ویرایش رسانه و سیاست انتشار مجدد
+
+**تصویر شاخص در نسخه ۱.۳.۰ الزامی است** (برای محصول یا تنوع). گالری چندتصویری پشتیبانی نمی‌شود.
+
+وقتی تصویر اصلی یا حالت رسانه تغییر کند:
+
+1. **تلگرام (پشتیبانی از `editMessageMedia`):** اگر نوع رسانه یکی باشد (عکس→عکس یا ویدیو→ویدیو) و گزینه «انتشار مجدد با تغییر تصویر» خاموش باشد، همان پیام با `editMessageMedia` ویرایش می‌شود. پیام جدیدی ساخته نمی‌شود.
+2. **بله (بدون `editMessageMedia`)** یا تغییر نوع رسانه یا هر جایی که ویرایش رسانه پشتیبانی نشود:
+   * اگر گزینه «انتشار مجدد با تغییر تصویر» **خاموش** باشد (پیش‌فرض): پیام قبلی دست‌نخورده می‌ماند، پیام تازه‌ای ارسال یا حذف نمی‌شود، وضعیت به **نیازمند اقدام** می‌رود، خطا ثبت و به مدیر اطلاع داده می‌شود. سپس می‌توانید با تأیید صریح، همگام‌سازی/انتشار مجدد را اجرا کنید یا گزینه کانال را روشن کنید.
+   * اگر گزینه **روشن** باشد: ابتدا پیام تازه با تصویر جدید **ارسال** می‌شود؛ فقط پس از موفقیت ارسال، پیام قدیمی **حذف** می‌شود. اگر حذف پیام قدیمی شکست بخورد، هرگز وانمود نمی‌شود که حذف شده است: شناسه پیام جدید به‌عنوان پیام فعلی ثبت می‌شود، شناسه پیام قدیمی در `previous_remote_message_id` و شناسه عملیات قبلی نگه داشته می‌شود، رخداد `republish_delete_failed` با شدت خطا ثبت و به مدیر اطلاع داده می‌شود و وضعیت با دلیل `old_message_delete_failed` نیازمند بررسی دستی است.
+3. اگر نتیجه ارسال یا حذف **نامشخص** باشد (timeout، قطعی، پاسخ مبهم)، کار به `unknown` می‌رود و هیچ ارسال یا حذف دیگری انجام نمی‌شود؛ پیام قبلی حفظ می‌شود.
+4. اگر ویرایش رسانه توسط API **به‌طور قطعی رد شود** (مثلاً HTTP 400 تلگرام)، پیام قبلی حفظ می‌شود، پیام تازه‌ای ارسال/حذف نمی‌شود و وضعیت «نیازمند اقدام» با دلیل خطا ثبت می‌گردد.
+5. تصویر محلی باید فایل معتبر کتابخانه رسانه باشد (JPG/PNG/WebP با MIME منطبق، حجم ۱ بایت تا ۱۰ مگابایت، مجموع ابعاد حداکثر ۱۰۰۰۰ و نسبت حداکثر ۲۰:۱). فایل نامعتبر هرگز با نشانی جایگزین دور نمی‌خورد؛ اگر فایل محلی نباشد، فقط نشانی عمومی `http(s)` قابل استفاده است.
+
+---
+
+## ۱۰) تخفیف و فروش زمان‌بندی‌شده
+
+* قیمت عادی، قیمت تخفیف و بازه فروش زمان‌بندی‌شده ووکامرس خوانده می‌شوند؛ افزونه قیمت مستقل ندارد.
+* شروع و پایان تخفیف زمان‌بندی‌شده از طریق هوک‌های واقعی ووکامرس (`wc_product_start_scheduled_sale`، `wc_product_end_scheduled_sale`، `wc_before/after_products_starting/ending_sales`) و Action Scheduler پردازش می‌شود و در صورت جاافتادن، `woocommerce_scheduled_sales` + Reconciler تغییر را جبران می‌کند.
+* تغییر قیمت در شروع/پایان تخفیف **همان پیام موجود را ویرایش می‌کند** و پیام تازه‌ای نمی‌سازد.
+* قالب «پیشنهاد تخفیف‌دار» قدیم و قیمت جدید/درصد تخفیف را فقط وقتی تخفیف معتبر باشد (قیمت تخفیف بین صفر و قیمت عادی) نشان می‌دهد.
+* زمان‌بندی انتشار هر محصول در هر کانال (مثلاً «این محصول ساعت ۱۰ در کانال A منتشر شود») در این نسخه وجود ندارد؛ فقط زمان‌بندی تخفیف خود ووکامرس همگام می‌شود.
+
+---
+
+## ۱۱) وضعیت محصول و سیاست ناموجودی
+
+### وضعیت‌های محصول (پیش‌نویس/خصوصی/سطل زباله/منتشرشده/بازگردانی‌شده)
+
+* وقتی محصول یا تنوع از «منتشرشده» خارج شود (پیش‌نویس، در انتظار، خصوصی، سطل زباله):
+  * سیاست پیش‌فرض کانال: پیام قبلی **حذف** می‌شود (کار حذف در صف قرار می‌گیرد) و محصول **متوقف** می‌شود.
+  * گزینه `keep`: پیام قبلی **نگه داشته می‌شود** و محصول متوقف می‌شود.
+* وقتی محصول دوباره «منتشرشده» شود (بازگردانی): افزونه **هرگز به‌طور خودکار پیام جدید منتشر نمی‌کند**؛ مدیر باید دستی از صفحه محصولات منتشر کند. این کار از انتشار ناخواسته محصولات قدیمی/بازگردانده‌شده جلوگیری می‌کند.
+* محافظت سمت سرور: تلاش برای همگام‌سازی/انتشار مجدد محصول غیرمنتشرشده رد می‌شود و کارهای صف نیز در صورت رسیدن به محصول غیرمنتشرشده، `skipped_non_publish` برمی‌گردانند و متوقف می‌شوند.
+* والد محصول متغیر هرگز به‌عنوان محصول مستقل منتشر نمی‌شود؛ تغییر وضعیت والد روی فرزندان (تنوع‌ها) اعمال می‌شود.
+
+### موجودی و ناموجودی
+
+* سه سیاست ناموجودی هر کانال در بخش ۵ توضیح داده شد.
+* با موجود شدن دوباره محصول:
+  * اگر سیاست `برچسب ناموجود` بوده، همان پیام ویرایش و برچسب برداشته می‌شود.
+  * اگر سیاست `حذف پیام` بوده، پیام دوباره ارسال می‌شود (وضعیت محصول قبلی حفظ شده است؛ بدون پیام تکراری).
+* موجودی `۰` یا وضعیت `outofstock` باعث رفتار ناموجودی می‌شود؛ `onbackorder` به‌عنوان موجود با برچسب پیش‌سفارش/موجودی نمایش داده می‌شود.
+
+---
+
+## ۱۲) محصولات متغیر و تنوع‌ها (و محدودیت‌ها)
+
+* هر **تنوع** (variation) یک جفت مستقل `(product_id, variation_id)` است و قیمت، قیمت تخفیف، موجودی، تصویر، عنوان، SKU، ویژگی‌ها و وضعیت خودش را دارد. تغییر قیمت/موجودی/تصویر هر تنوع فقط همان پیام تنوع را ویرایش می‌کند.
+* **محصول متغیر (والد) هرگز به‌عنوان محصول مستقل منتشر نمی‌شود.** انتخاب والد بدون انتخاب حداقل یک تنوع در پیش‌نمایش/انتشار/عملیات گروهی رد می‌شود.
+* تغییر قیمت یا وضعیت والد: قیمت/وضعیت تنوع‌ها همان‌طور که ووکامرس گزارش می‌دهد خوانده می‌شود؛ اگر تنوع قیمت یا وضعیت مؤثرش تغییر کند، پیام همان تنوع ویرایش می‌شود. خود والد پیام ندارد.
+* تصویر تنوع اگر نداشته باشد از تصویر شاخص والد استفاده می‌کند.
+* **محدودیت‌های صریح:** گالری چندتصویری و زمان‌بندی انتشار هر محصول در هر کانال پشتیبانی نمی‌شود. محصولات گروهی/خارجی به‌صورت مستقل منتشر نمی‌شوند (فقط محصولات ساده و تنوع‌ها). بله `editMessageMedia` ندارد؛ تغییر رسانه در بله با سیاست «انتشار مجدد با تغییر تصویر» یا مدیریت دستی انجام می‌شود.
+
+---
+
+## ۱۳) عملیات گروهی و تغییر گروهی قالب
+
+### عملیات گروهی محصولات (دومرحله‌ای)
+
+1. در صفحه **محصولات** کانال(ها) (فقط کانال‌های فعال)، قالب اختیاری، عملیات (`انتشار/همگام‌سازی`، `انتشار مجدد` یا `توقف/حذف`) را انتخاب کنید و محصولات/تنوع‌ها را تیک بزنید.
+2. تعداد کل عملیات به‌صورت زنده نمایش داده می‌شود: «جفت‌های انتخاب‌شده × کانال‌های انتخاب‌شده». بیش از ۲۰ کار به‌طور خودکار به **وظیفه گروهی پس‌زمینه** قابل‌ادامه تبدیل می‌شود. سقف ۵۰۰۰ کار است.
+3. با زدن دکمه عملیات، **هیچ کاری هنوز اجرا نمی‌شود**؛ صفحه **خلاصه و تأیید** باز می‌شود و این موارد را نشان می‌دهد: کل محصولات/جفت‌ها، تعداد کانال‌ها، عملیات‌های مجاز، منتشرنشده‌های مجاز، قبلاً منتشرشده‌ها، مسدودها (مثل `needs_action`/`unknown`/غیرمنتشرشده در حالت همگام‌سازی/کانال غیرفعال/نامعتبر) و آمار تفکیک‌شده هر کانال.
+4. برای عملیات حساس (`انتشار مجدد` و `توقف/حذف`) باید کادر تأیید ویژه را تیک بزنید. سپس «تأیید و اجرا» را بزنید.
+5. نتیجه **به تفکیک هر محصول/تنوع و هر کانال** در صفحه نتایج نمایش داده می‌شود: `در صف` (با شماره کار)، `رد شد` (با دلیل) یا `ناموفق` (با خطای پاک‌سازی‌شده).
+6. موارد نامعتبر هرگز بی‌صدا منتشر نمی‌شوند؛ در خلاصه و نتیجه گزارش می‌شوند. محصولاتی که وضعیت `needs_action` یا `unknown` دارند در همگام‌سازی خودکار مسدود می‌شوند.
+
+**توقف/ادامه:** دکمه توقف (Pause) همگام‌سازی خودکار یک محصول/تنوع را در کانال متوقف می‌کند و کارهای در انتظار انتشار/ویرایش/انتشار مجدد آن را لغو می‌کند؛ Resume آن را از سر می‌گیرد. **لغو کار** فقط روی کارهای `در انتظار` ممکن است و هرگز موفقیت‌های قبلی را برنمی‌گرداند. کارهای گروهی و صف پس از ری‌استارت بازیابی می‌شوند.
+
+### تغییر گروهی قالب
+
+1. هنگام ویرایش یک قالب موجود و ذخیره آن، اگر قالب روی پیام‌های منتشرشده اثر بگذارد، **هیچ پیامی خودکار تغییر نمی‌کند**؛ صفحه «تأیید به‌روزرسانی گروهی پیام‌های منتشرشده» باز می‌شود و موارد زیر را نشان می‌دهد: تعداد پیام‌های منتشرشده با این قالب، تعداد نیازمند به‌روزرسانی، بدون تغییر، کانال غیرفعال (به‌روزرسانی نمی‌شود)، رندر ناموفق (بررسی دستی) و فهرست محصول/کانال.
+2. با «تأیید و به‌روزرسانی گروهی پیام‌ها» (توکن تأیید یک‌بارمصرف) کارها در صف قرار می‌گیرند. برای بیش از ۲۰ مورد، به‌ازای هر کانال یک وظیفه پس‌زمینه ساخته می‌شود.
+3. صفحه نتیجه به تفکیک محصول/کانال وضعیت (`در صف`، `بدون تغییر`، `ناموفق`) را نشان می‌دهد. محصول منتشرنشده‌ای با این عملیات منتشر نمی‌شود.
+4. اگر از صفحه تأیید انصراف دهید، هیچ تغییری در پیام‌ها رخ نمی‌دهد. فهرست تأثیر حداکثر ۵۰۰۰ پیام منتشرشده را محاسبه می‌کند.
+
+---
+
+## ۱۴) صف عملیات، خطاها و همگام‌سازی ایمن
+
+* هر کار یک **شناسه عملیات یکتا** (`op_...` با ۳۲ رقم هگز) دارد که در پایگاه‌داده یکتاست و در صفحه صف نمایش داده می‌شود؛ با این شناسه می‌توان یک عملیات را در تاریخچه و لاگ‌ها ردیابی کرد.
+* وضعیت‌ها: **در انتظار**، **در حال ارسال**، **موفق**، **ناموفق**، **نیازمند بررسی** (شامل `unknown`/`needs_review`)، **نیازمند اقدام** (`needs_action`) و **لغوشده**.
+* **ناموفق:** «تلاش مجدد» شمارنده تلاش را صفر و کار را دوباره در صف قرار می‌دهد. تلاش‌های خودکار فقط برای خطاهای موقت (مثل ۴۲۹ یا خطای موقت شبکه) با سقف تلاش و عقب‌نشینی (پیش‌فرض ۶۰/۳۰۰/۹۰۰ ثانیه) انجام می‌شود؛ خطاهای دائمی تا ابد تکرار نمی‌شوند.
+* **نامشخص:** هرگز خودکار تکرار نمی‌شود. راهنما نمایش داده می‌شود تا ابتدا کانال را بررسی کنید. برای کارهای انتشار، «انتشار مجدد با تأیید» (با حذف پیام شناخته‌شده و ارسال تازه) ممکن است؛ برای کارهای توقف/حذف باید وضعیت را در صفحه محصول دستی تطبیق دهید.
+* **نیازمند اقدام:** «تلاش مجدد امن» با تأیید صریح، بدون حذف یا ارسال تکراری، پیام قبلی را حفظ و در صورت امکان همان را ویرایش می‌کند.
+* **لغو کار:** فقط `در انتظار`، بدون تغییر موفقیت‌های قبلی.
+* **بازیابی صف:** قفل‌های منقضی را آزاد می‌کند؛ کارهایی که کارگر فعال واقعاً روی آن‌ها قفل دارد دست‌نخورده می‌مانند. هر کانال قفل مشورتی خودش را دارد و ترتیب قفل‌گیری (کار → کانال) از بن‌بست جلوگیری می‌کند. کارهای گروهی با `cursor/total/processed/failed` قابل‌ادامه‌اند.
+* **رخدادها:** رخداد `needs_action`/نیازمند اقدام برای مدیر ثبت می‌شود و خطاها پیش از ذخیره/نمایش با `[REDACTED]` پاک‌سازی می‌شوند.
+* **تشخیص علت:** در ستون «علت / راه‌حل» صفحه صف، کد نتیجه به برچسب فارسی و راهنمای علت/راه‌حل انسانی تبدیل شده است.
+
+---
+
+## ۱۵) تاریخچه، مهاجرت، تنظیمات، ارتقا/بازگردانی، حذف و عیب‌یابی
+
+### تاریخچه
+
+گزارش وضعیت هر کانال (تعداد حالت‌ها) + رخدادهای فیلترپذیر بر اساس شدت (اطلاع/هشدار/خطا)، نوع رخداد، کانال، شناسه محصول و متن جست‌وجو با صفحه‌بندی. هر ردیف برچسب فارسی رخداد، کد اصلی، پیام، مرجع‌ها و جزئیات فنی (JSON پاک‌سازی‌شده) را نشان می‌دهد. توکن و متن رمزنگاری‌شده هرگز در رخدادها ذخیره نمی‌شوند.
+
+### تنظیمات پیشرفته (`wctbp-settings`)
+
+* جدول وضعیت محیط: نسخه افزونه، نسخه اسکیمای مستقل، نسخه وردپرس/ووکامرس/PHP، در دسترس بودن Sodium و Action Scheduler، وضعیت افزونه قدیمی سازگار (`osh_*`).
+* **سیاست حذف داده هنگام حذف افزونه:** پیش‌فرض **حفظ داده‌ها**. فعال‌سازی حالت حذف نیازمند تیک تأیید صریح است.
+* راهنمای پشتیبان‌گیری، بازگردانی و مراحل Cutover.
+
+### مهاجرت و عیب‌یابی (`wctbp-migration`)
+
+* جدول تشخیص محیط + راهنمای «مشکلات رایج و راه‌حل» (اتصال مجدد، کانال غیرفعال، کار نامشخص/نیازمند اقدام، انتشار خودکار انجام نمی‌شود، دکمه نمایش داده نمی‌شود).
+* **جادوگر مهاجرت یک‌باره و فقط‌خواندنی از داده‌های قدیمی `osh_*`:** فقط `SELECT` می‌کند و هیچ ردیفی را تغییر یا حذف نمی‌کند؛ تا زمانی که افزونه قدیمی در `active_plugins` فعال باشد اجرا نمی‌شود؛ تکه‌ای/قابل‌ادامه و تکرارپذیر است (شناسه `legacy_id` یکتا)؛ اجرای هم‌زمان با قفل مشورتی رد می‌شود؛ توکن‌های قابل رمزگشایی را دوباره با پوشش جدید رمز می‌کند و توکن‌های غیرقابل رمزگشایی کانال را با وضعیت «نیازمند اتصال مجدد» و غیرفعال وارد می‌کند؛ کارها/وظیفه‌های ناتمام قدیمی فقط به‌عنوان `نیازمند بررسی` و بدون زمان‌بندی وارد می‌شوند و هرگز ادامه پیدا نمی‌کنند.
+* گام‌ها: `templates`، `channels`، `options`، `states`، `meta`، `jobs`، `tasks` با نشانگر پیشرفت ذخیره‌شده.
+
+### ارتقا از نسخه ۱.۲.۰ به ۱.۳.۰
+
+* نسخه پایگاه‌داده از `1.1.0` به `1.2.0` می‌رود. ستون‌های جدید `product_state` (`previous_remote_message_id`، `previous_operation_id`، `needs_action_reason`، `product_fingerprint`) و ستون `operation_id` در `jobs` به‌صورت درجا افزوده می‌شوند.
+* برای کارهای قدیمی، شناسه عملیات یکتا (`op_...`) تولید و تکراری‌ها اصلاح می‌شوند و سپس ایندکس یکتا ساخته می‌شود. تنظیمات جدید کانال با پیش‌فرض امن (`republish_on_media_change=0`، `non_publish_action=delete`) پر می‌شوند.
+* داده‌های موجود (کانال‌ها، توکن‌ها، قالب‌ها، وضعیت‌ها، صف، رخدادها) حفظ می‌شوند. جزئیات گام‌به‌گام و بازگردانی در `docs/MIGRATION.md`.
+
+### حذف افزونه (Uninstall)
+
+* حالت پیش‌فرض (حفظ): فقط قابلیت‌های اختصاصی حذف می‌شوند؛ جدول‌ها، گزینه‌ها، متاها و تاریخچه می‌مانند.
+* حالت حذف (فقط با فعال‌سازی صریح در تنظیمات): فقط جدول‌های `wctbp_*`، گزینه‌ها/Transientهای `wctbp_*`، متاهای `_wctbp_*`، گروه Action Scheduler با نام `wctbp` و کران‌های `wctbp_*` حذف می‌شوند. داده‌های قدیمی `osh_*` هرگز لمس نمی‌شوند.
+
+### عیب‌یابی سریع
+
+| نشانه | علت احتمالی | راه‌حل |
 |---|---|---|
-| **قالب‌ها** (Templates) | `wctbp-templates` | Template list, editing, variable chips and live preview. |
-| **صف عملیات** (Queue) | `wctbp-queue` | Pending/running/failed/unknown jobs, safe retry, cancel, recovery and bulk tasks. |
-| **تاریخچه** (History) | `wctbp-history` | Filterable event log and per-channel state report. |
-| **مهاجرت و عیب‌یابی** (Migration & troubleshooting) | `wctbp-migration` | Diagnostics, troubleshooting guide and one-time read-only migration from legacy `osh_*` data. |
+| کانال «نیازمند اتصال مجدد توکن» | تغییر `AUTH_KEY` یا توکن نامعتبر | توکن جدید را وارد، ذخیره و تست اتصال کنید |
+| انتشار انجام نمی‌شود | کانال غیرفعال یا اتصال تأییدنشده | کانال را فعال و تست کنید؛ پیش‌نمایش با هشدار ممکن است |
+| محصول بازگردانده‌شده منتشر نمی‌شود | سیاست پیش‌فرض ضد انتشار خودکار | از صفحه محصولات دستی منتشر کنید |
+| پیام تکراری در کانال | نتیجه نامشخص بدون بررسی | کار `unknown` را با تأیید صریح و پس از بررسی کانال مدیریت کنید |
+| دکمه دیده نمی‌شود | قالب/کپشن شامل `{link}` یا نشانی است | برای مسیر دکمه، `{link}` را از قالب حذف کنید |
+| تغییر عکس در بله اعمال نمی‌شود | بله `editMessageMedia` ندارد | گزینه «انتشار مجدد با تغییر تصویر» را برای آن کانال روشن کنید و از نتیجه استفاده کنید |
 
-Requires `wctbp_manage_channels` (Administrator by default) for channels, templates, settings and migration; `wctbp_publish_products` (Administrator and Shop Manager) for dashboard, products, queue and history.
+### محدودیت‌های صریح نسخه ۱.۳.۰
 
-## 1. Dashboard (خانه)
-
-The dashboard shows four cards:
-
-* **وضعیت اتصال کانال‌ها** — number of active channels out of total, with counts of verified, unverified, needs reconnect and inactive channels.
-* **منتشرشده** — number of published product states across all channels.
-* **عملیات در انتظار** — pending + running jobs.
-* **نیازمند بررسی / خطا** — unknown/needs-review states and jobs plus failed jobs.
-
-Below the cards, «گام‌های بعدی» lists the next actions relevant to the current state (add a channel, re-enter a token, test a channel, review the queue, publish products). «فعالیت‌های اخیر» shows the latest events with Persian labels. Internal IDs and technical codes are not shown in the main dashboard.
-
-## 2. Channels (کانال‌ها)
-
-### Stepwise setup
-
-1. Choose the messenger (**تلگرام** or **بله**) in the provider cards.
-2. Enter the channel name and channel ID (`chat_id`, e.g. `-1001234567890` or `@channel`).
-3. Enter the bot token. The token is encrypted with libsodium using a key derived from WordPress salts (`AUTH_KEY`).
-4. Save. The page redirects to the channel edit view and asks you to test the connection.
-5. Click **تست اتصال واقعی**. The result is stored and shown immediately:
-   * **متصل و تأییدشده** (verified) — `getMe`, `getChat` and (when supported) `getChatMember` passed.
-   * **تست‌نشده** (unverified) — not tested yet.
-   * **خطا در اتصال** (failed) — the API rejected the test; read the recorded message.
-   * **نیازمند اتصال مجدد توکن** (needs reconnect) — the stored token cannot be decrypted (for example after `AUTH_KEY` changed); re-enter the bot token and save.
-   * **غیرفعال — انتشار مسدود است** (inactive) — the channel is disabled; previews are allowed with a warning but publishing/resync is blocked.
-
-The token field is always empty when editing; leaving it empty keeps the existing token. The stored token is never shown again.
-
-### Advanced options (collapsed under «گزینه‌های پیشرفته (اختیاری)»)
-
-* Out-of-stock behavior: label «ناموجود» / delete message (restorable when back in stock) / keep unchanged.
-* Default channel template.
-* «کانال فعال است (انتشار در این کانال مجاز باشد)» — unchecking disables publishing and cancels pending jobs.
-* Auto-publish new products.
-
-### Other channel actions
-
-* **Concurrent edits:** save, activate/deactivate and delete take a channel lock; concurrent requests may show a temporary “busy” message.
-* **Delete:** under its own «حذف کانال» box; requires typing the exact channel name. History is kept; local states are removed.
-* **API limits table** lives in a collapsed «محدودیت‌ها و پشتیبانی API پیام‌رسان‌ها» panel.
-
-## 3. Products (محصولات)
-
-### Search and filters
-
-Search accepts (in both the normal GET form and the AJAX dropdown):
-
-* Product name (or description)
-* Partial or exact SKU (product or variation)
-* Numeric product ID or variation ID
-* Variation name / excerpt
-* Variation attribute values (e.g. `large`, `قرمز`)
-
-Filters: category (product category), product status (published/draft/pending/private), product type (simple/variable/grouped/external). All filters work without JavaScript.
-
-The product table shows: selection checkbox, image, product title + `#ID` + type + status + SKU, price, stock badge, per-channel status badges, and «مدیریت و پیش‌نمایش». Variable products expand into a variations list where individual variations can be selected with their own SKU, price and stock. Matched variations from a search are shown as direct links with `var_id` preserved.
-
-### Product management panel
-
-Opening a product (or a variation link) shows:
-
-1. **پیش‌نمایش پیام** — choose the variant target (preselected when opened from a variation link), channel (including inactive channels, labeled «غیرفعال — فقط پیش‌نمایش»), optional template, then «نمایش پیش‌نمایش».
-2. **انتشار / همگام‌سازی / توقف** — choose variations, active channels, optional template, then publish/sync, resync or unpublish/delete. Destructive operations require the explicit confirmation checkbox (the browser confirm dialog fills it automatically when JavaScript is enabled).
-3. The preview result appears at the top as a Telegram/Bale-style message bubble built from the exact server renderer: channel header, product photo, message body, inline button or short text link, character count/limit, purchase path type and all warnings. The technical markup is available under a collapsible «متن فنی ارسال‌شده به API».
-4. If the preview was ok and the channel is active, a one-click «انتشار / همگام‌سازی در این کانال» button uses the exact product/variation/channel selection captured in the preview.
-5. **عملیات بیشتر** contains personalization (per-product/per-variation template, Telegram/Bale captions, video attachment/URL) and the per-channel state matrix with pause/resume, publish, resync, unpublish, reconciliation and clear-error actions. Destructive actions are hidden for inactive channels and marked with an explicit warning.
-
-### Single primary purchase path
-
-* If the provider supports inline buttons (Telegram and Bale) and the template/caption does not contain `{link}` or a literal product URL: only the «مشاهده محصول و ثبت سفارش» button is included; no duplicate text link appears in the body.
-* If the template/caption explicitly contains `{link}` or a literal product URL: exactly one short clickable text link (`<a href="...">مشاهده محصول</a>` for Telegram, `[مشاهده محصول](...)` for Bale) is kept and no button is added.
-* If the provider definitively rejects the button (`reply_markup`/inline keyboard error), delivery retries without `reply_markup` using a server-rendered text-link fallback.
-
-### Bulk operations
-
-The bulk bar above the product table lets you:
-
-1. Choose one or more active channels (inactive channels are listed as unavailable).
-2. Choose an optional template.
-3. Choose the operation: publish/sync, resync (delete + fresh send) or unpublish/delete.
-4. Select simple products and/or variations in the table.
-5. See the live total operation count («تعداد کل عملیات: …») before executing.
-
-Rules:
-
-* More than 20 operations are automatically converted to a background bulk task (chunked, lock-safe).
-* The hard limit is 5000 operations.
-* Resync/unpublish require the explicit confirmation checkbox; the server also enforces this.
-* Invalid product/variation pairs and inactive channels are never silently published; they are skipped and reported in the result message.
-* Variable parents without an explicit variation are rejected — select at least one variation.
-
-### Per-channel status and reconciliation
-
-The state matrix shows each target × channel with status badges: بدون سابقه، در انتظار، منتشرشده، منتشرنشده/حذف‌شده، ناموفق، نیازمند بررسی (unknown/needs_review), plus «توقف خودکار» when paused.
-
-For **نیازمند بررسی**:
-
-1. Inspect the channel first.
-2. If the message exists: enter its remote message ID and kind (متن/عکس/ویدیو), then click «تأیید منتشرشده».
-3. If no message exists: click «تأیید حذف/عدم انتشار».
-4. Never resend blindly; the plugin never auto-resends unknown outcomes.
-
-## 4. Templates (قالب‌ها)
-
-* Built-in system templates: **معرفی استاندارد محصول** (`standard`), **پیشنهاد تخفیف‌دار** (`sale`) and **پیام کوتاه** (`short`). System templates cannot be deleted but can be edited.
-* New templates start with the concise standard body. The `standard` template includes title, short description, `{price_block}`, stock, categories, SKU, CTA and hashtags — no `{link}`.
-* `{price_block}` prints the current price, and prints old price + discount percentage only when a valid discount exists (`sale` template uses it).
-* Clicking any variable chip inserts it at the cursor of the template textarea. `{attribute:slug}` inserts a product/variation attribute value.
-* **پیش‌نمایش زنده** (right panel) renders the current unsaved textarea body with the exact publishing renderer for the selected product/variation and channel. Without JavaScript, press «نمایش پیش‌نمایش» to render the saved template.
-* Shared CTA text (`{cta}`) is saved separately from templates.
-* Provider behavior note: both Telegram and Bale support inline buttons; when a template contains `{link}` the single text-link path is used instead of a button.
-* **بازنشانی قالب‌های سیستمی (حفظ قالب‌های سفارشی)** restores only `standard`/`sale`/`short`; custom templates are never deleted or modified.
-* Unknown tokens are rejected on save. The rendered text is sanitized and length-checked (1024 for media captions / 4096 for text).
-
-## 5. Queue (صف عملیات)
-
-Requires `wctbp_publish_products`.
-
-* Persian statuses: **در انتظار** (`pending`), **در حال ارسال** (`running`), **موفق** (`success`), **ناموفق** (`failed`), **نیازمند بررسی** (`unknown`/`needs_review`), **لغوشده** (`canceled`).
-* Filter by status, operation, channel; pagination is preserved.
-* **در انتظار**: can be canceled.
-* **ناموفق**: shows a humanized cause and hints; «تلاش مجدد» resets attempts and requeues a controlled retry.
-* **نیازمند بررسی**: never auto-retried. The page shows guidance to inspect the channel before any action. A resend requires ticking the explicit acknowledgement; for unpublish jobs, reconcile from the product page.
-* **بازیابی صف (آزادسازی قفل‌های منقضی)** recovers expired leases; live-worker jobs are skipped.
-* Bulk tasks are listed in «عملیات‌های گروهی» with progress (`cursor / total`), failed count and last error.
-
-## 6. History (تاریخچه)
-
-Filterable event log (severity: اطلاع/هشدار/خطا; event type; channel; product ID; text search) with pagination. Each row shows the Persian event label, original event code, message, references and technical context JSON. A per-channel state report matrix appears at the top.
-
-All logged errors/messages are redacted (`[REDACTED]`) before storage; bot tokens and ciphertext never appear.
-
-## 7. Advanced settings (تنظیمات)
-
-* Environment/security status: plugin version, DB schema version, WP/WC/PHP versions, Sodium availability, Action Scheduler availability, legacy OmniSeller Hub plugin state.
-* Uninstall data policy. Default is **keep data**. Turning on delete mode requires an explicit checkbox and is clearly badged.
-* Backup/restore and downgrade guidance.
-
-## 8. Migration & Troubleshooting (مهاجرت و عیب‌یابی)
-
-* Diagnostics table and a «مشکلات رایج و راه‌حل» guide covering reconnect, inactive channels, unknown queue jobs, missing auto-publish and button/link behavior.
-* Migration wizard reads legacy `osh_*` tables/options/meta in chunks without modifying them:
-  * Refuses to run while the legacy plugin is active in `active_plugins`.
-  * Preflight reports legacy templates/channels/states/jobs and unfinished jobs/campaigns.
-  * Steps: templates → channels → options → states → meta → jobs → tasks with a stored cursor.
-  * Decryptable legacy tokens are re-encrypted; undecryptable tokens mark the channel `needs_reconnect` and inactive.
-  * Legacy pending/running/unknown jobs, tasks and campaigns are imported as `needs_review`, unscheduled, and never resumed automatically.
-  * Re-running is idempotent (unique `legacy_id`); concurrent batches are refused via advisory lock.
-
-## 9. Upgrading from 1.1.0 to 1.2.0 (backup, restore, downgrade)
-
-* **Backup first:** back up the database and `wp-content` (including the plugin folder).
-* **Schema:** no table schema changes. `WCTBP_DB_VERSION` goes from `1.0.0` to `1.1.0` only to trigger a one-time template upgrade.
-* **On first load after upgrade:** `Install::maybeUpgrade()` creates/ensures tables/defaults, then `Templates::upgradeDefaults()` upgrades **only untouched** v1.1.0 built-in system templates. Edited system templates and all custom templates remain exactly as they were. Channels, encrypted tokens, product states, jobs, tasks, events, options and product metadata are untouched.
-* **Downgrade/restore:** deactivate the plugin, restore the database dump and plugin folder from your backup, then clear caches. Because no schema change occurred, restoring the old files/DB is safe and complete.
-* Manual template check: open **قالب‌ها** and verify your templates; «بازنشانی قالب‌های سیستمی» can restore the new system defaults at any time without touching custom templates.
-
-## Uninstall
-
-* Keep mode (default): only plugin capabilities are removed; tables, options, post meta and history remain.
-* Delete mode: removes only `wctbp_*` tables/options, `_wctbp_*` post meta and `wctbp` Action Scheduler group / `wctbp_*` cron hooks. Legacy `osh_*` data is never touched.
+* گالری چندتصویری و زمان‌بندی انتشار هر محصول در هر کانال پشتیبانی نمی‌شود.
+* بله طبق مستندات رسمی API خود `editMessageMedia`/`InputMedia` ندارد؛ ویرایش رسانه فقط با سیاست انتشار مجدد یا نیازمند اقدام مدیریت می‌شود.
+* **آزمون ارسال واقعی:** در محیط آزمون این نسخه، هیچ کانال خصوصی تأییدشده‌ای برای تلگرام یا بله در دسترس نبود؛ بنابراین سناریوهای آزمایشی ارسال/ویرایش/حذف واقعی به کانال‌های عمومی انجام **نشد** و به‌عنوان `BLOCKED` گزارش می‌شود. با این حال در نخستین تطبیق ارتقای ۱.۳.۰ پیش از اصلاح، سه پیام قدیمی تلگرام به‌صورت ناخواسته حذف شدند؛ جزئیات شفاف در `docs/TESTING.md` بخش ۴ و `docs/PRODUCTION-READINESS-AUDIT.md` یافته F-13-13 ثبت شده است. همه جریان‌های شبکه با شبیه‌ساز HTTP در تست‌های یکپارچه و آزمون مرورگر واقعی پنل پوشش داده شده‌اند.

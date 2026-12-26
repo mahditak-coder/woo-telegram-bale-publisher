@@ -2,7 +2,7 @@
 /**
  * Uninstall entry point for WooCommerce Telegram & Bale Publisher.
  *
- * Never loads or touches the legacy OmniSeller Hub or the other product.
+ * Never loads or touches the legacy osh_* data or any other plugin.
  *
  * @package WCTBP
  */

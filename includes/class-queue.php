@@ -96,6 +96,7 @@ final class Queue
             'snapshot_json' => $snapshot ? (string) wp_json_encode($snapshot, JSON_UNESCAPED_UNICODE) : null,
             'template_id' => max(0, $templateId),
             'correlation_id' => 'wctbp_' . str_replace('-', '', wp_generate_uuid4()),
+            'operation_id' => 'op_' . str_replace('-', '', wp_generate_uuid4()),
             'created_by' => get_current_user_id(),
             'created_at' => $now,
             'updated_at' => $now,
@@ -118,6 +119,7 @@ final class Queue
             'snapshot_json' => '%s',
             'template_id' => '%d',
             'correlation_id' => '%s',
+            'operation_id' => '%s',
             'created_by' => '%d',
             'created_at' => '%s',
             'updated_at' => '%s',
@@ -192,10 +194,16 @@ final class Queue
             if (!function_exists('as_has_scheduled_action') || !as_has_scheduled_action('wctbp_recover', [], WCTBP_AS_GROUP)) {
                 as_schedule_recurring_action(time() + self::LEASE_SECONDS, self::LEASE_SECONDS, 'wctbp_recover', [], WCTBP_AS_GROUP);
             }
+            if (!function_exists('as_has_scheduled_action') || !as_has_scheduled_action('wctbp_reconcile', [], WCTBP_AS_GROUP)) {
+                as_schedule_recurring_action(time() + 300, 300, 'wctbp_reconcile', [], WCTBP_AS_GROUP);
+            }
             return;
         }
         if (!wp_next_scheduled('wctbp_recover')) {
             wp_schedule_single_event(time() + self::LEASE_SECONDS, 'wctbp_recover');
+        }
+        if (!wp_next_scheduled('wctbp_reconcile')) {
+            wp_schedule_single_event(time() + 300, 'wctbp_reconcile');
         }
     }
 
@@ -485,6 +493,7 @@ final class Queue
             'product_id' => $productId,
             'variation_id' => $variationId,
             'result_code' => $resultCode,
+            'operation_id' => (string) ($job->operation_id ?? ''),
         ];
 
         if (!empty($result['ok'])) {
@@ -583,12 +592,14 @@ final class Queue
             return;
         }
 
-        $final = $ambiguous ? 'unknown' : 'failed';
+        $needsAction = !empty($result['needs_action'])
+            || (isset($result['state_patch']['state']) && (string) $result['state_patch']['state'] === 'needs_action');
+        $final = $ambiguous ? 'unknown' : ($needsAction ? 'needs_review' : 'failed');
         $wpdb->update(
             $table,
             [
                 'status' => $final,
-                'result_code' => $resultCode !== '' ? $resultCode : $final,
+                'result_code' => $resultCode !== '' ? $resultCode : ($needsAction ? 'needs_action' : $final),
                 'last_error' => $error,
                 'next_attempt_at' => null,
                 'active_dedupe_key' => null,
@@ -603,10 +614,10 @@ final class Queue
         if ($productId > 0 && empty($result['skip_state'])) {
             $patch = isset($result['state_patch']) && is_array($result['state_patch']) ? $result['state_patch'] : [];
             if (!$patch) {
-                $patch = ['state' => $final];
+                $patch = ['state' => $needsAction ? 'needs_action' : $final];
             }
             if (!isset($patch['state']) || !in_array((string) $patch['state'], States::STATES, true)) {
-                $patch['state'] = $final;
+                $patch['state'] = $needsAction ? 'needs_action' : $final;
             }
             if (!array_key_exists('last_error', $patch)) {
                 $patch['last_error'] = $error;
@@ -615,14 +626,16 @@ final class Queue
             }
             States::upsert($destinationId, $productId, $variationId, $patch);
         }
-        Events::log(
-            $ambiguous ? 'job_unknown' : 'job_failed',
-            $ambiguous ? 'warning' : 'error',
-            ($ambiguous
+        $eventName = $needsAction ? 'job_needs_action' : ($ambiguous ? 'job_unknown' : 'job_failed');
+        $eventMessage = $needsAction
+            ? __('نیازمند اقدام دستی مدیر: پیام قبلی حفظ شد و همگام‌سازی خودکار متوقف است: ', 'woo-telegram-bale-publisher') . $error
+            : ($ambiguous
                 ? __('نتیجه کار نامشخص است؛ ارسال مجدد خودکار انجام نمی‌شود: ', 'woo-telegram-bale-publisher')
-                : __('کار صف ناموفق بود: ', 'woo-telegram-bale-publisher')) . $error,
-            $eventContext
-        );
+                : __('کار صف ناموفق بود: ', 'woo-telegram-bale-publisher')) . $error;
+        Events::log($eventName, 'error', $eventMessage, $eventContext);
+        if ($needsAction) {
+            do_action('wctbp_needs_action', (int) $job->destination_id, $productId, $variationId, $error, $eventContext);
+        }
     }
 
     private static function deferJob(object $job, int $delay): void
@@ -646,6 +659,34 @@ final class Queue
             ['%d']
         );
         self::scheduleJob((int) $job->id, $delay);
+    }
+
+    /**
+     * Cancels pending publish/edit/resync jobs for one product/variation and
+     * destination. Used when a pair is paused or leaves publish status so a
+     * stale queued sync can never deliver after pause/restore.
+     */
+    public static function cancelPendingSync(int $destinationId, int $productId, int $variationId, string $reason = 'paused'): int
+    {
+        global $wpdb;
+        if ($destinationId < 1 || $productId < 1) {
+            return 0;
+        }
+        $table = Plugin::table('jobs');
+        $now = Plugin::nowUtc();
+        $updated = $wpdb->query($wpdb->prepare(
+            "UPDATE {$table}
+             SET status = 'canceled', result_code = %s, active_dedupe_key = NULL,
+                 next_attempt_at = NULL, updated_at = %s
+             WHERE destination_id = %d AND product_id = %d AND variation_id = %d
+               AND status = 'pending' AND operation IN ('publish','edit','resync')",
+            substr(sanitize_key($reason), 0, 60),
+            $now,
+            $destinationId,
+            $productId,
+            $variationId
+        ));
+        return (int) $updated;
     }
 
     /** @return int Seconds to wait before the next send to this destination (0 = allowed). */
@@ -754,6 +795,7 @@ final class Queue
                     'job_id' => $jobId,
                     'product_id' => $productId,
                     'variation_id' => (int) $job->variation_id,
+                    'operation_id' => (string) ($job->operation_id ?? ''),
                 ]);
             } finally {
                 self::releaseLock($jobLock);
@@ -792,8 +834,13 @@ final class Queue
             }
         }
 
-        if (!function_exists('as_schedule_recurring_action') && !wp_next_scheduled('wctbp_recover')) {
-            wp_schedule_single_event(time() + self::LEASE_SECONDS, 'wctbp_recover');
+        if (!function_exists('as_schedule_recurring_action')) {
+            if (!wp_next_scheduled('wctbp_recover')) {
+                wp_schedule_single_event(time() + self::LEASE_SECONDS, 'wctbp_recover');
+            }
+            if (!wp_next_scheduled('wctbp_reconcile')) {
+                wp_schedule_single_event(time() + 300, 'wctbp_reconcile');
+            }
         }
     }
 

@@ -55,23 +55,32 @@ final class Admin
             self::PAGES['wctbp'][1],
             'wctbp',
             [self::class, 'renderDashboard'],
-            'dashicons-megaphone',
+            'none',
             56
         );
-        // Register the main page explicitly first so the first submenu item is «خانه».
-        add_submenu_page(
-            'wctbp',
-            self::PAGES['wctbp'][0],
-            self::PAGES['wctbp'][0],
-            self::PAGES['wctbp'][1],
-            'wctbp',
-            [self::class, 'renderDashboard']
-        );
+        // Register internal pages as hidden top-level pages so direct
+        // admin.php?page=... requests route through WordPress's top-level
+        // hookname and capability system, then remove them from the menu:
+        // the plugin exposes exactly one top-level menu without any
+        // submenu items. The callback is attached unconditionally so users
+        // without the capability get the renderer's explicit 403 guard.
         foreach (self::PAGES as $slug => [$title, $cap]) {
             if ($slug === 'wctbp') {
                 continue;
             }
-            add_submenu_page('wctbp', $title, $title, $cap, $slug, self::renderer($slug));
+            $hook = add_menu_page(
+                $title,
+                $title,
+                $cap,
+                $slug,
+                self::renderer($slug),
+                '',
+                null
+            );
+            if (is_string($hook) && $hook !== '') {
+                add_action($hook, self::renderer($slug));
+            }
+            remove_menu_page($slug);
         }
     }
 
@@ -229,6 +238,7 @@ final class Admin
             'failed' => [__('ناموفق', 'woo-telegram-bale-publisher'), 'error'],
             'unknown' => [__('نیازمند بررسی', 'woo-telegram-bale-publisher'), 'warning'],
             'needs_review' => [__('نیازمند بررسی', 'woo-telegram-bale-publisher'), 'warning'],
+            'needs_action' => [__('نیازمند اقدام دستی', 'woo-telegram-bale-publisher'), 'error'],
         ];
         $entry = $map[$state] ?? [__('نامشخص', 'woo-telegram-bale-publisher'), 'neutral'];
         return self::badge($entry[0], $entry[1]);
@@ -243,6 +253,7 @@ final class Admin
             'failed' => [__('ناموفق', 'woo-telegram-bale-publisher'), 'error'],
             'unknown' => [__('نیازمند بررسی', 'woo-telegram-bale-publisher'), 'warning'],
             'needs_review' => [__('نیازمند بررسی', 'woo-telegram-bale-publisher'), 'warning'],
+            'needs_action' => [__('نیازمند اقدام دستی', 'woo-telegram-bale-publisher'), 'error'],
             'canceled' => [__('لغوشده', 'woo-telegram-bale-publisher'), 'muted'],
         ];
         $entry = $map[$status] ?? [__('نامشخص', 'woo-telegram-bale-publisher'), 'neutral'];
@@ -259,6 +270,7 @@ final class Admin
             'failed' => __('ناموفق', 'woo-telegram-bale-publisher'),
             'unknown' => __('نیازمند بررسی', 'woo-telegram-bale-publisher'),
             'needs_review' => __('نیازمند بررسی', 'woo-telegram-bale-publisher'),
+            'needs_action' => __('نیازمند اقدام دستی', 'woo-telegram-bale-publisher'),
         ];
         return $map[$state] ?? __('نامشخص', 'woo-telegram-bale-publisher');
     }
@@ -272,6 +284,7 @@ final class Admin
             'failed' => __('ناموفق', 'woo-telegram-bale-publisher'),
             'unknown' => __('نیازمند بررسی', 'woo-telegram-bale-publisher'),
             'needs_review' => __('نیازمند بررسی', 'woo-telegram-bale-publisher'),
+            'needs_action' => __('نیازمند اقدام دستی', 'woo-telegram-bale-publisher'),
             'canceled' => __('لغوشده', 'woo-telegram-bale-publisher'),
         ];
         return $map[$status] ?? $status;
@@ -327,6 +340,21 @@ final class Admin
             'send_rejected' => __('ارسال رد شد', 'woo-telegram-bale-publisher'),
             'button_fallback' => __('ارسال با لینک متنی جایگزین دکمه', 'woo-telegram-bale-publisher'),
             'retry' => __('نیازمند تلاش مجدد', 'woo-telegram-bale-publisher'),
+            'edited_media' => __('رسانه پیام ویرایش شد', 'woo-telegram-bale-publisher'),
+            'resent' => __('پیام تازه ارسال و پیام قبلی حذف شد', 'woo-telegram-bale-publisher'),
+            'resent_delete_failed' => __('پیام تازه ارسال شد اما حذف پیام قبلی ناموفق بود', 'woo-telegram-bale-publisher'),
+            'media_change_unsupported' => __('تغییر رسانه درجا پشتیبانی نمی‌شود؛ نیازمند اقدام دستی', 'woo-telegram-bale-publisher'),
+            'media_change_requires_republish' => __('نیازمند انتشار مجدد با تأیید', 'woo-telegram-bale-publisher'),
+            'needs_action' => __('نیازمند اقدام دستی', 'woo-telegram-bale-publisher'),
+            'edit_media_unsupported' => __('ویرایش رسانه در این پیام‌رسان پشتیبانی نمی‌شود', 'woo-telegram-bale-publisher'),
+            'invalid_media' => __('رسانه نامعتبر است', 'woo-telegram-bale-publisher'),
+            'missing_media' => __('رسانه برای ویرایش موجود نیست', 'woo-telegram-bale-publisher'),
+            'republish_send_rejected' => __('ارسال پیام تازه رد شد؛ پیام قبلی حفظ شد', 'woo-telegram-bale-publisher'),
+            'republish_missing_id' => __('ارسال پیام تازه بدون شناسه؛ نیازمند بررسی', 'woo-telegram-bale-publisher'),
+            'media_edit_rejected' => __('ویرایش رسانه توسط API رد شد', 'woo-telegram-bale-publisher'),
+            'edit_rejected' => __('ویرایش پیام توسط API رد شد', 'woo-telegram-bale-publisher'),
+            'skipped_non_publish' => __('رد شد: محصول در وضعیت انتشار نیست', 'woo-telegram-bale-publisher'),
+            'template_update' => __('به‌روزرسانی قالب', 'woo-telegram-bale-publisher'),
         ];
         if (isset($map[$code])) {
             return $map[$code];
@@ -352,6 +380,9 @@ final class Admin
         }
         if (in_array($code, ['rate_limited', 'rate_deferred'], true)) {
             return __('محدودیت ارسال سرویس؛ کمی بعد دوباره تلاش کنید.', 'woo-telegram-bale-publisher');
+        }
+        if (in_array($code, ['needs_action', 'media_change_unsupported', 'edit_media_unsupported', 'edit_rejected', 'media_edit_rejected', 'invalid_media', 'missing_media'], true)) {
+            return __('پیام قبلی در کانال حفظ شده است؛ مشکل را بررسی و از «تلاش مجدد دستی» یا «انتشار مجدد با تأیید» استفاده کنید.', 'woo-telegram-bale-publisher');
         }
         if ($code === 'needs_reconnect') {
             return __('توکن ربات را دوباره وارد، ذخیره و اتصال را تست کنید.', 'woo-telegram-bale-publisher');
@@ -391,7 +422,22 @@ final class Admin
             'task_created' => __('ساخت عملیات گروهی', 'woo-telegram-bale-publisher'),
             'task_completed' => __('پایان عملیات گروهی', 'woo-telegram-bale-publisher'),
             'render_warning' => __('هشدار رندر', 'woo-telegram-bale-publisher'),
+            'needs_action' => __('نیازمند اقدام دستی', 'woo-telegram-bale-publisher'),
+            'job_needs_action' => __('کار نیازمند اقدام دستی', 'woo-telegram-bale-publisher'),
+            'republish_delete_failed' => __('حذف پیام قبلی ناموفق', 'woo-telegram-bale-publisher'),
+            'product_status_unpublished' => __('خروج از انتشار با سیاست حذف', 'woo-telegram-bale-publisher'),
+            'product_status_kept' => __('خروج از انتشار با سیاست نگه‌داشتن', 'woo-telegram-bale-publisher'),
+            'product_restored' => __('بازگشت محصول به انتشار', 'woo-telegram-bale-publisher'),
+            'sale_boundary_detected' => __('مرز فروش ویژه شناسایی شد', 'woo-telegram-bale-publisher'),
+            'sale_boundary_before' => __('آستانه فروش ویژه', 'woo-telegram-bale-publisher'),
+            'reconcile_completed' => __('تطبیق دوره‌ای انجام شد', 'woo-telegram-bale-publisher'),
+            'reconcile_warning' => __('هشدار تطبیق دوره‌ای', 'woo-telegram-bale-publisher'),
             'xss_probe' => __('رخداد آزمایشی', 'woo-telegram-bale-publisher'),
+            'template_saved' => __('ذخیره قالب', 'woo-telegram-bale-publisher'),
+            'template_bulk_queued' => __('به‌روزرسانی گروهی پیام‌ها پس از تغییر قالب', 'woo-telegram-bale-publisher'),
+            'template_confirmation_required' => __('نیازمند تأیید تغییر قالب', 'woo-telegram-bale-publisher'),
+            'bulk_confirmation_required' => __('نیازمند تأیید عملیات گروهی', 'woo-telegram-bale-publisher'),
+            'bulk_completed' => __('اجرای عملیات گروهی', 'woo-telegram-bale-publisher'),
         ];
         return $map[$event] ?? $event;
     }
@@ -482,11 +528,14 @@ final class Admin
             }
         }
         $states = States::countByState();
+        $statesSummary = States::summary();
+        $providerStats = States::statsByProvider();
         $jobs = Queue::countsByStatus();
         $recent = Events::recent(8);
         $pendingJobs = (int) ($jobs['pending'] ?? 0) + (int) ($jobs['running'] ?? 0);
         $failedJobs = (int) ($jobs['failed'] ?? 0);
-        $needsReview = (int) ($states['unknown'] ?? 0) + (int) ($states['needs_review'] ?? 0) + (int) ($jobs['unknown'] ?? 0) + (int) ($jobs['needs_review'] ?? 0);
+        $needsReview = (int) ($states['unknown'] ?? 0) + (int) ($states['needs_review'] ?? 0) + (int) ($states['needs_action'] ?? 0)
+            + (int) ($jobs['unknown'] ?? 0) + (int) ($jobs['needs_review'] ?? 0);
 
         echo '<div class="wrap wctbp-wrap">';
         self::renderNotices();
@@ -526,9 +575,9 @@ final class Admin
         );
         self::statCard(
             __('منتشرشده', 'woo-telegram-bale-publisher'),
-            (string) ($states['published'] ?? 0),
-            __('پیام‌های منتشرشده در همه کانال‌ها', 'woo-telegram-bale-publisher'),
-            self::pageUrl('wctbp-products'),
+            (string) (int) ($statesSummary['total_publications'] ?? 0),
+            __('کل انتشارهای دارای شناسه پیام راه دور در همه کانال‌ها (یک محصول در دو کانال = دو انتشار)', 'woo-telegram-bale-publisher'),
+            self::pageUrl('wctbp-products', ['state' => 'published']),
             'success'
         );
         self::statCard(
@@ -548,6 +597,56 @@ final class Admin
             ($needsReview + $failedJobs) > 0 ? 'error' : 'neutral'
         );
         echo '</div>';
+
+        echo '<section class="wctbp-panel wctbp-provider-stats" id="wctbp-provider-stats"><h2>' . esc_html__('آمار مستقل تلگرام و بله', 'woo-telegram-bale-publisher') . '</h2>';
+        echo '<p class="description">' . esc_html__('هر عدد از ردیف‌های واقعی وضعیت محصول/تنوع در پایگاه‌داده و شناسه پیام راه دور محاسبه می‌شود. برای دیدن فهرست فیلترشده روی هر عدد کلیک کنید.', 'woo-telegram-bale-publisher') . '</p>';
+        echo '<div class="wctbp-grid-2 wctbp-provider-stat-grid">';
+        foreach (Plugin::providers() as $provider) {
+            $ps = $providerStats[$provider] ?? ['published' => 0, 'unpublished' => 0, 'needs_sync' => 0, 'error' => 0, 'needs_action' => 0, 'total' => 0];
+            $providerLabel = Plugin::providerLabel($provider);
+            echo '<div class="wctbp-subpanel wctbp-provider-stat" data-provider="' . esc_attr($provider) . '">';
+            echo '<h3>' . esc_html($providerLabel) . '</h3><div class="wctbp-provider-stat-links">';
+            $items = [
+                ['published', __('منتشرشده', 'woo-telegram-bale-publisher'), (int) $ps['published'], __('وضعیت منتشرشده با شناسه پیام راه دور معتبر', 'woo-telegram-bale-publisher'), ['provider' => $provider, 'state' => 'published'], 'success'],
+                ['unpublished', __('منتشرنشده', 'woo-telegram-bale-publisher'), (int) $ps['unpublished'], __('منتشرنشده یا حذف‌شده از کانال', 'woo-telegram-bale-publisher'), ['provider' => $provider, 'state' => 'unpublished'], 'muted'],
+                ['needs_sync', __('نیازمند همگام‌سازی', 'woo-telegram-bale-publisher'), (int) $ps['needs_sync'], __('در انتظار، ناموفق، نامشخص، نیازمند بررسی/اقدام یا دارای خطای ثبت‌شده', 'woo-telegram-bale-publisher'), ['provider' => $provider, 'needs_sync' => '1'], 'warning'],
+                ['error', __('دارای خطا', 'woo-telegram-bale-publisher'), (int) $ps['error'], __('دارای متن خطای آخر یا وضعیت ناموفق/نامشخص/نیازمند اقدام', 'woo-telegram-bale-publisher'), ['provider' => $provider, 'error' => '1'], 'error'],
+            ];
+            foreach ($items as [$key, $label, $value, $hint, $args, $tone]) {
+                echo '<a class="wctbp-stat-link wctbp-stat-' . esc_attr($tone) . '" data-stat="' . esc_attr($key) . '" href="' . esc_url(self::pageUrl('wctbp-products', $args)) . '" title="' . esc_attr($hint) . '">';
+                echo '<span class="wctbp-stat-label">' . esc_html($label) . '</span><strong class="wctbp-stat-value">' . esc_html((string) $value) . '</strong>';
+                echo '<small class="wctbp-stat-hint">' . esc_html($hint) . '</small></a>';
+            }
+            echo '</div>';
+            if ((int) $ps['needs_action'] > 0) {
+                echo '<p><a href="' . esc_url(self::pageUrl('wctbp-products', ['provider' => $provider, 'state' => 'needs_action'])) . '">' . esc_html(sprintf(
+                    /* translators: 1: provider label, 2: count. */
+                    __('%1$s: %2$d مورد نیازمند اقدام دستی', 'woo-telegram-bale-publisher'),
+                    $providerLabel,
+                    (int) $ps['needs_action']
+                )) . '</a></p>';
+            }
+            echo '</div>';
+        }
+        echo '</div>';
+        echo '<div class="wctbp-global-stats">';
+        $globalItems = [
+            [__('محصولات/تنوع‌های یکتای مدیریت‌شده', 'woo-telegram-bale-publisher'), (int) ($statesSummary['unique_products'] ?? 0), ['managed' => '1'], __('تعداد جفت‌های یکتای محصول/تنوع دارای حداقل یک ردیف وضعیت در هر کانال (شامل کانال‌های غیرفعال؛ کانال‌های حذف‌شده محاسبه نمی‌شوند)', 'woo-telegram-bale-publisher')],
+            [__('کل انتشارها', 'woo-telegram-bale-publisher'), (int) ($statesSummary['total_publications'] ?? 0), ['state' => 'published'], __('تعداد پیام‌های منتشرشده با شناسه راه دور در همه کانال‌ها', 'woo-telegram-bale-publisher')],
+            [__('عملیات در انتظار', 'woo-telegram-bale-publisher'), $pendingJobs, [], __('کارهای صف با وضعیت در انتظار یا در حال ارسال', 'woo-telegram-bale-publisher')],
+            [__('عملیات نیازمند اقدام', 'woo-telegram-bale-publisher'), (int) ($statesSummary['needs_action'] ?? 0), ['state' => 'needs_action'], __('مواردی که همگام‌سازی خودکار آن‌ها متوقف و نیازمند تصمیم دستی مدیر است', 'woo-telegram-bale-publisher')],
+        ];
+        foreach ($globalItems as [$label, $value, $args, $hint]) {
+            $url = $args ? self::pageUrl('wctbp-products', $args) : self::pageUrl('wctbp-queue');
+            echo '<a class="wctbp-global-stat" href="' . esc_url($url) . '" title="' . esc_attr($hint) . '"><span>' . esc_html($label) . '</span><strong>' . esc_html((string) $value) . '</strong><small>' . esc_html($hint) . '</small></a>';
+        }
+        echo '</div>';
+        echo '<details class="wctbp-definitions"><summary>' . esc_html__('تعریف دقیق شاخص‌ها و محدودیت‌ها', 'woo-telegram-bale-publisher') . '</summary><ul>';
+        echo '<li>' . esc_html__('محصول ساده یک ردیف وضعیت دارد؛ محصول متغیر خودش مستقل منتشر نمی‌شود و هر تنوع جداگانه شمرده و منتشر می‌شود. متغیر بدون تنوع منتشر نمی‌شود.', 'woo-telegram-bale-publisher') . '</li>';
+        echo '<li>' . esc_html__('وضعیت «نامشخص» یعنی پاسخ API مبهم بوده و هرگز خودکار تکرار نمی‌شود؛ «نیازمند بررسی» یعنی نتیجه پیش از توقف نیازمند بررسی است؛ «نیازمند اقدام دستی» یعنی ویرایش/رسانه رد شده و پیام قبلی حفظ شده و همگام‌سازی خودکار متوقف است.', 'woo-telegram-bale-publisher') . '</li>';
+        echo '<li>' . esc_html__('کانال غیرفعال در آمار وضعیت‌ها می‌ماند اما انتشار در آن مسدود است. ردیف‌های مربوط به کانال حذف‌شده در آمار هر پیام‌رسان شمرده نمی‌شوند. محصول حذف‌شده/نامعتبر ممکن است ردیف تاریخی داشته باشد اما در فهرست محصولات قابل انتشار دیده نمی‌شود.', 'woo-telegram-bale-publisher') . '</li>';
+        echo '</ul></details>';
+        echo '</section>';
 
         if (!$destinations) {
             echo '<div class="notice notice-warning wctbp-notice"><p>'
